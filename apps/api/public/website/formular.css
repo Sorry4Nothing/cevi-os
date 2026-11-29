@@ -361,6 +361,29 @@
   border-color: var(--on-error-container);
 }
 
+/* Überblenden wie die Kästchen der Verwaltung (admin.css, #907): Haken und Punkt wachsen beim Wählen */
+@media (prefers-reduced-motion: no-preference) {
+  .bf-option input {
+    transition:
+      background-color var(--dauer, 0.2s) ease,
+      border-color var(--dauer, 0.2s) ease;
+  }
+
+  .bf-option input::after {
+    transition:
+      opacity var(--dauer, 0.2s) ease,
+      transform var(--dauer, 0.2s) ease;
+  }
+
+  .bf-option input[type="checkbox"]:not(:checked)::after {
+    transform: rotate(-45deg) scale(0.6);
+  }
+
+  .bf-option input[type="radio"]:not(:checked)::after {
+    transform: scale(0.6);
+  }
+}
+
 /* Erzwungene Farben: Systemfelder, sonst verschwände der gefüllte Punkt */
 @media (forced-colors: active) {
   .bf-option input {
