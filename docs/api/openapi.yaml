@@ -6218,7 +6218,9 @@ paths:
         | `kinderJeStufe` | Abteilungsleitung alle Stufen, Stufenleitung die eigenen; sonst fehlt der Teil |
         | `kommend` | Termine wie «Alle Termine» (nur, was die Person sehen darf), Lager wie «Meine Lager» (ohne Mitgliedschaft nur die Abteilungsleitung) |
 
-        Die Antwort enthält nur Zahlen, Daten und feste Texte: nie Namen von Personen, Adressen oder Fehlertexte. Scheitert ein Teil in der Datenbank, steht sein Name in `fehlt` und die übrigen Teile kommen trotzdem. Die Verläufe zählen 52 Fenster zu je sieben Tagen, das letzte endet jetzt (`erzeugtAm`). `anlaesse` nennt nur Titel, Zeiten und Zahlen der Anmeldungen, nie Personen; `aktivitaet` nur zwei Zeitpunkte.
+        `aufgabenZiele` (#894) nennt für jede Aufgabe mit genau einem Fall dessen Kennung, mit demselben Recht wie die Zahl; so führt die Zeile direkt zum Fall statt zur ganzen Liste.
+
+        Die Antwort enthält nur Zahlen, Daten, Kennungen in `aufgabenZiele` und feste Texte: nie Namen von Personen, Adressen oder Fehlertexte. Scheitert ein Teil in der Datenbank, steht sein Name in `fehlt` und die übrigen Teile kommen trotzdem. Die Verläufe zählen 52 Fenster zu je sieben Tagen, das letzte endet jetzt (`erzeugtAm`). `anlaesse` nennt nur Titel, Zeiten und Zahlen der Anmeldungen, nie Personen; `aktivitaet` nur zwei Zeitpunkte.
 
         Zwischenspeicher: Die Antwort gilt je Person 45 Sekunden im Arbeitsspeicher der API (höchstens elf Abfragen je Neuaufbau). `frisch=1` baut sie neu, aber nie öfter als alle zehn Sekunden je Person. Es gibt kein Polling: Die Oberfläche lädt beim Öffnen und auf «Aktualisieren».
 
@@ -10329,7 +10331,7 @@ paths:
       operationId: leseRedaktionLeitungsteam
       summary: Wer beim Baustein «Leitungsteam» erscheint
       description: |
-        Die Personen, die die Website bei einem Baustein `leitungsteam` mit dieser Gruppe zeigt, in derselben Reihenfolge und aus demselben Code wie der Abgleich der Website. Eine Stufe (`stufe: true`) zeigt Leitung und Stufenleitung mit der Funktion «Leitung» oder «Stufenleitung», die Stufenleitung zuerst, dann nach der Reihenfolge der Kontakte und dem Namen, mit `bildUrl`. Jedes andere Team (`stufe: false`) zeigt seine Mitglieder mit Cevi-Name und der Rolle als Text, ohne Bild (`bildUrl` ist `null`). Die Gruppe eines Anlasses erscheint nie (leere Liste). Eine Stufe ohne Leitende hat eine leere Liste: Der Baustein bleibt leer. Höchstens 200 Personen. Nie Telefon, E-Mail oder Benutzername.
+        Die Personen, die die Website bei einem Baustein `leitungsteam` mit dieser Gruppe zeigt, in derselben Reihenfolge und aus demselben Code wie der Abgleich der Website. Eine Stufe (`stufe: true`) zeigt nur die Stufenleitung mit der Funktion «Stufenleitung», nach der Reihenfolge der Kontakte und dem Namen, mit `bildUrl`; die Leitung erscheint nie (#902). Jedes andere Team (`stufe: false`) zeigt seine Mitglieder mit Cevi-Name und der Rolle als Text, ohne Bild (`bildUrl` ist `null`). Die Gruppe eines Anlasses erscheint nie (leere Liste). Eine Stufe ohne Stufenleitung hat eine leere Liste: Der Baustein bleibt leer. Höchstens 200 Personen. Nie Telefon, E-Mail oder Benutzername.
 
         Reihenfolge der Prüfungen: Zugang (403), Query (400), Tag in der eigenen Abteilung (404, auch für Tags anderer Abteilungen).
 
@@ -27184,7 +27186,7 @@ paths:
       description: |
         Für die Apps (#847): die veröffentlichte Definition des Bausteins «Formular», damit die App das Formular selbst zeigt und über `POST /api/v1/formulare/{id}/antworten` sendet. Dieselbe Sichtbarkeit wie das Senden: Seite und Baustein müssen für die Person sichtbar sein. Ohne Anmeldung (und mit einem Konto einer anderen Abteilung) nur auf einer öffentlichen Seite mit öffentlichem Baustein. Ein Formular, das es nicht gibt, nicht veröffentlicht ist oder das die Person nicht sehen darf, antwortet gleich: 404 `NICHT_GEFUNDEN`.
 
-        Nur, was das Ausfüllen braucht: `felder` ist die Liste der Felder genau wie im Baustein (`id`, `typ`, `beschriftung`, `hilfe`, `pflicht` und je Typ `optionen`, `minLaenge`, `maxLaenge`, `min`, `max`, `ganzzahl`, `von`, `bis`, `minAuswahl`, `maxAuswahl`); `datenschutz` ist der Hinweis, den die App vor dem Senden zeigt. Nie Aufbewahrung, Obergrenze der Antworten oder Antworten anderer. Ein geschlossenes Formular bleibt lesbar (`geschlossen: true`); Senden ergibt dann 410. `beantwortet` ist `true`, wenn die angemeldete Person schon eine Antwort gesendet hat, die noch nicht gelöscht ist; ohne Anmeldung immer `false`. Mit `eineProPerson` ist eine zweite Antwort 409.
+        Nur, was das Ausfüllen braucht: `felder` ist die Liste der Felder genau wie im Baustein (`id`, `typ`, `beschriftung`, `hilfe`, `pflicht` und je Typ `optionen`, `minLaenge`, `maxLaenge`, `min`, `max`, `ganzzahl`, `von`, `bis`, `minAuswahl`, `maxAuswahl`); `datenschutz` ist veraltet und immer leer (#896): Ein Formular hat keinen eigenen Hinweis mehr, es gilt die Datenschutzerklärung. Nie Obergrenze der Antworten oder Antworten anderer. Ein geschlossenes Formular bleibt lesbar (`geschlossen: true`); Senden ergibt dann 410. `beantwortet` ist `true`, wenn die angemeldete Person schon eine Antwort gesendet hat, die noch nicht gelöscht ist; ohne Anmeldung immer `false`. Mit `eineProPerson` ist eine zweite Antwort 409.
 
         Die Sperre der Website ist 423; die Wartung sperrt nur das Senden, nicht das Lesen.
 
@@ -27781,7 +27783,8 @@ components:
             $ref: "#/components/schemas/FormularFeld"
         datenschutz:
           type: string
-          description: Wozu die Angaben dienen und wer die Antworten sieht; vor dem Senden zeigen.
+          deprecated: true
+          description: Veraltet (#896), immer leer. Das Formular hat keinen eigenen Hinweis mehr; es gilt die Datenschutzerklärung. Fällt weg, sobald die Apps das Feld nicht mehr lesen.
         absenden:
           type: string
           description: Text des Knopfs.
@@ -27875,7 +27878,6 @@ components:
         - titel
         - veroeffentlicht
         - schliesstAm
-        - aufbewahrenTage
         - anzahl
         - neu
         - letzteAm
@@ -27898,8 +27900,6 @@ components:
           type: string
           nullable: true
           description: Letzter Tag für Antworten (`JJJJ-MM-TT`, Zürcher Zeit).
-        aufbewahrenTage:
-          type: integer
         anzahl:
           type: integer
         neu:
@@ -31217,6 +31217,31 @@ components:
               type: integer
               minimum: 0
               description: Veröffentlichte Seiten, deren Entwurf von der veröffentlichten Fassung abweicht.
+        aufgabenZiele:
+          type: object
+          additionalProperties: false
+          description: |
+            Neu in #894, optional. Hat eine Aufgabe genau einen Fall, steht hier seine Kennung, damit die Oberfläche direkt zu ihm führt (Person, Vorschlag, Anlass, Seite). Bei null oder mehreren Fällen fehlt der Schlüssel. Kommt aus derselben Abfrage und mit demselben Recht wie die Zahl in `aufgaben`; fehlt `aufgaben` oder hat keine Aufgabe genau einen Fall, fehlt der ganze Teil.
+          properties:
+            terminVorschlaege:
+              type: string
+              format: uuid
+              description: Der offene Terminvorschlag.
+            kontenOhneZweitenFaktor:
+              type: string
+              description: Die Kennung des Kontos (Person) ohne zweiten Faktor.
+            anmeldefristen:
+              type: string
+              format: uuid
+              description: Der Anlass, dessen Anmeldefrist bald endet.
+            websiteEntwuerfe:
+              type: string
+              format: uuid
+              description: Die Seite, die noch ein Entwurf ist.
+            websiteAenderungen:
+              type: string
+              format: uuid
+              description: Die Seite mit Änderungen, die nicht veröffentlicht sind.
         kennzahlen:
           type: object
           additionalProperties: false
@@ -31980,6 +32005,9 @@ components:
         veroeffentlicht:
           type: boolean
           description: Ob die Seite eine veröffentlichte Version hat.
+        aenderungen:
+          type: boolean
+          description: Nur in der Liste (`GET /api/v1/redaktion/seiten`, #894). Die Seite ist veröffentlicht und ihr Entwurf weicht von der veröffentlichten Fassung ab; «Veröffentlichen» brächte etwas Neues.
         geaendertAm:
           type: string
           format: date-time
@@ -42976,7 +43004,7 @@ components:
           description: Name der Gruppe.
         stufe:
           type: boolean
-          description: "`true`, wenn die Gruppe eine Stufe ist (Leitung und Stufenleitung mit Bild); sonst die einfache Liste der Mitglieder."
+          description: "`true`, wenn die Gruppe eine Stufe ist (nur die Stufenleitung mit Bild); sonst die einfache Liste der Mitglieder."
         personen:
           type: array
           description: In der Reihenfolge, in der die Website sie zeigt.

@@ -1,6 +1,6 @@
 // Seiten im Fluss statt Dialoge (#578): Was früher als Fenster über der Seite aufging (Anlegen, Bearbeiten, Details), ersetzt jetzt die Ansicht im Inhalt der Verwaltung, mit eigenem Verlaufseintrag.
 // - «seite»: Die offene Ansicht bleibt im DOM (versteckt), damit Filter, Auswahl und Scrollposition beim Zurück noch da sind. Browser-Zurück und «Zurück» schliessen sie.
-// - «panel» (Editor): ein nicht modales Panel rechts im Layout, ohne Verlaufseintrag; bei schmalen Fenstern wird es eine Seite.
+// - «panel» (Editor): ein nicht modaler Bereich im Layout, in dem Element, das der Aufrufer als panel gibt (#895), ohne Verlaufseintrag; bei schmalen Fenstern wird es eine Seite.
 // Ungespeicherte Eingaben fragt der Hinweis im Fluss ab («Änderungen verwerfen?», zweistufig, kein Popup), auch bei Menü, Link und Browser-Zurück; ungespeichert.js hält die letzte Rückfallebene für Tab schliessen und Neuladen (#699).
 // Dieses Modul importiert nur den Wächter: dom.js baut die Knoten und ruft oeffneFluss().
 
@@ -33,6 +33,7 @@ function zeigeOben() {
 }
 
 // wurzel: der fertige Knoten der Seite; bekommt close(), versuchSchliessen(), open und löst «close» aus
+// panel: das Element, in das der Bereich kommt (nur bei breitem Fenster)
 export function oeffneFluss(wurzel, { panel = false } = {}) {
   const modus = panel && window.matchMedia(BREIT).matches ? "panel" : "seite";
   const e = {
@@ -52,8 +53,7 @@ export function oeffneFluss(wurzel, { panel = false } = {}) {
   wurzel.addEventListener("input", merke);
   wurzel.addEventListener("change", merke);
   if (modus === "panel") {
-    document.body.append(wurzel);
-    document.body.classList.add("panel-offen");
+    panel.append(wurzel);
     return e;
   }
   // Die Position der Ansicht darunter steht im Verlaufseintrag, bevor der neue entsteht
@@ -76,11 +76,7 @@ function schliesse(e, verlauf = true) {
   if (i < 0) return;
   stapel.splice(i, 1);
   e.wurzel.remove();
-  if (e.modus === "panel") {
-    if (!stapel.some((x) => x.modus === "panel")) {
-      document.body.classList.remove("panel-offen");
-    }
-  } else {
+  if (e.modus === "seite") {
     zeigeOben();
     if (seiten().length === 0) window.scrollTo(0, e.y);
     if (verlauf && window.history.state?.fluss === e.id) {

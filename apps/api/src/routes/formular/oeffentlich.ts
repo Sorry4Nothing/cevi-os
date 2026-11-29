@@ -176,13 +176,14 @@ export function erstelleFormularOeffentlichRoute({
         const beantwortet = sicht
           ? (await beantworteteFormulare(db, sicht, [formularId])).size > 0
           : false;
-        // Nur, was das Ausfüllen braucht: nicht die Aufbewahrung, nicht die Obergrenze der Antworten, nie Antworten anderer
+        // Nur, was das Ausfüllen braucht: nicht die Obergrenze der Antworten, nie Antworten anderer
         return c.json({
           id: formularId,
           titel: d.titel ?? null,
           einleitung: d.einleitung ?? null,
           felder: d.felder,
-          datenschutz: d.datenschutz,
+          // Veraltet (#896): Das Formular hat keinen eigenen Hinweis mehr; bleibt leer, bis die Apps das Feld nicht mehr lesen
+          datenschutz: "",
           absenden: d.absenden,
           danke: d.danke,
           schliesstAm: d.schliesstAm ?? null,
@@ -306,9 +307,6 @@ export function erstelleFormularOeffentlichRoute({
             versionId: v.versionId,
             userId: person?.id ?? null,
             antworten: geprueft.antworten,
-            loeschenAm: new Date(
-              jetzt().getTime() + b.daten.aufbewahrenTage * 24 * 3600 * 1000,
-            ),
           });
           return "ok" as const;
         });

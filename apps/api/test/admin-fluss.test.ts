@@ -69,7 +69,7 @@ class Knoten {
   }
 }
 
-function umgebung() {
+function umgebung({ breit = false } = {}) {
   const fenster = new Map<string, Handler[]>();
   const dokument = new Map<string, Handler[]>();
   const bereich = new Knoten();
@@ -114,7 +114,7 @@ function umgebung() {
       history: verlauf,
       scrollY: 120,
       scrollTo: () => {},
-      matchMedia: () => ({ matches: false }),
+      matchMedia: () => ({ matches: breit }),
       addEventListener: (a: string, f: Handler) =>
         fenster.set(a, [...(fenster.get(a) ?? []), f]),
     },
@@ -133,7 +133,7 @@ function umgebung() {
     `${FLUSS.replace(/^import .*$/gm, "").replace(/^export /gm, "")}\n;({ oeffneFluss, schliesseAlle, flussOffen, nachVerlauf })`,
     sandbox,
   ) as {
-    oeffneFluss: (w: Knoten, o?: { panel?: boolean }) => { id: string };
+    oeffneFluss: (w: Knoten, o?: { panel?: Knoten }) => { id: string };
     schliesseAlle: () => void;
     flussOffen: () => boolean;
     nachVerlauf: (f: () => void) => void;
@@ -316,13 +316,34 @@ describe("Seiten im Fluss (fluss.js)", () => {
     expect(reihenfolge).toEqual(["adresse", "sofort"]);
   });
 
-  test("das Panel im Editor hat keinen Verlaufseintrag und lässt die Ansicht stehen", () => {
+  test("das Panel im Editor wird auf schmalen Fenstern eine Seite", () => {
     const u = umgebung();
     // Schmales Fenster: matchMedia meldet false, das Panel wird zur Seite
+    const ort = new Knoten();
     const schmal = u.neueSeite();
-    u.api.oeffneFluss(schmal, { panel: true });
+    u.api.oeffneFluss(schmal, { panel: ort });
     expect(u.verlauf.pushes).toHaveLength(1);
+    expect(ort.kinder).toEqual([]);
     u.api.schliesseAlle();
+  });
+
+  test("das Panel im Editor steht im gegebenen Element, ohne Verlaufseintrag, und die Ansicht bleibt stehen (#895)", () => {
+    const u = umgebung({ breit: true });
+    const ort = new Knoten();
+    const s = u.neueSeite();
+    u.api.oeffneFluss(s, { panel: ort });
+    expect(ort.kinder).toEqual([s]);
+    expect(u.bereich.kinder).toEqual([]);
+    expect(u.verlauf.pushes).toEqual([]);
+    expect(u.bereich.klassen.has("fluss-offen")).toBe(false);
+    expect(s.open).toBe(true);
+    // Escape fragt nicht, wenn nichts eingegeben wurde, und schliesst ohne Schritt im Verlauf
+    const geschlossen: string[] = [];
+    s.addEventListener("close", () => geschlossen.push("zu"));
+    (s.versuchSchliessen as () => void)();
+    expect(geschlossen).toEqual(["zu"]);
+    expect(s.verbunden).toBe(false);
+    expect(u.verlauf.zurueck).toBe(0);
   });
 });
 
@@ -359,9 +380,21 @@ describe("Umbau der Dialoge (Quelltext)", () => {
     );
   });
 
-  test("der Editor (Baustein, Bild, Sichtbarkeit) öffnet ein Panel neben dem Layout", () => {
-    expect(lies("website-bausteine.js").match(/panel: true/g)).toHaveLength(2);
-    expect(lies("website-sichtbarkeit.js")).toContain("panel: true");
+  test("der Editor (Baustein, Bild, Zugriff) öffnet sein Panel links unter den Bausteinen (#895)", () => {
+    expect(
+      lies("website-bausteine.js").match(/panel: k\.panelOrt/g),
+    ).toHaveLength(2);
+    expect(lies("website-sichtbarkeit.js")).toContain("panel: opt.panelOrt");
+    const editor = lies("website-editor.js");
+    expect(editor).toContain("panelOrt: k.panelOrt");
+    expect(editor).toMatch(
+      /k\.panelOrt = el\(\s*"div",\s*\{ class: "ws-spalte" \}/,
+    );
+    // Kein festes Panel mehr, das die Vorschau unter die Liste schiebt
+    const css = lies("fluss.css");
+    expect(css).not.toContain("panel-offen");
+    expect(css).not.toContain("position: fixed");
+    expect(lies("fluss.js")).not.toContain("panel-offen");
   });
 
   test("der Editor fragt beim Verlassen im Fluss, nicht im Fenster", () => {

@@ -51,7 +51,7 @@ export const sichtbarePerson = and(
 export const funktionsname = (rolle: string | null) =>
   rolle === "stufenleitung" ? "Stufenleitung" : "Leitung";
 
-// Leitung und Stufenleitung der Stufen-Tags in der Reihenfolge der Website: Stufenleitung vor Leitung, dann die Reihenfolge der Kontakte (null zuletzt) und der Name. Einzige Quelle für die Website (ladeWebsitePersonen) und die Anzeige im Editor (GET /redaktion/leitungsteam); mitBild: mit den Bytes des Bildes (die Website), sonst ohne (der Editor braucht nur bildStand)
+// Die Stufenleitung der Stufen-Tags in der Reihenfolge der Website: nach der Reihenfolge der Kontakte (null zuletzt) und dem Namen. Die Leitung erscheint im Leitungsteam nie (#902, Entscheid des Auftraggebers), sonst aber weiter mit Aussenrolle (Baustein «personen»). Einzige Quelle für die Website (ladeWebsitePersonen) und die Anzeige im Editor (GET /redaktion/leitungsteam); mitBild: mit den Bytes des Bildes (die Website), sonst ohne (der Editor braucht nur bildStand)
 export function stufenteamZeilen(
   db: Pick<Db, "select">,
   abteilungId: string,
@@ -85,13 +85,12 @@ export function stufenteamZeilen(
     .where(
       and(
         inArray(personTag.tagId, stufenIds),
-        inArray(personTag.rolle, [...AUSSENROLLEN]),
+        eq(personTag.rolle, "stufenleitung"),
         AKTIV,
         keinKindKonto(user.id),
       ),
     )
     .orderBy(
-      sql`${personTag.rolle} = 'stufenleitung' desc`,
       sql`${personTag.prioritaet} asc nulls last`,
       asc(user.name),
       asc(user.id),

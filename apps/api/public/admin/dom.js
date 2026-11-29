@@ -761,7 +761,7 @@ export function flussKopf({
 
 // Seite im Fluss für Details und Bearbeiten (früher das modale Seitenblatt von rechts); Fokus und Rückfokus wie bei dialogFormular
 // inhalt und fusszeile: Knoten oder Listen davon; schliessen() läuft nach dem Schliessen. Liefert das Element (close() schliesst es, versuchSchliessen() fragt bei Eingaben).
-// panel: true (Editor) = nicht modales Panel rechts im Layout, ohne Verlaufseintrag; bei schmalen Fenstern eine Seite
+// panel: Element (Editor) = nicht modaler Bereich in diesem Element, ohne Verlaufseintrag (#895: links unter den Bausteinen, die Vorschau bleibt rechts); bei schmalen Fenstern eine Seite
 export function seitenblatt({
   titel,
   untertitel,
@@ -772,7 +772,8 @@ export function seitenblatt({
 }) {
   const zurueck = ausloeser();
   const titelId = neueId("titel");
-  const istPanel = panel && window.matchMedia("(min-width: 75rem)").matches;
+  const istPanel =
+    Boolean(panel) && window.matchMedia("(min-width: 75rem)").matches;
   const { kopf, ueberschrift } = flussKopf({
     titelId,
     titel,
@@ -792,14 +793,17 @@ export function seitenblatt({
   );
   blatt.addEventListener("close", () => {
     schliessen?.();
-    if (zurueck?.isConnected) zurueck.focus({ preventScroll: true });
+    // Im Layout wird die Spalte kürzer: Der Auslöser kommt wieder ins Bild
+    if (zurueck?.isConnected) zurueck.focus({ preventScroll: !istPanel });
     else document.querySelector("h1")?.focus();
   });
   oeffneFluss(blatt, { panel });
   const erstes = blatt.querySelector(
     ".blatt-inhalt input, .blatt-inhalt .auswahl-knopf, .blatt-inhalt textarea",
   );
-  (erstes ?? ueberschrift).focus();
+  // Die Spalte springt zum Anfang des Bereichs; die Bewegung macht sein Einblenden (fluss.css)
+  if (istPanel) blatt.scrollIntoView({ block: "start" });
+  (erstes ?? ueberschrift).focus({ preventScroll: istPanel });
   return blatt;
 }
 

@@ -286,21 +286,6 @@ export function rendereFormular(
       { class: "bf-form", method: "post", action: "#", novalidate: true },
       ...d.felder.map((f) => feldKnoten(b.id, f)),
       falle(id),
-      el(
-        "div",
-        { class: "bf-datenschutz" },
-        el(
-          "p",
-          undefined,
-          el("strong", undefined, "Datenschutz. "),
-          d.datenschutz,
-        ),
-        el(
-          "p",
-          undefined,
-          `Wir löschen die Antworten nach ${d.aufbewahrenTage} Tagen. Wer angemeldet ist, sendet die Antwort mit dem eigenen Namen.`,
-        ),
-      ),
       el("button", { type: "submit", class: knopf }, d.absenden),
     ),
     // Das Skript setzt Text und Fokus hierher, wenn die Antwort gesendet ist

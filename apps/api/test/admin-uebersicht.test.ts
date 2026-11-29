@@ -41,6 +41,10 @@ let webmaster: PersonaKonto;
 let webmasterOhneFaktor: PersonaKonto;
 let eltern: PersonaKonto;
 let leitende: PersonaKonto;
+// Kennungen der Fälle, zu denen «Jetzt zu tun» direkt führt (#894)
+let anlassKommendId: string;
+let seiteStufeId: string;
+let seiteGeaendertId: string;
 
 const hole = (konto: PersonaKonto, pfad = "/api/v1/admin/uebersicht") =>
   app.request(pfad, { headers: konto.headers });
@@ -125,6 +129,7 @@ beforeAll(async () => {
       })),
     )
     .returning({ id: schema.anlass.id });
+  anlassKommendId = ak.id;
   await db.insert(schema.anlassAnmeldung).values([
     { anlassId: ak.id, userId: eltern.id!, status: "angemeldet" as const },
     { anlassId: ak.id, userId: slA.id!, status: "angemeldet" as const },
@@ -137,13 +142,17 @@ beforeAll(async () => {
     },
   ]);
   // Zwei Seiten: ein Entwurf der Stufe A und eine veröffentlichte Seite mit geändertem Entwurf
-  await db.insert(schema.seite).values({
-    abteilungId: a,
-    adresse: "stufe-a",
-    titel: "Stufe A",
-    sichtbarkeit: "oeffentlich",
-    tagId: welt.stufeAId,
-  });
+  const [s1] = await db
+    .insert(schema.seite)
+    .values({
+      abteilungId: a,
+      adresse: "stufe-a",
+      titel: "Stufe A",
+      sichtbarkeit: "oeffentlich",
+      tagId: welt.stufeAId,
+    })
+    .returning({ id: schema.seite.id });
+  seiteStufeId = s1.id;
   const [s2] = await db
     .insert(schema.seite)
     .values({
@@ -154,6 +163,7 @@ beforeAll(async () => {
       entwurf: { neu: true },
     })
     .returning({ id: schema.seite.id });
+  seiteGeaendertId = s2.id;
   const [v] = await db
     .insert(schema.seiteVersion)
     .values({ seiteId: s2.id, nr: 1, inhalt: { alt: true } })
@@ -174,6 +184,7 @@ describe("GET /api/v1/admin/uebersicht", () => {
       "aktivitaet",
       "anlaesse",
       "aufgaben",
+      "aufgabenZiele",
       "betrieb",
       "erzeugtAm",
       "fehlt",
@@ -251,10 +262,54 @@ describe("GET /api/v1/admin/uebersicht", () => {
     expect(d.zustand.datenbank.erreichbar).toBe(true);
     expect(d.zustand.kalender.eingerichtet).toBe(false);
     expect(d.betrieb.stunden).toHaveLength(24);
-    // Keine Namen, Adressen oder IDs in der Antwort
-    const text = JSON.stringify(d);
+    // Keine Namen oder Adressen in der Antwort; Kennungen nur in aufgabenZiele
+    const text = JSON.stringify({ ...d, aufgabenZiele: undefined });
+    expect(text).not.toContain(anlassKommendId);
     expect(text).not.toContain("Vorschlag 1");
     expect(text).not.toMatch(/@|uebersicht-ohne-tag/);
+  });
+
+  test("aufgabenZiele: bei genau einem Fall seine Kennung, sonst kein Schlüssel (#894)", async () => {
+    const d = await (await hole(admin)).json();
+    expect(d.aufgabenZiele).toMatchObject({
+      anmeldefristen: anlassKommendId,
+      websiteEntwuerfe: seiteStufeId,
+      websiteAenderungen: seiteGeaendertId,
+    });
+    // Zwei offene Vorschläge: kein einzelnes Ziel
+    expect(d.aufgabenZiele).not.toHaveProperty("terminVorschlaege");
+    // Konten ohne zweiten Faktor: Kennung genau dann, wenn es eines ist, und dann eines mit erweitertem Recht
+    const ohne = d.aufgaben.kontenOhneZweitenFaktor;
+    if (ohne === 1) {
+      expect([adminOhne.id, webmasterOhneFaktor.id]).toContain(
+        d.aufgabenZiele.kontenOhneZweitenFaktor,
+      );
+    } else {
+      expect(d.aufgabenZiele).not.toHaveProperty("kontenOhneZweitenFaktor");
+    }
+    // Für jeden Schlüssel ist die Zahl genau 1
+    for (const k of Object.keys(d.aufgabenZiele)) {
+      expect(d.aufgaben[k]).toBe(1);
+    }
+  });
+
+  test("Liste der Seiten: «aenderungen» wie die Zahl der Übersicht, nur bearbeitbare Seiten", async () => {
+    const liste = await (
+      await hole(webmaster, "/api/v1/redaktion/seiten")
+    ).json();
+    const nach = new Map(
+      liste.seiten.map((s: { id: string; aenderungen: boolean }) => [
+        s.id,
+        s.aenderungen,
+      ]),
+    );
+    expect(nach.get(seiteGeaendertId)).toBe(true);
+    expect(nach.get(seiteStufeId)).toBe(false);
+    expect(
+      antwortVerletzungen("/api/v1/redaktion/seiten", "get", 200, liste),
+    ).toEqual([]);
+    const sl = await (await hole(slA, "/api/v1/redaktion/seiten")).json();
+    expect(sl.seiten.map((s: { id: string }) => s.id)).toEqual([seiteStufeId]);
   });
 
   test("Die Antwort entspricht dem Vertrag", async () => {
@@ -272,12 +327,17 @@ describe("GET /api/v1/admin/uebersicht", () => {
     const d = await (await hole(webmaster)).json();
     expect(Object.keys(d).sort()).toEqual([
       "aufgaben",
+      "aufgabenZiele",
       "erzeugtAm",
       "fehlt",
       "kommend",
       "zustand",
     ]);
     expect(d.aufgaben).toEqual({ websiteEntwuerfe: 1, websiteAenderungen: 1 });
+    expect(d.aufgabenZiele).toEqual({
+      websiteEntwuerfe: seiteStufeId,
+      websiteAenderungen: seiteGeaendertId,
+    });
     expect(Object.keys(d.zustand).sort()).toEqual(["medien", "website"]);
     expect(d).not.toHaveProperty("kennzahlen");
     expect(d).not.toHaveProperty("anlaesse");
@@ -289,6 +349,8 @@ describe("GET /api/v1/admin/uebersicht", () => {
   test("Stufenleitung: nur die eigene Stufenseite und die eigene Stufe", async () => {
     const d = await (await hole(slA)).json();
     expect(d.aufgaben).toEqual({ websiteEntwuerfe: 1, websiteAenderungen: 0 });
+    // Nur die eigene Stufenseite; ohne Fall keine Kennung
+    expect(d.aufgabenZiele).toEqual({ websiteEntwuerfe: seiteStufeId });
     expect(d.kinderJeStufe).toHaveLength(1);
     expect(d.kommend.lager).toEqual([]);
     expect(d).not.toHaveProperty("betrieb");

@@ -15,7 +15,6 @@ import {
 import { erstelleApp } from "../src/app.js";
 import { erstelleDb } from "../src/db/client.js";
 import * as schema from "../src/db/schema.js";
-import { loescheAlteFormularAntworten } from "../src/formular/formular.js";
 import { ladeSeiten } from "../src/seiten.js";
 import {
   bereiteAuthTestsVor,
@@ -158,6 +157,7 @@ async function seite(
             daten: {
               titel: "Sommerlager",
               felder: felder(),
+              // Stand von vor #896: Der Hinweis steht noch im Dokument, die API gibt ihn nicht mehr heraus
               datenschutz:
                 "Wir planen das Lager. Die Leitung sieht die Antworten.",
               ...daten,
@@ -236,9 +236,6 @@ describe("öffentliches Formular", () => {
       [ZAHL]: 3,
       [WAHL]: ["Zelt", "Seil"],
     });
-    const tage = (z!.loeschenAm.getTime() - Date.now()) / 86_400_000;
-    expect(tage).toBeGreaterThan(179.9);
-    expect(tage).toBeLessThan(180.1);
   });
 
   test("eine angemeldete Person sendet mit ihrem Konto, auch auf einer öffentlichen Seite", async () => {
@@ -620,7 +617,7 @@ describe("Definition und Liste für die App", () => {
       titel: "Sommerlager",
       einleitung: null,
       felder: felder(),
-      datenschutz: "Wir planen das Lager. Die Leitung sieht die Antworten.",
+      datenschutz: "",
       absenden: "Antwort senden",
       danke: "Danke. Deine Antwort ist angekommen.",
       schliesstAm: "2099-12-31",
@@ -841,7 +838,6 @@ describe("Antworten in der Verwaltung", () => {
       titel: "Sommerlager",
       veroeffentlicht: true,
       anzahl: 4,
-      aufbewahrenTage: 180,
     });
   });
 
@@ -994,7 +990,7 @@ describe("Antworten in der Verwaltung", () => {
             {
               id: g.formularId,
               typ: "formular",
-              daten: { felder: neu, datenschutz: "Hinweis" },
+              daten: { felder: neu },
             },
           ],
         },
@@ -1181,22 +1177,6 @@ describe("Stand der Antworten (#881)", () => {
 });
 
 describe("Aufbewahrung und Konto", () => {
-  test("der Lauf löscht Antworten nach ihrer Frist und nur diese", async () => {
-    const f = await seite("oeffentlich");
-    await sende(null, f.formularId, body(gueltig()));
-    await sende(null, f.formularId, body(gueltig()));
-    const [erste] = await db
-      .select()
-      .from(schema.formularAntwort)
-      .where(eq(schema.formularAntwort.formularId, f.formularId));
-    await db
-      .update(schema.formularAntwort)
-      .set({ loeschenAm: new Date(Date.now() - 1000) })
-      .where(eq(schema.formularAntwort.id, erste!.id));
-    expect(await loescheAlteFormularAntworten(db)).toBeGreaterThanOrEqual(1);
-    expect(await anzahl(f.formularId)).toBe(1);
-  });
-
   test("mit dem Konto verschwindet nur die Zuordnung, die Antwort bleibt anonym", async () => {
     const f = await seite("oeffentlich");
     const [u] = await db
@@ -1216,7 +1196,6 @@ describe("Aufbewahrung und Konto", () => {
       versionId: f.versionId,
       userId: u!.id,
       antworten: { [NAME]: "Weg" },
-      loeschenAm: new Date(Date.now() + 1e9),
     });
     await db.delete(schema.user).where(eq(schema.user.id, u!.id));
     const [z] = await db
@@ -1236,7 +1215,6 @@ describe("Aufbewahrung und Konto", () => {
         formularId: f.formularId,
         versionId: f.versionId,
         antworten: antworten as never,
-        loeschenAm: new Date(Date.now() + 1e9),
       });
     await expect(einfuegen(["liste"])).rejects.toThrow();
     await expect(einfuegen({ x: "a".repeat(25000) })).rejects.toThrow();

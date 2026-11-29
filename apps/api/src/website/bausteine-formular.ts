@@ -34,12 +34,8 @@ export const STANDARD_TEXT_LAENGE = 200;
 export const STANDARD_BEREICH_LAENGE = 1000;
 export const MAX_FORMULAR_TITEL = 120;
 export const MAX_EINLEITUNG = 500;
-export const MAX_DATENSCHUTZ = 600;
 export const MAX_KNOPF = 40;
 export const MAX_DANKE = 300;
-export const MIN_AUFBEWAHREN_TAGE = 7;
-export const MAX_AUFBEWAHREN_TAGE = 730;
-export const STANDARD_AUFBEWAHREN_TAGE = 180;
 export const MAX_ANTWORTEN_PRO_FORMULAR = 10000;
 export const STANDARD_MAX_ANTWORTEN = 2000;
 // Grösse einer Antwort als JSON, in Zeichen
@@ -170,25 +166,26 @@ function pruefeGrenzen(f: Feld): boolean {
   }
 }
 
-export const formularDaten = z
+// Gespeicherte Seiten von vor #896 und #897 tragen noch den Datenschutzhinweis und die Löschfrist: Sie laden weiter, die beiden Werte fallen weg
+const ALTE_SCHLUESSEL = new Set(["datenschutz", "aufbewahrenTage"]);
+const ohneAlteSchluessel = (v: unknown) =>
+  v !== null && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.entries(v).filter(([k]) => !ALTE_SCHLUESSEL.has(k)),
+      )
+    : v;
+
+const formularDatenNeu = z
   .strictObject({
     titel: kurztext(MAX_FORMULAR_TITEL).optional(),
     einleitung: kurztext(MAX_EINLEITUNG).optional(),
     felder: z.array(feldSchema).min(1).max(MAX_FELDER),
-    // Pflicht: wozu die Angaben dienen und wer die Antworten sieht (revDSG Art. 19)
-    datenschutz: kurztext(MAX_DATENSCHUTZ),
     absenden: kurztext(MAX_KNOPF).default("Antwort senden"),
     danke: kurztext(MAX_DANKE).default("Danke. Deine Antwort ist angekommen."),
     // Letzter Tag, an dem das Formular Antworten annimmt (bis Mitternacht Zürcher Zeit); ohne Angabe ist es offen
     schliesstAm: datumText.optional(),
     // Je angemeldete Person eine Antwort; anonyme Antworten lassen sich nie zuordnen und darum nie begrenzen
     eineProPerson: z.boolean().default(false),
-    aufbewahrenTage: z
-      .number()
-      .int()
-      .min(MIN_AUFBEWAHREN_TAGE)
-      .max(MAX_AUFBEWAHREN_TAGE)
-      .default(STANDARD_AUFBEWAHREN_TAGE),
     maxAntworten: z
       .number()
       .int()
@@ -223,6 +220,7 @@ export const formularDaten = z
       }
     });
   });
+export const formularDaten = z.preprocess(ohneAlteSchluessel, formularDatenNeu);
 export type FormularDaten = z.infer<typeof formularDaten>;
 
 export const formularBausteine = [baustein("formular", formularDaten)] as const;

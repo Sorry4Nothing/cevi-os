@@ -25,6 +25,7 @@ import { ansichtVon } from "./rueckgaengig.js";
 import { skizze } from "./website-skizzen.js";
 import { symbol } from "./website-symbole.js";
 import { zustandsKarte } from "./zustaende.js";
+import { ersetzeAdresse } from "./verlauf.js";
 
 // Seitenliste (Board E1): Der Seitenbaum mit Status, Sichtbarkeit und Zeit der letzten Änderung; «Bearbeiten» öffnet den Editor,
 // «Löschen» und «Neue Seite» gibt es nur mit dem Recht dazu. Ein Abruf lädt die ganze Liste (der Baum entsteht hier aus elternId).
@@ -52,14 +53,29 @@ const zustand = {
   zugeklappt: new Set(),
 };
 
+// Der Status-Filter der Liste; ausser «alle» steht er als Wort in der Adresse (#website/seiten/geaendert, #894)
+export const FILTER = {
+  alle: () => true,
+  entwurf: (s) => !s.veroeffentlicht,
+  veroeffentlicht: (s) => s.veroeffentlicht,
+  geaendert: (s) => s.aenderungen === true,
+};
+const filterAdresse = (wert) =>
+  wert === "alle" ? "#website/seiten" : `#website/seiten/${wert}`;
+
 export async function zeige(bereich, ctx) {
-  if (ctx.pfad.length > 0) {
+  const [erst] = ctx.pfad;
+  const filter =
+    ctx.pfad.length === 1 && erst !== "alle" && Object.hasOwn(FILTER, erst)
+      ? erst
+      : "alle";
+  if (ctx.pfad.length > 0 && filter === "alle") {
     const editor = await import("./website-editor.js");
     editor.zeige(bereich, ctx);
     return;
   }
   zustand.frage = "";
-  zustand.filter = "alle";
+  zustand.filter = filter;
   zustand.vorlagen = null;
   zustand.zugeklappt = new Set();
   ctx.lade(
@@ -157,11 +173,6 @@ function zeichne(bereich, ctx, daten) {
   }
 
   const baum = baumAnsicht(k, zustand);
-  const FILTER = {
-    alle: () => true,
-    entwurf: (s) => !s.veroeffentlicht,
-    veroeffentlicht: (s) => s.veroeffentlicht,
-  };
   const anzahl = (wert) => daten.seiten.filter(FILTER[wert]).length;
   const zaehler = el("p", { class: "klein leise", role: "status" });
   const suchId = neueId("suche");
@@ -184,9 +195,11 @@ function zeichne(bereich, ctx, daten) {
       ["alle", "Alle"],
       ["entwurf", "Entwurf"],
       ["veroeffentlicht", "Veröffentlicht"],
+      ["geaendert", "Mit Änderungen"],
     ].map(([wert, text]) => ({ text, wert, n: anzahl(wert) })),
     beiAenderung: (wert) => {
       zustand.filter = wert;
+      ersetzeAdresse(filterAdresse(wert));
       aktualisiere();
     },
   });
@@ -196,6 +209,7 @@ function zeichne(bereich, ctx, daten) {
     onclick: () => {
       zustand.frage = "";
       zustand.filter = "alle";
+      ersetzeAdresse(filterAdresse("alle"));
       suche.value = "";
       filter.setze("alle");
       aktualisiere();
@@ -518,6 +532,7 @@ async function neueSeite(k) {
       }
       zustand.frage = "";
       zustand.filter = "alle";
+      ersetzeAdresse(filterAdresse("alle"));
       f.dialog.addEventListener(
         "close",
         () => {
