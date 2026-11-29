@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { formularAntwort, seite, seiteVersion } from "../db/schema.js";
 import type { Person } from "../rechte.js";
@@ -191,10 +191,9 @@ export type FormularZeile = {
   seiteId: string;
   seitenTitel: string;
   titel: string | null;
-  // Steht der Baustein in der veröffentlichten Version der Seite? Sonst nimmt das Formular nichts mehr an, die Antworten bleiben bis zur Frist
+  // Steht der Baustein in der veröffentlichten Version der Seite? Sonst nimmt das Formular nichts mehr an, die Antworten bleiben, bis jemand sie löscht
   veroeffentlicht: boolean;
   schliesstAm: string | null;
-  aufbewahrenTage: number;
   anzahl: number;
   // Antworten mit dem Stand «neu» (#881): noch niemand hat sie angeschaut
   neu: number;
@@ -243,7 +242,6 @@ export async function listeFormulare(
       titel: b.data.daten.titel ?? null,
       veroeffentlicht: true,
       schliesstAm: b.data.daten.schliesstAm ?? null,
-      aufbewahrenTage: b.data.daten.aufbewahrenTage,
       anzahl: z?.anzahl ?? 0,
       neu: z?.neu ?? 0,
       letzteAm: z?.letzteAm ? new Date(z.letzteAm) : null,
@@ -276,7 +274,6 @@ export async function listeFormulare(
         titel: b?.daten.titel ?? null,
         veroeffentlicht: false,
         schliesstAm: b?.daten.schliesstAm ?? null,
-        aufbewahrenTage: b?.daten.aufbewahrenTage ?? 180,
         anzahl: z.anzahl,
         neu: z.neu,
         letzteAm: new Date(z.letzteAm),
@@ -307,18 +304,6 @@ export async function ladeVersionen(
     if (b) aus.set(z.id, b);
   }
   return aus;
-}
-
-// Löscht Antworten nach ihrer Frist (loeschen_am, beim Absenden aus der Definition gesetzt); gibt die Zahl zurück
-export async function loescheAlteFormularAntworten(
-  db: Db,
-  jetzt = new Date(),
-): Promise<number> {
-  const weg = await db
-    .delete(formularAntwort)
-    .where(lt(formularAntwort.loeschenAm, jetzt))
-    .returning({ id: formularAntwort.id });
-  return weg.length;
 }
 
 export const antwortenVon = (abteilungId: string, formularId: string) =>

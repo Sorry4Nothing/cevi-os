@@ -147,7 +147,7 @@ describe("Vorlage «Anmeldung» (#881)", () => {
       false,
       false,
     ]);
-    expect(formular().daten.datenschutz.length).toBeGreaterThan(20);
+    expect(formular().daten).not.toHaveProperty("datenschutz");
   });
 
   test("jeder Aufruf hat neue Feld-IDs", () => {

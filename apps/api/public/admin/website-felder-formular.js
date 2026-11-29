@@ -31,7 +31,6 @@ export const MAX_FELDER = 30;
 const STANDARD = {
   absenden: "Antwort senden",
   danke: "Danke. Deine Antwort ist angekommen.",
-  aufbewahrenTage: 180,
   maxAntworten: 2000,
 };
 
@@ -354,14 +353,6 @@ export const TYPEN_FORMULAR = {
       `${d.titel ? `${d.titel}: ` : ""}${(d.felder ?? []).length} ${(d.felder ?? []).length === 1 ? "Feld" : "Felder"}`,
     pruefe: (d) => [
       ...((d.felder ?? []).length === 0 ? [["daten.felder", "fehlen."]] : []),
-      ...(d.datenschutz?.trim()
-        ? []
-        : [
-            [
-              "daten.datenschutz",
-              "fehlt: Schreibe, wozu die Angaben dienen und wer sie sieht.",
-            ],
-          ]),
       ...(d.felder ?? []).flatMap((f, i) => {
         const p = `daten.felder.${i}`;
         const texte = [
@@ -421,13 +412,6 @@ export const TYPEN_FORMULAR = {
           },
           zeile: (f, pfad) => feldZeile(k, b, reg, f, pfad),
         }),
-        eingabe(k, b, reg, "datenschutz", "Datenschutzhinweis", {
-          maxlength: 600,
-          mehrzeilig: true,
-          rows: 3,
-          hilfe:
-            "Pflicht. Schreibe, wozu die Angaben dienen und wer die Antworten sieht, zum Beispiel: «Wir planen damit das Sommerlager. Die Antworten sieht nur die Lagerleitung.» Der Hinweis steht über dem Knopf.",
-        }),
         eingabe(k, b, reg, "absenden", "Beschriftung des Knopfs", {
           maxlength: 40,
           optional: true,
@@ -467,18 +451,6 @@ export const TYPEN_FORMULAR = {
             hilfe: `Ohne Angabe ${STANDARD.maxAntworten}, höchstens 10000. Danach nimmt das Formular nichts mehr an.`,
           },
         ),
-        zahlFeld(
-          k,
-          b,
-          reg,
-          d,
-          "aufbewahrenTage",
-          "Antworten löschen nach Tagen",
-          "daten.aufbewahrenTage",
-          {
-            hilfe: `Ohne Angabe ${STANDARD.aufbewahrenTage}, zwischen 7 und 730. Danach löscht der Server die Antworten von selbst.`,
-          },
-        ),
         haken(
           k,
           b,
@@ -498,7 +470,7 @@ export const KATALOG_FORMULAR = [
     gruppe: "Handlung",
     beschreibung:
       "Angaben einholen: Umfrage, Rückmeldung oder Bedarfsabfrage. Die Antworten gehen in die Verwaltung.",
-    neu: () => ({ felder: [neuesFeld()], datenschutz: "" }),
+    neu: () => ({ felder: [neuesFeld()] }),
     beispiel: () => ({
       titel: "Umfrage zum Sommerlager",
       einleitung: "Hilf uns bei der Planung.",
@@ -517,8 +489,6 @@ export const KATALOG_FORMULAR = [
           optionen: ["Eine Woche", "Zwei Wochen"],
         },
       ],
-      datenschutz:
-        "Wir planen damit das Lager. Die Antworten sieht nur die Leitung.",
     }),
   },
 ];

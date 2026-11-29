@@ -151,13 +151,10 @@ export function anmeldeFormular(titel?: string): Baustein {
           maxLaenge: 100,
         },
       ],
-      datenschutz:
-        "Wir brauchen die Angaben, um deine Anmeldung zu bearbeiten und im Notfall jemanden zu erreichen. Sie sieht nur die Abteilungsleitung und wer von ihr das Recht dazu bekommt.",
       absenden: "Anmeldung senden",
       danke:
         "Danke für deine Anmeldung. Die Abteilungsleitung meldet sich bei dir.",
       eineProPerson: false,
-      aufbewahrenTage: 180,
       maxAntworten: 2000,
     },
   };

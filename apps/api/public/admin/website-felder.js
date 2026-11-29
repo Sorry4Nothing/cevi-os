@@ -107,13 +107,11 @@ export const FELDNAMEN = {
   schaltflaechen: "Die Schaltflächen",
   felder: "Die Angaben",
   // Formular (#819)
-  datenschutz: "Der Datenschutzhinweis",
   absenden: "Die Beschriftung des Knopfs",
   danke: "Der Text nach dem Senden",
   einleitung: "Die Einleitung",
   schliesstAm: "Der letzte Tag",
   maxAntworten: "Die Obergrenze der Antworten",
-  aufbewahrenTage: "Die Frist zum Löschen",
   minLaenge: "Die Mindestlänge",
   maxLaenge: "Die Höchstlänge",
   min: "Der kleinste Wert",

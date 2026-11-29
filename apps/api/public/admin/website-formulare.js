@@ -126,7 +126,7 @@ function zeichneFormular(bereich, ctx, id, kopf, stand) {
   );
   const zaehlerP = el("p", { "aria-live": "polite" });
   const setzeZahl = () => {
-    zaehlerP.textContent = `${anzahlText(anzahl)}, davon ${neu} neu. Wir löschen sie nach ${f.aufbewahrenTage} Tagen.`;
+    zaehlerP.textContent = `${anzahlText(anzahl)}, davon ${neu} neu.`;
   };
   setzeZahl();
   const werkzeuge = el("div", { class: "knopfreihe" }, zurueck);
@@ -372,7 +372,7 @@ function zeichneFormular(bereich, ctx, id, kopf, stand) {
     el(
       "p",
       { class: "leise" },
-      "Diese Antworten enthalten Personendaten. Gib sie nur weiter, wenn der Datenschutzhinweis des Formulars es erlaubt.",
+      "Diese Antworten enthalten Personendaten. Gib sie nur für den Zweck weiter, den die Datenschutzerklärung nennt. Nichts wird von selbst gelöscht: Lösche Antworten, sobald du sie nicht mehr brauchst.",
     ),
     zaehlerP,
     werkzeuge,
