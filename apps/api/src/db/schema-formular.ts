@@ -14,7 +14,7 @@ import { abteilung, seite, seiteVersion, user } from "./schema.js";
 // Antworten auf den Baustein «formular» (#819). Die Definition des Formulars steht im Dokument der Seite (seite_version.inhalt); hier liegen nur die Antworten.
 // formular_id ist die ID des Bausteins im Dokument; version_id die Version der Seite, die zur Zeit der Antwort veröffentlicht war: Daraus liest die Verwaltung die Beschriftungen, mit denen die Antwort entstand (spätere Änderungen am Formular machen sie nicht kaputt).
 // «antworten» ist ein JSON-Objekt mit den Feld-IDs als Schlüssel. Mit dem Konto verschwindet nur die Zuordnung (user_id wird leer), die Antwort bleibt anonym. Fällt die Seite weg, fallen ihre Antworten mit.
-// loeschen_am: Die Frist des Formulars zum Zeitpunkt der Antwort; ein täglicher Lauf löscht danach.
+// Keine Frist (#897): Eine Antwort bleibt, bis jemand mit dem Recht sie löscht.
 // stand (#881): wie weit die Verwaltung die Antwort bearbeitet hat (neu, in Bearbeitung, erledigt); nur die Verwaltung setzt ihn
 export const FORMULAR_STAENDE = ["neu", "in_bearbeitung", "erledigt"] as const;
 export type FormularStand = (typeof FORMULAR_STAENDE)[number];
@@ -41,7 +41,6 @@ export const formularAntwort = pgTable(
     erstelltAm: timestamp("erstellt_am", { withTimezone: true })
       .notNull()
       .defaultNow(),
-    loeschenAm: timestamp("loeschen_am", { withTimezone: true }).notNull(),
     stand: text("stand", { enum: FORMULAR_STAENDE }).notNull().default("neu"),
   },
   (t) => [
@@ -50,7 +49,6 @@ export const formularAntwort = pgTable(
     index("formular_antwort_abteilung_idx").on(t.abteilungId),
     index("formular_antwort_seite_idx").on(t.seiteId),
     index("formular_antwort_user_idx").on(t.userId),
-    index("formular_antwort_loeschen_idx").on(t.loeschenAm),
     check(
       "formular_antwort_stand_check",
       sql`${t.stand} in ('neu', 'in_bearbeitung', 'erledigt')`,

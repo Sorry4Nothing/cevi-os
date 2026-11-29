@@ -27186,7 +27186,7 @@ paths:
       description: |
         Für die Apps (#847): die veröffentlichte Definition des Bausteins «Formular», damit die App das Formular selbst zeigt und über `POST /api/v1/formulare/{id}/antworten` sendet. Dieselbe Sichtbarkeit wie das Senden: Seite und Baustein müssen für die Person sichtbar sein. Ohne Anmeldung (und mit einem Konto einer anderen Abteilung) nur auf einer öffentlichen Seite mit öffentlichem Baustein. Ein Formular, das es nicht gibt, nicht veröffentlicht ist oder das die Person nicht sehen darf, antwortet gleich: 404 `NICHT_GEFUNDEN`.
 
-        Nur, was das Ausfüllen braucht: `felder` ist die Liste der Felder genau wie im Baustein (`id`, `typ`, `beschriftung`, `hilfe`, `pflicht` und je Typ `optionen`, `minLaenge`, `maxLaenge`, `min`, `max`, `ganzzahl`, `von`, `bis`, `minAuswahl`, `maxAuswahl`); `datenschutz` ist der Hinweis, den die App vor dem Senden zeigt. Nie Aufbewahrung, Obergrenze der Antworten oder Antworten anderer. Ein geschlossenes Formular bleibt lesbar (`geschlossen: true`); Senden ergibt dann 410. `beantwortet` ist `true`, wenn die angemeldete Person schon eine Antwort gesendet hat, die noch nicht gelöscht ist; ohne Anmeldung immer `false`. Mit `eineProPerson` ist eine zweite Antwort 409.
+        Nur, was das Ausfüllen braucht: `felder` ist die Liste der Felder genau wie im Baustein (`id`, `typ`, `beschriftung`, `hilfe`, `pflicht` und je Typ `optionen`, `minLaenge`, `maxLaenge`, `min`, `max`, `ganzzahl`, `von`, `bis`, `minAuswahl`, `maxAuswahl`); `datenschutz` ist veraltet und immer leer (#896): Ein Formular hat keinen eigenen Hinweis mehr, es gilt die Datenschutzerklärung. Nie Obergrenze der Antworten oder Antworten anderer. Ein geschlossenes Formular bleibt lesbar (`geschlossen: true`); Senden ergibt dann 410. `beantwortet` ist `true`, wenn die angemeldete Person schon eine Antwort gesendet hat, die noch nicht gelöscht ist; ohne Anmeldung immer `false`. Mit `eineProPerson` ist eine zweite Antwort 409.
 
         Die Sperre der Website ist 423; die Wartung sperrt nur das Senden, nicht das Lesen.
 
@@ -27783,7 +27783,8 @@ components:
             $ref: "#/components/schemas/FormularFeld"
         datenschutz:
           type: string
-          description: Wozu die Angaben dienen und wer die Antworten sieht; vor dem Senden zeigen.
+          deprecated: true
+          description: Veraltet (#896), immer leer. Das Formular hat keinen eigenen Hinweis mehr; es gilt die Datenschutzerklärung. Fällt weg, sobald die Apps das Feld nicht mehr lesen.
         absenden:
           type: string
           description: Text des Knopfs.
@@ -27877,7 +27878,6 @@ components:
         - titel
         - veroeffentlicht
         - schliesstAm
-        - aufbewahrenTage
         - anzahl
         - neu
         - letzteAm
@@ -27900,8 +27900,6 @@ components:
           type: string
           nullable: true
           description: Letzter Tag für Antworten (`JJJJ-MM-TT`, Zürcher Zeit).
-        aufbewahrenTage:
-          type: integer
         anzahl:
           type: integer
         neu:
