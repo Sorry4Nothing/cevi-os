@@ -567,7 +567,7 @@ describe("Personenwahl mit Foto und Leitungsteam (#760)", () => {
     expect((await holen(webmaster, pfad("kein-uuid"))).status).toBe(400);
   });
 
-  test("Leitungsteam einer Stufe: Stufenleitung vor Leitung, Cevi-Name, Bild nur wo es eines gibt, nie Telefon oder E-Mail", async () => {
+  test("Leitungsteam einer Stufe: nur die Stufenleitung mit Cevi-Name und Bild, nie die Leitung, nie Telefon oder E-Mail (#902)", async () => {
     await bildSetzen(slA.id!);
     const antwort = await team(webmaster, welt.stufeAId);
     expect(antwort.status).toBe(200);
@@ -580,11 +580,9 @@ describe("Personenwahl mit Foto und Leitungsteam (#760)", () => {
       funktion: "Stufenleitung",
       bildUrl: expect.stringContaining(`/personen/${slA.id}/bild?v=`),
     });
-    // Die Leitende der Stufe (webmaster, Rolle «leitung») steht danach
-    const leitung = t.personen.findIndex((p) => p.id === webmaster.id);
-    expect(leitung).toBeGreaterThan(0);
-    expect(t.personen[leitung]!.funktion).toBe("Leitung");
-    expect(t.personen[leitung]!.bildUrl).toBeNull();
+    // Die Leitende der Stufe (webmaster, Rolle «leitung») erscheint nie
+    expect(t.personen.map((p) => p.id)).not.toContain(webmaster.id);
+    expect(t.personen.every((p) => p.funktion === "Stufenleitung")).toBe(true);
     // Wer die Stufe nicht trägt oder Elternteil ist, steht nicht da
     expect(t.personen.map((p) => p.id)).not.toContain(slB.id);
     expect(t.personen.map((p) => p.id)).not.toContain(eltern.id);

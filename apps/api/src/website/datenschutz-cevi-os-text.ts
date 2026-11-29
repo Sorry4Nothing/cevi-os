@@ -108,8 +108,8 @@ Zu jeder Kategorie stehen die Daten, der Zweck und die Aufbewahrung.
 #### Antworten auf Formulare der Website
 
 - **Daten:** Die Antworten zu den Feldern eines Formulars, der Zeitpunkt, die Version der Seite und der Stand der Bearbeitung (neu, in Bearbeitung, erledigt). Wer angemeldet ist, sendet mit dem eigenen Konto. Das Anmeldeformular fragt nach Vorname, Nachname, Geburtsdatum, Adresse, E-Mail-Adresse, aktueller Schulklasse, einer Person für den Notfall mit Telefonnummer und, freiwillig, dem Cevi-Namen; diese Angaben gehören oft einem Kind.
-- **Zweck:** Eine Seite der Website holt Angaben ein, zum Beispiel eine Anmeldung für die Abteilung, eine Umfrage oder eine Rückmeldung. Über dem Knopf steht, wozu die Angaben dienen und wer sie sieht. Die Antworten sehen nur Personen mit dem Recht dazu, in der Regel die Abteilungsleitung; sie setzen den Stand, laden die Antworten als CSV-Datei und löschen sie. Ohne Anmeldung bleibt eine Antwort ohne Konto, und die IP-Adresse wird nicht gespeichert. Formulare dürfen nicht nach Gesundheit fragen, und Dateien lassen sich nicht hochladen. Die Antworten gehen nie per E-Mail und an keinen Dienst von Dritten; nach dem Absenden zeigt die Seite eine Bestätigung.
-- **Aufbewahrung:** Je Formular 7 bis 730 Tage nach der Antwort, vorgegeben und beim Anmeldeformular 180 Tage; danach löscht ein täglicher Lauf sie. Wer das Recht hat, löscht einzelne Antworten oder alle eines Formulars jederzeit. Mit dem Konto verschwindet nur die Zuordnung, die Antwort bleibt ohne Konto. Auf Anfrage löscht die Leitung Daten.
+- **Zweck:** Eine Seite der Website holt Angaben ein, zum Beispiel eine Anmeldung für die Abteilung, eine Umfrage oder eine Rückmeldung. Ein Formular hat keinen eigenen Datenschutzhinweis; für alle Formulare gilt dieser Abschnitt. Die Antworten sehen nur Personen mit dem Recht dazu, in der Regel die Abteilungsleitung; sie setzen den Stand, laden die Antworten als CSV-Datei und löschen sie. Ohne Anmeldung bleibt eine Antwort ohne Konto, und die IP-Adresse wird nicht gespeichert. Formulare dürfen nicht nach Gesundheit fragen, und Dateien lassen sich nicht hochladen. Die Antworten gehen nie per E-Mail und an keinen Dienst von Dritten; nach dem Absenden zeigt die Seite eine Bestätigung.
+- **Aufbewahrung:** Keine automatische Frist. Die Antworten bleiben, bis jemand mit dem Recht sie löscht, einzeln oder alle eines Formulars. Mit dem Konto verschwindet nur die Zuordnung, die Antwort bleibt ohne Konto. Auf Anfrage löscht die Leitung Daten.
 
 #### Chats
 
@@ -339,7 +339,7 @@ Zeitliche Regeln gibt es für diese Daten:
 - Anmeldungen zu Anlässen: 180 Tage nach dem Ende des Anlasses.
 - Raumanfragen und Buchungen: 180 Tage nach dem Ende der angefragten Zeit.
 - Bestellungen im Lädeli: 180 Tage nach der Übergabe oder dem Stornieren; nie abgeschlossene ein Jahr nach der letzten Änderung.
-- Antworten auf Formulare der Website, auch Anmeldungen: die Frist des Formulars (7 bis 730 Tage, vorgegeben 180) nach der Antwort.
+- Antworten auf Formulare der Website, auch Anmeldungen: keine automatische Frist; sie bleiben, bis die Leitung sie löscht.
 - Terminvorschläge: keine automatische Frist; sie bleiben, bis die Leitung sie löscht oder die vorschlagende Person einen offenen zurückzieht.
 - Lager: Teilnehmende samt Einteilung und Abzählen sechs Monate nach dem Ende des Lagers; Kontakte im Adressbuch 180 Tage nach dem Ende des Lagers (ausser sie sind zum Behalten markiert); gelesene Benachrichtigungen 90 Tage; das Verzeichnis der Änderungen und die Ergebnisse gesammelter Änderungen 30 Tage.
 - Wetter, Aushänge und Suche speichern nichts über Personen; ein Aushang als PDF wird bei jedem Abruf neu erzeugt.

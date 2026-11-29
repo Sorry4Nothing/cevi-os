@@ -58,7 +58,7 @@ export function erstelleTeamRouten({ db }: { db: Db }) {
           });
         },
       )
-      // Wer bei einem Baustein «leitungsteam» erscheint, in der Reihenfolge der Website. Eine Stufe zeigt Stufenleitung und Leitung mit Bild; jedes andere Team seine Mitglieder mit Cevi-Name und Rolle ohne Bild (wie rendern.ts); die Gruppe eines Anlasses nie
+      // Wer bei einem Baustein «leitungsteam» erscheint, in der Reihenfolge der Website. Eine Stufe zeigt nur die Stufenleitung mit Bild (#902); jedes andere Team seine Mitglieder mit Cevi-Name und Rolle ohne Bild (wie rendern.ts); die Gruppe eines Anlasses nie
       .get(
         "/leitungsteam",
         eingabe("query", z.strictObject({ tag: z.uuid() })),

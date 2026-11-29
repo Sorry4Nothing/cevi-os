@@ -1,4 +1,4 @@
-/* Seiten im Fluss statt Dialoge (#578, fluss.js): Anlegen, Bearbeiten und Details ersetzen die Ansicht im Inhalt, mit «Zurück», eigenem Verlaufseintrag und denselben Tokens wie die Website. Der Editor bekommt ein nicht modales Panel rechts im Layout. Farben, Radien und Bewegung nur aus tokens.css. */
+/* Seiten im Fluss statt Dialoge (#578, fluss.js): Anlegen, Bearbeiten und Details ersetzen die Ansicht im Inhalt, mit «Zurück», eigenem Verlaufseintrag und denselben Tokens wie die Website. Der Editor bekommt einen nicht modalen Bereich im Layout (links unter den Bausteinen, #895). Farben, Radien und Bewegung nur aus tokens.css. */
 
 /* Die Ansicht darunter bleibt im DOM (Filter, Auswahl, Scrollposition), aber verborgen */
 .fluss-offen > :not(.fluss-seite) {
@@ -102,23 +102,20 @@
   border-radius: var(--r-md);
 }
 
-/* Editor: Panel rechts im Layout; der Inhalt rückt nach links, nichts wird verdeckt */
-body.panel-offen .app {
-  padding-right: min(36rem, 40vw);
+/* Editor (#895): Bearbeiten steht in der linken Spalte unter den Bausteinen, in ihrer ganzen Breite; die Vorschau rechts bleibt stehen. Die Knöpfe haften unten im Scrollbereich der Spalte */
+.fluss-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  /* Beim Öffnen rollt die Spalte bis hier; der Rand oben bleibt sichtbar */
+  scroll-margin-top: 0.25rem;
+  background: var(--karte);
+  border: 1px solid var(--outline-variant);
 }
 
-.fluss-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  width: min(36rem, 40vw);
-  background: var(--karte);
-  border-left: 1px solid var(--outline-variant);
-  box-shadow: var(--schatten);
+/* Der Fokus rutscht beim Tabben nicht unter die haftenden Knöpfe */
+.ws-spalte:has(> .fluss-panel) {
+  scroll-padding-bottom: 6rem;
 }
 
 .fluss-panel .fluss-kopf {
@@ -129,19 +126,22 @@ body.panel-offen .app {
 }
 
 .fluss-panel .blatt-inhalt {
-  flex: 1 1 auto;
-  min-height: 0;
   padding: 0.75rem 1.5rem 1.5rem;
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .fluss-panel .blatt-fuss {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 1rem 1.5rem;
+  background: var(--karte);
   border-top: 1px solid var(--outline-variant);
+  border-radius: 0 0 var(--r-md) var(--r-md);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -161,10 +161,10 @@ body.panel-offen .app {
   }
 }
 
+/* Nur Überblenden: Ein Versatz verschöbe das Ziel, zu dem die Spalte beim Öffnen rollt */
 @keyframes fluss-panel-ein {
   from {
     opacity: 0;
-    transform: translateX(1.5rem);
   }
 }
 
@@ -178,10 +178,6 @@ body.panel-offen .app {
 
 .fluss-panel.blatt {
   padding: 0;
-  border-radius: 0;
-}
-
-/* Mit dem Panel hat der Editor nur noch die Breite links davon: eine Spalte wie auf schmalen Fenstern */
-body.panel-offen .ws-editor {
-  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--r-md);
+  box-shadow: none;
 }

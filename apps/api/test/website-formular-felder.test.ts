@@ -60,7 +60,6 @@ describe("Seite mit Formular", () => {
               bis: "2024-12-31",
             },
           ],
-          datenschutz: "Wir planen damit die Gruppen.",
         },
       },
     ],

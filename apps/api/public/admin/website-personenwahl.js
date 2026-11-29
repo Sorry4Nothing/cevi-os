@@ -36,12 +36,12 @@ export function filterePersonen(personen, text) {
 }
 
 // Reine Funktion (testbar): der Satz unter der Gruppenwahl des Leitungsteams, aus der Antwort von GET /redaktion/leitungsteam.
-// «Zeigt 4 Personen der Gruppe Pilami: Stufenleitung: Anna, Ben; Leitung: Clara, Dani.» Gleiche Funktionen hintereinander stehen zusammen
+// «Zeigt 2 Personen der Gruppe Pilami: Stufenleitung: Anna, Ben.» Gleiche Funktionen hintereinander stehen zusammen (bei einem Team die Rollen)
 export function teamText(team) {
   const n = team.personen.length;
   if (n === 0) {
     return team.stufe
-      ? "In dieser Gruppe gibt es keine Leitenden, der Baustein bleibt leer."
+      ? "In dieser Gruppe gibt es keine Stufenleitung, der Baustein bleibt leer."
       : "In dieser Gruppe gibt es niemanden mit Cevi-Namen, der Baustein bleibt leer.";
   }
   const gruppen = [];

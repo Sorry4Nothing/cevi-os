@@ -2891,7 +2891,6 @@ async function wegwerfFormularAntwortId() {
       formularId,
       versionId: formularVersionId,
       antworten: { [formularFeldId]: "Wegwerf" },
-      loeschenAm: new Date(Date.now() + 86_400_000),
     })
     .returning({ id: schema.formularAntwort.id });
   return zeile.id;

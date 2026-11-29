@@ -27,7 +27,6 @@ const formular = (felder: unknown[], extra: object = {}) => ({
   typ: "formular",
   daten: {
     felder,
-    datenschutz: "Wir planen damit das Lager. Die Leitung sieht die Antworten.",
     ...extra,
   },
 });
@@ -41,14 +40,28 @@ describe("Schema", () => {
     const b = r.dokument.bausteine[0]!;
     expect(b.typ === "formular" && b.daten).toMatchObject({
       absenden: "Antwort senden",
-      aufbewahrenTage: 180,
       maxAntworten: 2000,
       eineProPerson: false,
     });
   });
 
+  test("ein gespeichertes Formular mit Hinweis und Frist von vor #896 und #897 lädt, beide Werte fallen weg", () => {
+    const r = pruefeDokument(
+      dok(
+        formular([text()], {
+          datenschutz: "Alter Hinweis",
+          aufbewahrenTage: 30,
+        }),
+      ),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = r.dokument.bausteine[0]!.daten as object;
+    expect(d).not.toHaveProperty("datenschutz");
+    expect(d).not.toHaveProperty("aufbewahrenTage");
+  });
+
   test.each([
-    ["ohne Datenschutzhinweis", formular([text()], { datenschutz: "" })],
     ["ohne Felder", formular([])],
     ["31 Felder", formular(Array.from({ length: 31 }, () => text()))],
     [
@@ -89,8 +102,6 @@ describe("Schema", () => {
         { id: id(), typ: "zustimmung", beschriftung: "Ja", pflicht: false },
       ]),
     ],
-    ["Frist unter 7 Tagen", formular([text()], { aufbewahrenTage: 3 })],
-    ["Frist über 730 Tagen", formular([text()], { aufbewahrenTage: 731 })],
     ["mehr als 10000 Antworten", formular([text()], { maxAntworten: 10001 })],
     [
       "Datei als Feldart",
@@ -381,8 +392,9 @@ describe("Renderer", () => {
     expect(h).toContain("novalidate");
     expect(h).toContain('type="submit"');
     expect(h).toContain("Antwort senden");
-    expect(h).toContain("Wir löschen die Antworten nach 180 Tagen");
-    expect(h).toContain("Datenschutz.");
+    // Kein eigener Hinweis und keine Frist über dem Knopf (#896, #897)
+    expect(h).not.toContain("bf-datenschutz");
+    expect(h).not.toContain("Wir löschen");
   });
 
   test("Pflicht ist required, die Falle ist versteckt und nicht erreichbar", () => {
