@@ -1030,6 +1030,7 @@ function baue(bereich, ctx, id, { seite, entwurf, tags, alle }) {
     symbol: "schild",
     onclick: () =>
       sichtbarkeitBlatt({
+        panelOrt: k.panelOrt,
         typ: "seite",
         frage: "Wer sieht die Seite?",
         titel: "Zugriff auf die Seite",
@@ -1102,20 +1103,22 @@ function baue(bereich, ctx, id, { seite, entwurf, tags, alle }) {
   }
   kopfAktionen();
 
+  // Bearbeiten (Baustein, Bild, Zugriff) steht links unter den Bausteinen, die Vorschau bleibt rechts (#895)
+  k.panelOrt = el(
+    "div",
+    { class: "ws-spalte" },
+    titelbild,
+    liste,
+    leerKarte,
+    hinzuKnopf,
+  );
   wurzel.append(
     konfliktPlatz,
     fehlerPlatz,
     el(
       "div",
       { class: "ws-editor" },
-      el(
-        "div",
-        { class: "ws-spalte" },
-        titelbild,
-        liste,
-        leerKarte,
-        hinzuKnopf,
-      ),
+      k.panelOrt,
       el("div", { class: "ws-spalte" }, vorschau.wurzel, einstellungen),
     ),
   );
