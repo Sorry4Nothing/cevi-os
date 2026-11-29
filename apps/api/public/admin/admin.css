@@ -1437,6 +1437,24 @@ fieldset .feld .aw {
 }
 
 /* Ankreuzfeld: Haken statt nur Farbe. Gilt für jedes Kästchen der Verwaltung, auch in Zeilen, die als Ganzes ein label sind (#668); ein rohes Browser-Kästchen gibt es nicht */
+/* Füllung eines gewählten Kästchens: Cevi-Blau, im Dunkeln der Akzent wie im Formular der Website (#907); das dunkle --secondary hätte zum Grund unter 3 : 1 */
+:root {
+  --haken: var(--blau);
+  --auf-haken: var(--auf-blau);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --haken: var(--akzent);
+    --auf-haken: var(--auf-akzent);
+  }
+}
+
+:root[data-theme="dark"] {
+  --haken: var(--akzent);
+  --auf-haken: var(--auf-akzent);
+}
+
 .wahl {
   display: flex;
   align-items: center;
@@ -1466,16 +1484,16 @@ input[type="checkbox"]::after {
   width: 12px;
   height: 7px;
   margin-top: -3px;
-  border-bottom: 2.6px solid var(--auf-blau);
-  border-left: 2.6px solid var(--auf-blau);
+  border-bottom: 2.6px solid var(--auf-haken);
+  border-left: 2.6px solid var(--auf-haken);
   opacity: 0;
   transform: rotate(-45deg);
 }
 
 .wahl input:checked,
 input[type="checkbox"]:checked {
-  background: var(--blau);
-  border-color: var(--blau);
+  background: var(--haken);
+  border-color: var(--haken);
 }
 
 .wahl input:checked::after,
@@ -1487,7 +1505,7 @@ input[type="checkbox"]:checked::after {
 .wahl:hover input:not(:checked, :disabled),
 label:hover > input[type="checkbox"]:not(:checked, :disabled),
 input[type="checkbox"]:not(:checked, :disabled):hover {
-  border-color: var(--blau);
+  border-color: var(--haken);
 }
 
 .wahl input:disabled,
