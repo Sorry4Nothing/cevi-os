@@ -387,7 +387,7 @@ Dieser Abschnitt gilt für `#website/seiten` und den Editor (`website-seiten.js`
 - [ ] **21.9** Kopf: Titel, Zeichen des Standes und «Umbenennen» (Name beginnt mit dem sichtbaren Text, F2 geht ausserhalb von Feldern); darunter der Speicherstand als Text («Gespeichert vor 2 Min.», «Änderungen noch nicht gespeichert», «Wird gespeichert …»), der Takt rechnet im Browser und belastet den Server nicht.
 - [ ] **21.10** «Veröffentlichen» ist ein geteilter Knopf: Menü mit Pfeiltasten, Escape, Tippen springt; «Entwurf speichern», «Versionen ansehen», «Seite zurückziehen» (gesperrt, solange die Seite nicht online ist).
 - [ ] **21.11** Versionen sind eine Zeitleiste (`ol`, neueste oben): Der Punkt ist `aria-hidden`, die veröffentlichte Version trägt zusätzlich das Wort «Veröffentlicht», der heutige Entwurf steht ganz oben, solange er nicht veröffentlicht ist. Es gibt keinen Vergleich der Texte.
-- [ ] **21.12** «Zugriff» (Sichtbarkeit und Bearbeiter) ist ein Panel neben dem Editor, nicht modal, Escape schliesst es. Eine Gruppe oder Person lässt sich im Panel selbst hinzufügen, nie auf einer Seite über dem Panel.
+- [ ] **21.12** «Zugriff» (Sichtbarkeit und Bearbeiter) ist ein Panel im Editor (links unter den Bausteinen, Abschnitt 107), nicht modal, Escape schliesst es. Eine Gruppe oder Person lässt sich im Panel selbst hinzufügen, nie auf einer Seite über dem Panel.
 - [ ] **21.13** Bild wählen und Zugriff eines Bausteins ersetzen den Inhalt des Baustein-Panels (Knopf «Zurück zum Baustein», Escape); es gibt nie ein zweites Panel über dem ersten. Das Formular des Bausteins bleibt dabei erhalten.
 - [ ] **21.14** Bausteine und Karten (Galerie, Karussell, Eckdaten, Kontaktkarte) sind Sortierlisten: Griff mit Maus oder Finger, am Griff Leertaste und Pfeile, Knöpfe «Nach oben» und «Nach unten»; Löschen von Bausteinen mit Toast und «Rückgängig».
 - [ ] **21.15** Ungespeicherte Einstellungen (Adresse, Elternseite) zählen wie der Entwurf: Ein Link oder das Schliessen des Tabs fragt zuerst («Speichern und verlassen», «Verlassen», «Bleiben»).
@@ -2111,3 +2111,22 @@ Jede Zeile in «Jetzt zu tun» (`uebersicht-kacheln.js`) führt präzise dorthin
 Tests: `apps/api/test/admin-uebersicht-ziele.test.ts` (Adressen für einen und mehrere Fälle, ohne Recht kein Link, Filter «Ohne zweiten Faktor», «Mit Änderungen», «Frist in 7 Tagen») und `apps/api/test/admin-uebersicht.test.ts` (`aufgabenZiele` je Rolle: Abteilungsleitung, Webmaster, Stufenleitung; `aenderungen` in der Liste der Seiten; Vertrag). Die Tests mit Datenbank laufen in der CI.
 
 **Nicht geprüft:** im Browser (die API braucht die Datenbank, lokal nicht gestartet), Bildschirmleser, Zoom 200 % und 400 %, Handy. Bekannte Grenzen: Der Filter «Ohne zweiten Faktor» kennt Personen mit einer Funktion (Plattformrolle) nur, wenn die Liste die Funktionen laden darf («Rechte und Rollen vergeben»); «Frist in 7 Tagen» filtert die geladenen 50 neuesten Anlässe.
+
+## 107. Verwaltung: Bearbeiten im Seiteneditor links unter den Bausteinen, Vorschau rechts (#895)
+
+Im Seiteneditor (Website → Seite) stehen «<Baustein> bearbeiten», «<Baustein> hinzufügen», «Bild wählen» und «Zugriff auf die Seite» nicht mehr in einem festen, schmalen Panel am rechten Fensterrand, sondern ab 75rem Fensterbreite in der linken Spalte unter der Bausteinliste, in deren ganzer Breite (`seitenblatt({ panel: k.panelOrt })` in `dom.js`, `oeffneFluss` in `fluss.js`, Stil `.fluss-panel` in `fluss.css`). Die rechte Spalte mit Vorschau und Einstellungen bleibt stehen; jede Spalte scrollt für sich (Abschnitt «Keine leeren Flächen», #756). Schmalere Fenster und Zoom ab etwa 160 % öffnen wie bisher eine Seite im Fluss. Massstab WCAG 1.3.2, 1.4.10, 2.1.1, 2.4.3, 2.4.7, 2.4.11, 3.2.1.
+
+### Prüfpunkte
+
+- [ ] **107.1** Breit (ab 75rem): Der Bereich ist ein `aside` mit Namen aus dem Titel (`aria-labelledby`), steht in der Lesereihenfolge nach «Baustein hinzufügen» und vor Vorschau und Einstellungen. Die Vorschau bleibt rechts, der Editor bleibt zweispaltig.
+- [ ] **107.2** Öffnen: Die linke Spalte rollt zum Anfang des Bereichs (Rand oben sichtbar), der Fokus liegt im ersten Feld, sonst auf dem Titel. Kein Verlaufseintrag; die Ansicht darunter bleibt bedienbar (nicht modal).
+- [ ] **107.3** «Abbrechen» und «Übernehmen» haften unten im Scrollbereich der Spalte (Speichern-Leiste immer unten). Ein Feld, das per Tab den Fokus bekommt, rutscht nicht unter diese Leiste (`scroll-padding-bottom` der Spalte).
+- [ ] **107.4** Schliessen («Schliessen», «Abbrechen», «Übernehmen», Escape): Mit Eingaben fragt die Zeile «Änderungen verwerfen?» wie bisher; danach geht der Fokus an den Auslöser und rollt ihn ins Bild.
+- [ ] **107.5** Bewegung: Der Bereich blendet nur über (kein Versatz, der das Ziel des Rollens verschöbe); mit «Bewegung reduzieren» ohne Übergang. Farben, Rand und Radius aus den Tokens, hell und dunkel.
+- [ ] **107.6** Schmal (unter 75rem, auch bei Zoom): eine Seite im Fluss mit «Zurück» und Verlaufseintrag, wie Abschnitt 15.6.
+
+### Stand der Prüfung (#895)
+
+Test: `apps/api/test/admin-fluss.test.ts` (breit: Bereich im gegebenen Element, kein Verlaufseintrag, Schliessen ohne Schritt im Verlauf; schmal: Seite mit Verlaufseintrag; die drei Aufrufer übergeben die linke Spalte; kein festes Panel mehr). Im Browser (Chromium, Playwright, statische Attrappe mit den Stilen der Verwaltung, zwei Spalten wie im Editor und `seitenblatt` aus `dom.js` mit 11 Demo-Feldern): 1440 × 900 Spalten 887 und 400 px, Bereich 871 px breit links, Vorschau rechts oben; 2560 × 1440 Bereich 1100 px breit, Vorschau rechts; Fokus im ersten Feld, Rand des Bereichs 4 px unter dem Spaltenanfang; Tab durch die Felder 6 bis 11: jedes Feld endet über der haftenden Leiste; Eingabe, Escape: Zeile «Änderungen verwerfen?» mit Fokus auf «Weiter bearbeiten», «Verwerfen» schliesst, Fokus zurück auf «Bearbeiten», sichtbar. 1000 × 800: Seite im Fluss mit Verlaufseintrag, Editor verborgen, Schliessen gibt den Fokus an «Bearbeiten».
+
+**Nicht geprüft:** der echte Editor mit API und Datenbank (lokal nicht gestartet, die Attrappe ersetzt ihn), der Feldeditor des Bausteins «Formular» in der neuen Breite, Bildschirmleser, Safari und Firefox, erzwungene Farben, dunkles Schema im Browser (nur Tokens).

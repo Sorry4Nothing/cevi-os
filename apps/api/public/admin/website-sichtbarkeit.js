@@ -16,7 +16,7 @@ const ARTEN = [
   ["tags", "Bestimmte Gruppen", "Nur Personen in den gewählten Gruppen."],
 ];
 
-// opt: { typ: "seite" | "baustein", titel, untertitel, start, erbtText?, ladeTags, tagNamen, speichere(wert) → Promise, rechte? }
+// opt: { typ: "seite" | "baustein", titel, untertitel, start, erbtText?, ladeTags, tagNamen, speichere(wert) → Promise, rechte?, panelOrt? (Element, in dem das Blatt im Layout steht, #895) }
 // start: { art, tagIds?, rollen? } oder «erbt» (nur bei einem Baustein); wert() in speichere hat dieselbe Form. rollen: je gewählter Stufe die Rollen (#844)
 export function sichtbarkeitBlatt(opt) {
   if (!opt.in && !schliesseOffenePanels()) return null;
@@ -268,7 +268,7 @@ export function sichtbarkeitBlatt(opt) {
         zurueckText: "Zurück zum Baustein",
       })
     : seitenblatt({
-        panel: true,
+        panel: opt.panelOrt,
         titel: opt.titel,
         untertitel: opt.untertitel,
         inhalt,

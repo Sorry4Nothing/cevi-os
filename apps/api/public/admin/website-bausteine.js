@@ -596,7 +596,7 @@ export function bearbeitenBlatt(k, b, position, opt = {}) {
     blatt.close();
   });
   const blatt = seitenblatt({
-    panel: true,
+    panel: k.panelOrt,
     titel: `${typName(b)} ${opt.neu ? "hinzufügen" : "bearbeiten"}`,
     untertitel: `Baustein ${nr} von ${von} · ${k.seite.titel}`,
     inhalt: [
@@ -664,7 +664,7 @@ export function bildDialog(k, beiWahl, opt = {}) {
         inhalt,
         zurueckText: "Zurück zum Baustein",
       })
-    : seitenblatt({ panel: true, titel: "Bild wählen", inhalt });
+    : seitenblatt({ panel: k.panelOrt, titel: "Bild wählen", inhalt });
   let anzahl = 0;
   let lauf = 0;
   const karte = (m) =>
