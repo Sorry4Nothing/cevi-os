@@ -13,7 +13,11 @@ import {
   ladeSichtTags,
   TERMIN_BEGINN,
 } from "../../termine/sicht.js";
-import { hatErweitertesRecht, hatWebsiteZugang } from "../../website/seiten.js";
+import {
+  hatAenderungenSql,
+  hatErweitertesRecht,
+  hatWebsiteZugang,
+} from "../../website/seiten.js";
 
 // Übersicht der Verwaltung (#583): EINE gebündelte Route statt einer Abfrage je Kachel. Jeder Teil der Antwort hängt an seinem eigenen Recht; was die Person nicht sehen darf, fehlt (der Schlüssel ist nicht da), und die Oberfläche blendet die Kachel aus. Verlassen darf sich nur diese Route, nie die Oberfläche.
 //
@@ -23,9 +27,10 @@ import { hatErweitertesRecht, hatWebsiteZugang } from "../../website/seiten.js";
 //   aufgaben.website*, zustand.website, zustand.medien     Seiten, die die Person bearbeiten darf (bearbeitbar): Abteilungsleitung, Plattformrecht, Stufenleitung an der eigenen Stufenseite, Sonderrecht
 //   kinderJeStufe                                          Abteilungsleitung: alle Stufen; Stufenleitung: nur die eigenen
 //   anlaesse, aktivitaet                                   Abteilungsleitung (Anmeldungen je Anlass nur als Zahl, nie Personen)
+//   aufgabenZiele                                          wie die Zahl in aufgaben: bei genau einem Fall seine Kennung (#894)
 //   kommend                                                Termine wie «Alle Termine» (termine/sicht.ts), Lager wie «Meine Lager» (ohne Mitgliedschaft nur die Abteilungsleitung)
 // Die Tür: Abteilungsleitung oder Zugang zur Verwaltung der Website (Stufenleitung, Plattformrolle, Team-Verantwortliche, Sonderrecht); alle anderen 403. Wie unter /api/v1/redaktion braucht eine Person mit erweitertem Recht den zweiten Faktor.
-// Nur Zahlen, Daten und feste Texte: nie Namen von Personen, nie Adressen, nie Fehlertexte. Ein Teil, der scheitert, steht in «fehlt» und bricht die anderen nicht.
+// Nur Zahlen, Daten und feste Texte: nie Namen von Personen, nie Adressen, nie Fehlertexte. Einzige Ausnahme: aufgabenZiele nennt bei genau einem Fall dessen Kennung (#894), aus derselben Abfrage und mit demselben Recht wie die Zahl. Ein Teil, der scheitert, steht in «fehlt» und bricht die anderen nicht.
 // Datenbanklast: höchstens elf Abfragen je Aufruf, unabhängig von der Datenmenge, danach 45 Sekunden Zwischenspeicher im Arbeitsspeicher je Person.
 // shortcut: Der Zwischenspeicher gilt nur für diese Instanz und hält höchstens MAX_EINTRAEGE Personen; bei mehr als einer Instanz zeigt jede ihren eigenen Stand, höchstens GUELTIG_MS alt.
 
@@ -39,6 +44,14 @@ const TAGE = sql.raw(String(WOCHEN * 7));
 const VERLAUF = 52;
 const V = sql.raw(String(VERLAUF));
 const V_TAGE = sql.raw(String(VERLAUF * 7));
+
+// Die Kennung des einzigen Falls (Tabelle mit Alias x), sonst null (#894)
+const EINZIGE = sql.raw("case when count(*) = 1 then min(x.id::text) end");
+const ENTWURF = sql`${seite.veroeffentlichteVersionId} is null`;
+const einzigeSeite = (wo: SQL) =>
+  sql<
+    string | null
+  >`case when count(*) filter (where ${wo}) = 1 then min(${seite.id}::text) filter (where ${wo}) end`;
 
 // Kommend oder laufend: Das Ende (bei Ganztägigen das Ende des letzten Tages, Schweizer Zeit) liegt noch vor uns
 const KOMMEND = sql`coalesce(programm.ende, (programm.tag_bis + 1)::timestamp at time zone 'Europe/Zurich') > now()`;
@@ -90,6 +103,17 @@ export function erstelleUebersichtRouten({
             sql`, `,
           )})`;
 
+    // Die Fälle hinter drei Aufgaben: Zahl und, bei genau einem, seine Kennung (#894) kommen aus derselben Bedingung
+    const vorschlaegeOffen = sql`from termin_vorschlag x where x.abteilung_id = ${a} and x.status = 'offen'`;
+    const ohneFaktor = sql`from "user" x
+      where x.abteilung_id = ${a} and x.banned is not true and x.deaktiviert_am is null
+        and coalesce(x.two_factor_enabled, false) = false
+        and (exists (select 1 from abteilungsleitung_person al where al.user_id = x.id)
+          or exists (select 1 from person_plattform_rolle r where r.user_id = x.id)
+          or exists (select 1 from plattform_entwickler e where e.user_id = x.id))`;
+    const fristenBald = sql`from anlass x
+      where x.abteilung_id = ${a} and x.art = 'anlass' and x.anmeldung_offen and x.frist > now() and x.frist <= now() + interval '7 days'`;
+
     const [
       zaehler,
       reihen,
@@ -119,21 +143,21 @@ export function erstelleUebersichtRouten({
               fehler: string | null;
               letzte_bestellung: string | null;
               letzter_vorschlag: string | null;
+              vorschlag_id: string | null;
+              ohne_faktor_id: string | null;
+              fristen_id: string | null;
             }>(sql`select
-                (select count(*) from termin_vorschlag where abteilung_id = ${a} and status = 'offen')::int as vorschlaege,
+                (select count(*) ${vorschlaegeOffen})::int as vorschlaege,
+                (select ${EINZIGE} ${vorschlaegeOffen}) as vorschlag_id,
                 (select count(*) from programm
                   where programm.abteilung_id = ${a} and programm.status <> 'abgesagt' and ${KOMMEND}
                     and not exists (select 1 from programm_tag where programm_tag.programm_id = programm.id))::int as ohne_kategorie,
                 (select count(*) from laden_bestellung where abteilung_id = ${a} and status = 'offen')::int as bestellungen_offen,
                 (select count(*) from laden_bestellung where abteilung_id = ${a} and status = 'bereit')::int as bestellungen_bereit,
-                (select count(*) from "user" u
-                  where u.abteilung_id = ${a} and u.banned is not true and u.deaktiviert_am is null
-                    and coalesce(u.two_factor_enabled, false) = false
-                    and (exists (select 1 from abteilungsleitung_person al where al.user_id = u.id)
-                      or exists (select 1 from person_plattform_rolle r where r.user_id = u.id)
-                      or exists (select 1 from plattform_entwickler e where e.user_id = u.id)))::int as ohne_faktor,
-                (select count(*) from anlass
-                  where abteilung_id = ${a} and art = 'anlass' and anmeldung_offen and frist > now() and frist <= now() + interval '7 days')::int as fristen,
+                (select count(*) ${ohneFaktor})::int as ohne_faktor,
+                (select ${EINZIGE} ${ohneFaktor}) as ohne_faktor_id,
+                (select count(*) ${fristenBald})::int as fristen,
+                (select ${EINZIGE} ${fristenBald}) as fristen_id,
                 (select count(*) from "user" where abteilung_id = ${a} and banned is not true and deaktiviert_am is null)::int as personen,
                 (select count(*) from kind where abteilung_id = ${a} and inaktiv_seit is null)::int as kinder,
                 (select count(*) from anlass_anmeldung am join anlass an on an.id = am.anlass_id
@@ -244,8 +268,10 @@ export function erstelleUebersichtRouten({
           .select({
             seiten: sql<number>`count(*)::int`,
             veroeffentlicht: sql<number>`(count(*) filter (where ${seite.veroeffentlichteVersionId} is not null))::int`,
-            entwuerfe: sql<number>`(count(*) filter (where ${seite.veroeffentlichteVersionId} is null))::int`,
-            aenderungen: sql<number>`(count(*) filter (where ${seite.veroeffentlichteVersionId} is not null and ${seite.entwurf} is not null and ${seite.entwurf} is distinct from (select v.inhalt from seite_version v where v.id = ${seite.veroeffentlichteVersionId})))::int`,
+            entwuerfe: sql<number>`(count(*) filter (where ${ENTWURF}))::int`,
+            entwurfId: einzigeSeite(ENTWURF),
+            aenderungen: sql<number>`(count(*) filter (where ${hatAenderungenSql}))::int`,
+            aenderungId: einzigeSeite(hatAenderungenSql),
             zuletzt: sql<
               string | null
             >`to_char(max(${seite.ausgabeAm}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
@@ -336,6 +362,17 @@ export function erstelleUebersichtRouten({
       aufgaben.websiteAenderungen = websiteZ.aenderungen;
     }
     if (Object.keys(aufgaben).length > 0) body.aufgaben = aufgaben;
+    // Genau ein Fall: seine Kennung, damit die Zeile direkt zu ihm führt (#894). Aus denselben Abfragen und Rechten wie die Zahlen
+    const ziele: Record<string, string> = {};
+    const setze = (schluessel: string, id: string | null | undefined) => {
+      if (id) ziele[schluessel] = id;
+    };
+    setze("terminVorschlaege", zaehler?.vorschlag_id);
+    setze("kontenOhneZweitenFaktor", zaehler?.ohne_faktor_id);
+    setze("anmeldefristen", zaehler?.fristen_id);
+    setze("websiteEntwuerfe", websiteZ?.entwurfId);
+    setze("websiteAenderungen", websiteZ?.aenderungId);
+    if (Object.keys(ziele).length > 0) body.aufgabenZiele = ziele;
 
     if (zaehler && reihen) {
       body.kennzahlen = {

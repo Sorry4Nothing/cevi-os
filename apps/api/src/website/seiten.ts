@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { TEAM_ROLLE } from "../bearbeiten.js";
 import type { Db } from "../db/client.js";
-import { abteilung, bearbeiter, personTag, tag } from "../db/schema.js";
+import { abteilung, bearbeiter, personTag, seite, tag } from "../db/schema.js";
 import {
   BEREICH_RECHTE,
   PLATTFORM_RECHT_NAMEN,
@@ -12,6 +12,9 @@ import { siehtAlles, type Person } from "../rechte.js";
 import { darfEines } from "../rechtemodell/darf.js";
 import { rechteModus } from "../rechtemodell/modus.js";
 import { ladeRechteSatz } from "../rechtemodell/satz.js";
+
+// Eine veröffentlichte Seite, deren Entwurf vom veröffentlichten Stand abweicht: «Veröffentlichen» brächte etwas Neues. Die Übersicht zählt damit, die Liste der Seiten filtert damit (#894)
+export const hatAenderungenSql = sql<boolean>`(${seite.veroeffentlichteVersionId} is not null and ${seite.entwurf} is not null and ${seite.entwurf} is distinct from (select v.inhalt from seite_version v where v.id = ${seite.veroeffentlichteVersionId}))`;
 
 // Ein Pfadstück der Adresse: a-z, 0-9 und «-» (die Datenbank prüft dasselbe mit CHECK)
 export const adresseSchema = z.string().regex(/^[a-z0-9-]{1,60}$/);

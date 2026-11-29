@@ -27,6 +27,7 @@ import {
   zaehlwort,
 } from "./kalenderhilfen.js";
 import { leerKarte } from "./zustaende.js";
+import { ersetzeAdresse } from "./verlauf.js";
 
 // Bereich «Lädeli» (#566): Bestellungen der Website sehen und ihren Stand setzen, Artikel pflegen, Übergabearten einstellen. Eine Datei für die drei Unterseiten; welche gemeint ist, sagt ctx.seite.unter.
 // Datenbanklast: je Ansicht eine Anfrage beim Öffnen und je «Weitere laden» (25 Bestellungen); die Medien für die Bildwahl (eine Anfrage) erst, wenn ein Blatt sie braucht. Kein Polling.
@@ -195,7 +196,7 @@ export function zeige(bereich, ctx) {
   const unter = ctx.seite.unter.schluessel;
   if (unter === "artikel") return zeigeArtikel(bereich, ctx);
   if (unter === "einstellungen") return zeigeEinstellungen(bereich, ctx);
-  return zeigeBestellungen(bereich, ctx);
+  return zeigeBestellungen(bereich, ctx, ctx.pfad[0]);
 }
 
 // ===== Bestellungen =====
@@ -235,8 +236,13 @@ function skeletonBestellungen() {
   );
 }
 
-function zeigeBestellungen(bereich, ctx) {
-  let stand = "offen";
+// Der Stand steht in der Adresse (#laedeli/bestellungen/bereit, #894); «offen» ist der Standard ohne Wort, «alle» zeigt jeden Stand
+const STAENDE = ["offen", "bereit", "uebergeben", "storniert", "alle"];
+function zeigeBestellungen(bereich, ctx, ausAdresse) {
+  if (ausAdresse !== undefined && !STAENDE.includes(ausAdresse)) {
+    return ctx.nichtGefunden();
+  }
+  let stand = ausAdresse === "alle" ? "" : (ausAdresse ?? "offen");
   const adresse = () =>
     `${BASIS}/bestellungen?limit=${SEITE}${stand ? `&status=${stand}` : ""}`;
   const lade = () =>
@@ -267,6 +273,11 @@ function zeigeBestellungen(bereich, ctx) {
       wert: stand,
       beiAenderung: (wert) => {
         stand = wert;
+        ersetzeAdresse(
+          wert === "offen"
+            ? "#laedeli/bestellungen"
+            : `#laedeli/bestellungen/${wert || "alle"}`,
+        );
         ersetze(bereich);
         lade();
       },

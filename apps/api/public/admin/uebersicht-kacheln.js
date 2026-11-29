@@ -25,8 +25,8 @@ const fDatumZeit = de({
 // «vor 5 Minuten», «gestern», «vor 2 Wochen»: die Einheit wächst mit dem Abstand (dom.js)
 export const vor = vorZeit;
 
-// Wohin ein Verweis führt: [Bereich, Unterseite]. Der Eintrag ist nur dann ein Link, wenn die Person die Seite sehen darf
-export function ziel(ctx, [bereich, unter]) {
+// Wohin ein Verweis führt: [Bereich, Unterseite, …Pfad der Seite] (der Pfad z. B. ein Filter oder eine Kennung). Der Eintrag ist nur dann ein Link, wenn die Person die Seite sehen darf
+export function ziel(ctx, [bereich, unter, ...rest]) {
   const b = BEREICHE.find((x) => x.schluessel === bereich);
   const u = b?.unter.find((x) => x.schluessel === unter);
   if (!u) return null;
@@ -36,11 +36,11 @@ export function ziel(ctx, [bereich, unter]) {
     zugang: ctx.zugang,
   });
   // Hat der Bereich nur eine Unterseite, steht sie nicht in der Adresse (#anlaesse)
-  return ok
-    ? b.unter.length === 1
-      ? `#${bereich}`
-      : `#${bereich}/${unter}`
-    : null;
+  if (!ok) return null;
+  return [
+    b.unter.length === 1 ? `#${bereich}` : `#${bereich}/${unter}`,
+    ...rest,
+  ].join("/");
 }
 
 let zaehlerId = 0;
@@ -92,8 +92,9 @@ export function fehlerKarte(titel, nochmals) {
 
 // 1. Jetzt zu tun --------------------------------------------------------------------------
 // Eine kompakte Liste in zwei Gruppen (agent-inbox): was von dir einen Entscheid braucht, und was aufzuräumen ist. Jede Zeile ist ein Link, wenn die Person die Zielseite sehen darf. Störungen und Sicherheit tragen ein Symbol und ein Wort, nie nur Farbe.
+// Präzise Ziele (#894): «ziel» ist die Liste, gefiltert auf genau diese Fälle (der Filter steht in der Adresse der Seite). Mit «einzeln» führt ein einziger Fall direkt zu ihm: Die API nennt dann seine Kennung in aufgabenZiele, und sie ersetzt den Filter. Raumanfragen, Termine ohne Kategorie und Bestellungen haben keine eigene Seite je Fall: Ihre Liste zeigt genau diese Fälle (bei Raumanfragen ist der einzige gleich gewählt).
 
-const AUFGABEN = [
+export const AUFGABEN = [
   {
     schluessel: "kalenderFehler",
     gruppe: "dich",
@@ -112,7 +113,8 @@ const AUFGABEN = [
     satz: ["hat keinen zweiten Faktor", "haben keinen zweiten Faktor"],
     kurz: "Zweiter Faktor",
     aktion: "Ansehen",
-    ziel: ["personen", "personen"],
+    ziel: ["personen", "personen", "ohne-faktor"],
+    einzeln: true,
   },
   {
     schluessel: "terminVorschlaege",
@@ -122,6 +124,7 @@ const AUFGABEN = [
     kurz: "Terminvorschläge",
     aktion: "Prüfen",
     ziel: ["termine", "vorschlaege"],
+    einzeln: true,
   },
   {
     schluessel: "raumanfragen",
@@ -139,7 +142,7 @@ const AUFGABEN = [
     satz: ["liegt bereit zur Übergabe", "liegen bereit zur Übergabe"],
     kurz: "Bestellungen zur Übergabe",
     aktion: "Übergeben",
-    ziel: ["laedeli", "bestellungen"],
+    ziel: ["laedeli", "bestellungen", "bereit"],
   },
   {
     schluessel: "bestellungenOffen",
@@ -160,7 +163,8 @@ const AUFGABEN = [
     ],
     kurz: "Unveröffentlichte Änderungen",
     aktion: "Prüfen",
-    ziel: ["website", "seiten"],
+    ziel: ["website", "seiten", "geaendert"],
+    einzeln: true,
   },
   {
     schluessel: "websiteEntwuerfe",
@@ -169,7 +173,8 @@ const AUFGABEN = [
     satz: ["ist noch ein Entwurf", "sind noch Entwürfe"],
     kurz: "Entwürfe",
     aktion: "Ansehen",
-    ziel: ["website", "seiten"],
+    ziel: ["website", "seiten", "entwurf"],
+    einzeln: true,
   },
   {
     schluessel: "termineOhneKategorie",
@@ -190,7 +195,8 @@ const AUFGABEN = [
     satz: ["endet in 7 Tagen", "enden in 7 Tagen"],
     kurz: "Anmeldefristen",
     aktion: "Ansehen",
-    ziel: ["anlaesse", "anlaesse"],
+    ziel: ["anlaesse", "anlaesse", "fristen"],
+    einzeln: true,
   },
 ];
 
@@ -204,9 +210,18 @@ const ARTEN = {
   sicher: ["Sicherheit", "schild"],
 };
 
-function aufgabe(def, wert, ctx, i) {
+// Reine Funktion (Test): die Adresse einer Zeile. kennung: aus aufgabenZiele, nur bei genau einem Fall
+export function aufgabeZiel(def, n, kennung, ctx) {
+  const [bereich, unter] = def.ziel;
+  return ziel(
+    ctx,
+    def.einzeln && n === 1 && kennung ? [bereich, unter, kennung] : def.ziel,
+  );
+}
+
+function aufgabe(def, wert, kennung, ctx, i) {
   const n = typeof wert === "boolean" ? (wert ? 1 : 0) : wert;
-  const href = ziel(ctx, def.ziel);
+  const href = aufgabeZiel(def, n, kennung, ctx);
   const marke = def.art
     ? el(
         "span",
@@ -273,7 +288,15 @@ export function aufgabenKarte(daten, ctx, nochmals) {
         el(
           "ul",
           { class: "ud-aufgaben" },
-          liste.map((d) => aufgabe(d, a[d.schluessel], ctx, i++)),
+          liste.map((d) =>
+            aufgabe(
+              d,
+              a[d.schluessel],
+              daten.aufgabenZiele?.[d.schluessel],
+              ctx,
+              i++,
+            ),
+          ),
         ),
       ),
     );
