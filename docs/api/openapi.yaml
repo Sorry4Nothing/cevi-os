@@ -6218,7 +6218,9 @@ paths:
         | `kinderJeStufe` | Abteilungsleitung alle Stufen, Stufenleitung die eigenen; sonst fehlt der Teil |
         | `kommend` | Termine wie «Alle Termine» (nur, was die Person sehen darf), Lager wie «Meine Lager» (ohne Mitgliedschaft nur die Abteilungsleitung) |
 
-        Die Antwort enthält nur Zahlen, Daten und feste Texte: nie Namen von Personen, Adressen oder Fehlertexte. Scheitert ein Teil in der Datenbank, steht sein Name in `fehlt` und die übrigen Teile kommen trotzdem. Die Verläufe zählen 52 Fenster zu je sieben Tagen, das letzte endet jetzt (`erzeugtAm`). `anlaesse` nennt nur Titel, Zeiten und Zahlen der Anmeldungen, nie Personen; `aktivitaet` nur zwei Zeitpunkte.
+        `aufgabenZiele` (#894) nennt für jede Aufgabe mit genau einem Fall dessen Kennung, mit demselben Recht wie die Zahl; so führt die Zeile direkt zum Fall statt zur ganzen Liste.
+
+        Die Antwort enthält nur Zahlen, Daten, Kennungen in `aufgabenZiele` und feste Texte: nie Namen von Personen, Adressen oder Fehlertexte. Scheitert ein Teil in der Datenbank, steht sein Name in `fehlt` und die übrigen Teile kommen trotzdem. Die Verläufe zählen 52 Fenster zu je sieben Tagen, das letzte endet jetzt (`erzeugtAm`). `anlaesse` nennt nur Titel, Zeiten und Zahlen der Anmeldungen, nie Personen; `aktivitaet` nur zwei Zeitpunkte.
 
         Zwischenspeicher: Die Antwort gilt je Person 45 Sekunden im Arbeitsspeicher der API (höchstens elf Abfragen je Neuaufbau). `frisch=1` baut sie neu, aber nie öfter als alle zehn Sekunden je Person. Es gibt kein Polling: Die Oberfläche lädt beim Öffnen und auf «Aktualisieren».
 
@@ -31215,6 +31217,31 @@ components:
               type: integer
               minimum: 0
               description: Veröffentlichte Seiten, deren Entwurf von der veröffentlichten Fassung abweicht.
+        aufgabenZiele:
+          type: object
+          additionalProperties: false
+          description: |
+            Neu in #894, optional. Hat eine Aufgabe genau einen Fall, steht hier seine Kennung, damit die Oberfläche direkt zu ihm führt (Person, Vorschlag, Anlass, Seite). Bei null oder mehreren Fällen fehlt der Schlüssel. Kommt aus derselben Abfrage und mit demselben Recht wie die Zahl in `aufgaben`; fehlt `aufgaben` oder hat keine Aufgabe genau einen Fall, fehlt der ganze Teil.
+          properties:
+            terminVorschlaege:
+              type: string
+              format: uuid
+              description: Der offene Terminvorschlag.
+            kontenOhneZweitenFaktor:
+              type: string
+              description: Die Kennung des Kontos (Person) ohne zweiten Faktor.
+            anmeldefristen:
+              type: string
+              format: uuid
+              description: Der Anlass, dessen Anmeldefrist bald endet.
+            websiteEntwuerfe:
+              type: string
+              format: uuid
+              description: Die Seite, die noch ein Entwurf ist.
+            websiteAenderungen:
+              type: string
+              format: uuid
+              description: Die Seite mit Änderungen, die nicht veröffentlicht sind.
         kennzahlen:
           type: object
           additionalProperties: false
@@ -31978,6 +32005,9 @@ components:
         veroeffentlicht:
           type: boolean
           description: Ob die Seite eine veröffentlichte Version hat.
+        aenderungen:
+          type: boolean
+          description: Nur in der Liste (`GET /api/v1/redaktion/seiten`, #894). Die Seite ist veröffentlicht und ihr Entwurf weicht von der veröffentlichten Fassung ab; «Veröffentlichen» brächte etwas Neues.
         geaendertAm:
           type: string
           format: date-time

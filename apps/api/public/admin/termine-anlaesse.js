@@ -1,6 +1,6 @@
 import { anfrage, kennungGueltig } from "./api.js";
 import { siehtAlles } from "./sicht.js";
-import { gehe, zurueckKlick } from "./verlauf.js";
+import { ersetzeAdresse, gehe, zurueckKlick } from "./verlauf.js";
 import {
   auswahl,
   dialogFormular,
@@ -60,6 +60,10 @@ export function zeige(bereich, ctx) {
     leiteAltAdresseUm(pfad);
     return;
   }
+  // Ein Zeitraum der Liste steht als Wort in der Adresse (#anlaesse/fristen, #894)
+  if (pfad.length === 1 && ZEITRAEUME.includes(pfad[0])) {
+    return zeigeListe(bereich, ctx, pfad[0]);
+  }
   const [id, reiter] = pfad;
   // Die Kennung geht in Pfade der API: nur eine echte UUID, sonst «Diese Seite gibt es nicht» ohne Anfrage
   if (id && !kennungGueltig(id)) return ctx.nichtGefunden();
@@ -68,6 +72,16 @@ export function zeige(bereich, ctx) {
 }
 
 /* ---------- Liste ---------- */
+
+const ZEITRAEUME = ["kommend", "vergangen", "alle", "fristen"];
+const WOCHE_MS = 7 * 86_400_000;
+
+// Reine Funktion (Test): Die Anmeldefrist endet in den nächsten sieben Tagen, wie «Anmeldefristen» der Übersicht (#894)
+export function fristBald(a, jetzt = new Date()) {
+  if (a.art !== "anlass" || !a.anmeldungOffen || !a.frist) return false;
+  const rest = new Date(a.frist) - jetzt;
+  return rest > 0 && rest <= WOCHE_MS;
+}
 
 const MONAT_KURZ = new Intl.DateTimeFormat("de-CH", {
   month: "short",
@@ -105,11 +119,11 @@ export function nachMonaten(anlaesse) {
   return gruppen;
 }
 
-function zeigeListe(bereich, ctx) {
+function zeigeListe(bereich, ctx, zeitraum) {
   const lade = () =>
     ctx.lade(
       () => anfrage("GET", `${BASIS}?limit=${SEITE}`),
-      (erste) => zeichneListe(bereich, ctx, erste),
+      (erste) => zeichneListe(bereich, ctx, erste, zeitraum),
       {
         skeleton: () => skeletonListe({ zeilen: 4 }),
         fehlerTitel: "Die Anlässe konnten nicht geladen werden.",
@@ -141,12 +155,19 @@ function datumsBlock(a) {
   );
 }
 
-function zeichneListe(bereich, ctx, erste) {
+// shortcut: «fristen» filtert nur die geladenen Seiten (50 Anlässe, neueste zuerst); bei mehr Anlässen eine Abfrage mit Filter in der API
+function zeichneListe(bereich, ctx, erste, zeitraum) {
   const anlaesse = [...erste.anlaesse];
   let weitere = erste.weitere;
   let naechste = erste.naechste;
   let begriff = "";
-  let zeit = anlaesse.some((a) => !vorbei(a)) ? "kommend" : "alle";
+  let zeit =
+    zeitraum ?? (anlaesse.some((a) => !vorbei(a)) ? "kommend" : "alle");
+  // Der Zeitraum steht in der Adresse, ohne neuen Eintrag im Verlauf; «kommend» ist der Standard ohne Wort
+  const setzeZeit = (wert) => {
+    zeit = wert;
+    ersetzeAdresse(wert === "kommend" ? adresse() : `${adresse()}/${wert}`);
+  };
 
   const filterHalter = el("div", {});
   const suche = suchfeld({
@@ -177,10 +198,15 @@ function zeichneListe(bereich, ctx, erste) {
         { text: "Kommend", n: kommend, wert: "kommend" },
         { text: "Vergangen", n: anlaesse.length - kommend, wert: "vergangen" },
         { text: "Alle", n: anlaesse.length, wert: "alle" },
+        {
+          text: "Frist in 7 Tagen",
+          n: anlaesse.filter((a) => fristBald(a)).length,
+          wert: "fristen",
+        },
       ],
       wert: zeit,
       beiAenderung: (wert) => {
-        zeit = wert;
+        setzeZeit(wert);
         zeichneAnlaesse();
       },
     });
@@ -253,7 +279,9 @@ function zeichneListe(bereich, ctx, erste) {
     werkzeuge.hidden = false;
     const gefiltert = ordne(anlaesse).filter(
       (a) =>
-        (zeit === "alle" || (zeit === "vergangen") === vorbei(a)) &&
+        (zeit === "fristen"
+          ? fristBald(a)
+          : zeit === "alle" || (zeit === "vergangen") === vorbei(a)) &&
         (!begriff || trifft(a.titel, begriff)),
     );
     if (gefiltert.length === 0) {
@@ -267,10 +295,12 @@ function zeichneListe(bereich, ctx, erste) {
               suche.eingabe.focus();
             })
           : leerKarte(
-              zeit === "kommend"
-                ? "Es steht kein Anlass mehr an."
-                : "Es gibt keine vergangenen Anlässe.",
-              zeit === "kommend" ? [alleKnopf()] : [],
+              {
+                kommend: "Es steht kein Anlass mehr an.",
+                fristen:
+                  "Bei keinem Anlass endet die Anmeldefrist in den nächsten 7 Tagen.",
+              }[zeit] ?? "Es gibt keine vergangenen Anlässe.",
+              zeit === "kommend" || zeit === "fristen" ? [alleKnopf()] : [],
             ),
       );
       return;
@@ -305,7 +335,7 @@ function zeichneListe(bereich, ctx, erste) {
   const alleKnopf = () =>
     knopf("Alle anzeigen", {
       onclick: () => {
-        zeit = "alle";
+        setzeZeit("alle");
         zeichneFilter();
         zeichneAnlaesse();
       },

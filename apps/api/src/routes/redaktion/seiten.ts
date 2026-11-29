@@ -28,6 +28,7 @@ import { meldeWebsiteEreignis } from "../../website/ereignisse.js";
 import {
   adresseSchema,
   adressenVon,
+  hatAenderungenSql,
   hatWebsiteZugang,
   MAX_TIEFE,
   pruefeLage,
@@ -257,7 +258,7 @@ export function erstelleSeitenRouten({ db }: { db: Db }) {
       // Nur Seiten, die die Person bearbeiten darf; ihre Elternseiten fehlen womöglich, elternId zeigt trotzdem auf sie
       const [zeilen, knoten] = await Promise.all([
         db
-          .select()
+          .select({ z: seite, aenderungen: hatAenderungenSql })
           .from(seite)
           .where(
             bearbeitbar(person, "seite", {
@@ -270,7 +271,13 @@ export function erstelleSeitenRouten({ db }: { db: Db }) {
           .orderBy(asc(seite.reihenfolge), asc(seite.adresse), asc(seite.id)),
         ladeKnoten(db, person.abteilungId),
       ]);
-      return c.json({ seiten: zeilen.map((z) => antwort(z, knoten)) });
+      // aenderungen: nur in der Liste, für den Filter «Mit Änderungen» (#894)
+      return c.json({
+        seiten: zeilen.map(({ z, aenderungen }) => ({
+          ...antwort(z, knoten),
+          aenderungen,
+        })),
+      });
     })
     .post("/", eingabe("json", anlegenSchema), async (c) => {
       const person = c.get("person");

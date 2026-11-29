@@ -42,6 +42,7 @@ import {
   zeichneAnsicht,
 } from "./mitglieder.js";
 import { leerKarte } from "./zustaende.js";
+import { ersetzeAdresse } from "./verlauf.js";
 
 // Personen (A6, A7): Liste mit Filterleiste (Suche, Tag, Rolle, Konto, Trefferzahl), Auswahlleiste für Tags mit «Rückgängig» und eine Seite im Fluss zum Erfassen und Bearbeiten (personen-blatt.js)
 // Suche und Filter überleben das Neuladen nach einer Aktion; fokus: Person, deren Zeile danach den Fokus bekommt
@@ -56,9 +57,13 @@ const zustand = {
 };
 
 export function zeige(bereich, ctx) {
-  const [id] = ctx.pfad;
+  const [erst] = ctx.pfad;
+  // Ein Filter des Kontos steht als Wort in der Adresse (#personen/personen/ohne-faktor, #894), sonst ist es die Kennung einer Person
+  const konto =
+    erst && erst !== "alle" && Object.hasOwn(KONTO, erst) ? erst : "alle";
+  const id = konto === "alle" ? erst : undefined;
   // Die Kennung geht nie in einen Pfad der API, aber nur eine echte UUID öffnet ein Blatt
-  if (id && (!kennungGueltig(id) || ctx.pfad.length > 1)) {
+  if ((id && !kennungGueltig(id)) || ctx.pfad.length > 1) {
     return ctx.nichtGefunden();
   }
   zustand.oeffne = id ?? null;
@@ -67,7 +72,7 @@ export function zeige(bereich, ctx) {
   zustand.frage = wunsch?.art === "person" ? wunsch.frage : "";
   // Die gewählte Person bekommt den Fokus, sobald die Liste steht
   const gesucht = wunsch?.art === "person" ? wunsch.id : null;
-  zustand.filter = { tag: "", rolle: "alle", konto: "alle" };
+  zustand.filter = { tag: "", rolle: "alle", konto };
   zustand.sort = { schluessel: "name", richtung: "auf" };
   zustand.fokus = gesucht ?? null;
   ctx.lade(
@@ -149,11 +154,17 @@ const ROLLE = {
   abteilungsleitung: (p) => p.abteilungsleitung,
   entwickler: (p) => p.entwickler,
 };
-const KONTO = {
+// traeger: Personen mit einer Funktion (Plattformrolle); die Liste kennt sie nur mit «Rechte und Rollen vergeben»
+export const KONTO = {
   alle: () => true,
   aktiv: (p) => !p.deaktiviert && !p.mussPasswortAendern,
   offen: (p) => !p.deaktiviert && p.mussPasswortAendern,
   deaktiviert: (p) => p.deaktiviert,
+  // Wie «Konten ohne zweiten Faktor» der Übersicht (#894): aktiv, ohne Faktor, mit Abteilungsleitung, Entwickler oder einer Funktion
+  "ohne-faktor": (p, traeger) =>
+    !p.deaktiviert &&
+    !p.zweiterFaktor &&
+    (p.abteilungsleitung || p.entwickler || traeger.has(p.id)),
 };
 const personen = (n) => (n === 1 ? "1 Person" : `${n} Personen`);
 
@@ -180,6 +191,9 @@ function zeichne(bereich, ctx, daten, neu) {
     return;
   }
   const gewaehlt = new Set();
+  const funktionsTraeger = new Set(
+    (daten.funktionen ?? []).flatMap((r) => r.personen.map((p) => p.id)),
+  );
   const tagsVon = (p) => daten.tagsJePerson.get(p.id) ?? [];
   const stufenname = new Map(daten.stufen.map((s) => [s.id, s.name]));
   // Die Stufenrolle steht schon als Rolle da; der gleichnamige Stufen-Tag mit derselben Funktion wäre doppelt
@@ -446,6 +460,7 @@ function zeichne(bereich, ctx, daten, neu) {
           ["aktiv", "Aktiv"],
           ["offen", "Startpasswort offen"],
           ["deaktiviert", "Deaktiviert"],
+          ["ohne-faktor", "Ohne zweiten Faktor"],
         ],
         wert: zustand.filter.konto,
       },
@@ -454,6 +469,12 @@ function zeichne(bereich, ctx, daten, neu) {
     beiAenderung: ({ suche, filter }) => {
       zustand.frage = suche;
       zustand.filter = filter;
+      // Der Filter des Kontos steht in der Adresse (Neuladen und Teilen behalten ihn), ohne neuen Eintrag im Verlauf
+      ersetzeAdresse(
+        filter.konto === "alle"
+          ? "#personen/personen"
+          : `#personen/personen/${filter.konto}`,
+      );
       seiten.anfang();
       aktualisiere();
     },
@@ -664,7 +685,7 @@ function zeichne(bereich, ctx, daten, neu) {
       eintraege.filter(
         (e) =>
           ROLLE[f.rolle](e.person) &&
-          KONTO[f.konto](e.person) &&
+          KONTO[f.konto](e.person, funktionsTraeger) &&
           (!f.tag || e.tagIds.includes(f.tag)) &&
           `${e.person.name} ${e.person.ceviName ?? ""} ${e.person.benutzername ?? ""}`
             .toLowerCase()

@@ -285,12 +285,92 @@
   min-height: 2.75rem;
 }
 
+/* Checkbox und Optionsfeld im Stil der Website (#898): Rand wie die Textfelder, gewählt gefüllt mit Cevi-Blau, im Dunkeln mit dem Akzent (das dunkle --secondary hätte auf dem Grund zu wenig Kontrast) */
+.bformular {
+  --bf-wahl: var(--secondary);
+  --bf-auf-wahl: var(--on-secondary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root:not([data-theme="light"])) .bformular {
+    --bf-wahl: var(--accent);
+    --bf-auf-wahl: var(--on-accent);
+  }
+}
+
+:where(:root[data-theme="dark"]) .bformular {
+  --bf-wahl: var(--accent);
+  --bf-auf-wahl: var(--on-accent);
+}
+
 .bf-option input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
   flex: none;
+  place-content: center;
   width: 1.5rem;
   height: 1.5rem;
   margin: 0.625rem 0 0;
-  accent-color: var(--secondary);
+  background: var(--karte);
+  border: 2px solid var(--outline);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.bf-option input[type="radio"] {
+  border-radius: 50%;
+}
+
+.bf-option input::after {
+  content: "";
+  opacity: 0;
+}
+
+.bf-option input[type="checkbox"]::after {
+  width: 0.75rem;
+  height: 0.4375rem;
+  margin-top: -0.1875rem;
+  border-bottom: 2.6px solid var(--bf-auf-wahl);
+  border-left: 2.6px solid var(--bf-auf-wahl);
+  transform: rotate(-45deg);
+}
+
+.bf-option input[type="radio"]::after {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--bf-auf-wahl);
+}
+
+.bf-option input:checked {
+  background: var(--bf-wahl);
+  border-color: var(--bf-wahl);
+}
+
+.bf-option input:checked::after {
+  opacity: 1;
+}
+
+.bf-option:hover input:not(:checked, :disabled) {
+  border-color: var(--bf-wahl);
+}
+
+.bf-gruppe.fehler .bf-option input:not(:checked),
+.bf-zustimmung.fehler .bf-option input:not(:checked) {
+  border-color: var(--on-error-container);
+}
+
+/* Erzwungene Farben: Systemfelder, sonst verschwände der gefüllte Punkt */
+@media (forced-colors: active) {
+  .bf-option input {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+
+  .bf-option input::after {
+    content: none;
+  }
 }
 
 .bf-option input:focus-visible {
