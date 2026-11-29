@@ -10331,7 +10331,7 @@ paths:
       operationId: leseRedaktionLeitungsteam
       summary: Wer beim Baustein «Leitungsteam» erscheint
       description: |
-        Die Personen, die die Website bei einem Baustein `leitungsteam` mit dieser Gruppe zeigt, in derselben Reihenfolge und aus demselben Code wie der Abgleich der Website. Eine Stufe (`stufe: true`) zeigt Leitung und Stufenleitung mit der Funktion «Leitung» oder «Stufenleitung», die Stufenleitung zuerst, dann nach der Reihenfolge der Kontakte und dem Namen, mit `bildUrl`. Jedes andere Team (`stufe: false`) zeigt seine Mitglieder mit Cevi-Name und der Rolle als Text, ohne Bild (`bildUrl` ist `null`). Die Gruppe eines Anlasses erscheint nie (leere Liste). Eine Stufe ohne Leitende hat eine leere Liste: Der Baustein bleibt leer. Höchstens 200 Personen. Nie Telefon, E-Mail oder Benutzername.
+        Die Personen, die die Website bei einem Baustein `leitungsteam` mit dieser Gruppe zeigt, in derselben Reihenfolge und aus demselben Code wie der Abgleich der Website. Eine Stufe (`stufe: true`) zeigt nur die Stufenleitung mit der Funktion «Stufenleitung», nach der Reihenfolge der Kontakte und dem Namen, mit `bildUrl`; die Leitung erscheint nie (#902). Jedes andere Team (`stufe: false`) zeigt seine Mitglieder mit Cevi-Name und der Rolle als Text, ohne Bild (`bildUrl` ist `null`). Die Gruppe eines Anlasses erscheint nie (leere Liste). Eine Stufe ohne Stufenleitung hat eine leere Liste: Der Baustein bleibt leer. Höchstens 200 Personen. Nie Telefon, E-Mail oder Benutzername.
 
         Reihenfolge der Prüfungen: Zugang (403), Query (400), Tag in der eigenen Abteilung (404, auch für Tags anderer Abteilungen).
 
@@ -43006,7 +43006,7 @@ components:
           description: Name der Gruppe.
         stufe:
           type: boolean
-          description: "`true`, wenn die Gruppe eine Stufe ist (Leitung und Stufenleitung mit Bild); sonst die einfache Liste der Mitglieder."
+          description: "`true`, wenn die Gruppe eine Stufe ist (nur die Stufenleitung mit Bild); sonst die einfache Liste der Mitglieder."
         personen:
           type: array
           description: In der Reihenfolge, in der die Website sie zeigt.

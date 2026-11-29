@@ -142,7 +142,7 @@ describe("Personenwahl mit Foto", async () => {
       }),
     ).toBe("Zeigt 1 Person der Gruppe Runde: Anna.");
     expect(w.teamText({ gruppe: "Biber", stufe: true, personen: [] })).toBe(
-      "In dieser Gruppe gibt es keine Leitenden, der Baustein bleibt leer.",
+      "In dieser Gruppe gibt es keine Stufenleitung, der Baustein bleibt leer.",
     );
     expect(w.teamText({ gruppe: "Runde", stufe: false, personen: [] })).toMatch(
       /bleibt leer\.$/,

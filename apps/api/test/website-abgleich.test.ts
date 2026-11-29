@@ -1420,7 +1420,7 @@ describe("Personen mit Profilbild nach Rolle (#560, #610)", () => {
     expect(await bilder()).toEqual([]);
   });
 
-  test("Leitungsteam einer Stufe: Stufenleitung vor Leitung, mit Bild, nur Personen mit Stufenrolle; ein Team bleibt die einfache Liste", async () => {
+  test("Leitungsteam einer Stufe: nur die Stufenleitung, mit Bild, nie die Leitung (#902); ein Team bleibt die einfache Liste", async () => {
     const stufe = await tagNeu("stufe", "Pfadi");
     const team = await tagNeu("team", "Leitungsrunde");
     const sl = await person("Anna Muster", { ceviName: "Flink" });
@@ -1440,10 +1440,10 @@ describe("Personen mit Profilbild nach Rolle (#560, #610)", () => {
     });
     await lauf();
     const html = await lies("team/index.html");
-    // Porträts der Stufe: Stufenleitung zuerst, mit der Rolle als Funktion
+    // Porträts der Stufe: nur die Stufenleitung, mit der Rolle als Funktion; die Leitung nie
     expect(html).toContain('<h2 class="titel">Flink</h2><p>Stufenleitung</p>');
-    expect(html).toContain('<h2 class="titel">Wolke</h2><p>Leitung</p>');
-    expect(html.indexOf("Flink")).toBeLessThan(html.indexOf("Wolke"));
+    expect(html).not.toContain("Wolke");
+    expect(html).not.toContain("<p>Leitung</p>");
     expect(html).not.toContain("Nebel");
     expect(await bilder()).toHaveLength(1);
     // Das Team bleibt die Liste mit Cevi-Namen und Funktion, ohne Bild

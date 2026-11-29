@@ -1266,7 +1266,7 @@ export const TYPEN = {
         el(
           "p",
           { class: "hilfe" },
-          "Das Leitungsteam zeigt Foto, Cevi-Name und Funktion. Bei einer Stufe stehen die Stufenleitenden zuerst.",
+          "Das Leitungsteam zeigt Foto, Cevi-Name und Funktion. Bei einer Stufe erscheint nur die Stufenleitung.",
         ),
       ];
     },
