@@ -538,7 +538,9 @@ describe("Ablauf: anfragen, entscheiden, Push", () => {
     expect((await setze(false)).status).toBe(204);
     try {
       fcmAttrappe.zuruecksetzen();
-      expect((await anfragen(eltern, raum)).status).toBe(201);
+      // Eigenes Konto: die Anfragen von «eltern» zählen gegen die Grenzen späterer Tests
+      const person = await legePersonaAn(welt, "elternB");
+      expect((await anfragen(person, raum)).status).toBe(201);
       const gesendet = JSON.stringify(fcmAttrappe.nachrichten);
       expect(gesendet).toContain(tokenB);
       expect(gesendet).not.toContain(tokenA);
