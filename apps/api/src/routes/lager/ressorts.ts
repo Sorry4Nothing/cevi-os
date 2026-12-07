@@ -7,6 +7,7 @@ import { bildUrlImLager } from "../../bild.js";
 import type { Db } from "../../db/client.js";
 import { ressort, ressortLink, ressortNotiz, user } from "../../db/schema.js";
 import { eingabe } from "../../eingabe.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { leseUmfang } from "../../lager/aufgaben.js";
 import {
   lagerZugriff,
@@ -157,6 +158,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
       .post(
         "/:id/ressorts",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", ressortAnlegen),
         async (c) => {
@@ -346,6 +348,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
       .post(
         "/:id/ressorts/:ressortId/links",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", ressortPfad),
         eingabe("json", linkAnlegen),
         async (c) => {
@@ -458,6 +461,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
       .post(
         "/:id/ressorts/:ressortId/notizen",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", ressortPfad),
         eingabe("json", notizAnlegen),
         async (c) => {

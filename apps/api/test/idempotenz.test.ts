@@ -220,6 +220,12 @@ describe("Verdrahtung an allen Routen", () => {
       "notfall/kontakte",
       "infos",
       `pinnwand/${randomUUID()}/umfrage`,
+      "ressorts",
+      `ressorts/${randomUUID()}/links`,
+      `ressorts/${randomUUID()}/notizen`,
+      "traktanden",
+      "protokolle",
+      "beschluesse",
     ].map((teil) => () => `/api/v1/lager/${lagerId}/${teil}`),
   ])("%#", async (pfad) => {
     const p = pfad();
