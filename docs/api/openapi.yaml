@@ -13493,7 +13493,7 @@ paths:
       description: |
         Braucht das Recht `zeitplan.bearbeiten` (Standard: Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
 
-        Der Name ist je Lager einmal vergeben, ohne Beachtung der Gross- und Kleinschreibung (409 `ABSCHNITT_VORHANDEN`); höchstens 12 je Lager (409 `LIMIT_ERREICHT`). Ohne `reihenfolge` kommt der Abschnitt ans Ende. `zeit` ist der Beginn als «HH:MM», freiwillig.
+        Der Name ist je Lager einmal vergeben, ohne Beachtung der Gross- und Kleinschreibung (409 `ABSCHNITT_VORHANDEN`); höchstens 12 je Lager (409 `LIMIT_ERREICHT`). Ohne `reihenfolge` kommt der Abschnitt ans Ende. `zeit` ist der Beginn und `ende` das Ende als «HH:MM», beide freiwillig.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403, `zeitplan.bearbeiten`), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -22241,9 +22241,11 @@ paths:
       description: |
         Der Tag im Lager auf einen Blick: die Tagesseite, das Wetter, die Anwesenheit, die Schichten und die Höcks des heutigen Tages (Datum in Zürcher Zeit). Eine reine Ansicht über die Daten der Module, ohne eigene Tabelle; sie gibt nur zurück, was die Rolle dort lesen darf. Jeder Teil folgt dem Leserecht seiner Quelle: `tagesseite` braucht `tagesseiten.lesen`, `wetter` braucht `wetter.lesen`, `anwesenheit` braucht `anwesenheit.lesen_alle` und enthält nur die Zusammenfassung (Zahlen je Abschnitt und Wert, keine Namen), `schichten` braucht `einteilung.lesen`, `hoecks` braucht eines der Höck-Rechte (wer nur Team-Höcks lesen darf, bekommt von diesen nur Datum, Zeit, Titel und Ort). Fehlt das Recht, ist der Teil `null`; ein Teil mit Recht, aber ohne Daten ist leer (`[]`, leere Zeilen). Gibt es heute keinen Lagertag, sind `lagertag` und `tagesseite` `null`; Wetter und Höcks des Datums kommen trotzdem. Notfall-Kontakte gehören nicht dazu (eigene Route des Notfalls).
 
-        Ohne jeden lesbaren Teil antwortet die Route mit 403.
+        `todos` zählt die eigenen offenen privaten To-dos (jedes Mitglied), `faellig` nennt die eigenen offenen Aufgaben mit Frist bis heute (höchstens 100, mit einem Leserecht für Aufgaben, sonst `null`).
 
-        Datenbanklast: ein Abruf löst höchstens 9 Abfragen aus, unabhängig von der Datenmenge: den Lagertag (1), parallel dazu die Tagesseite mit Wetter (höchstens 5), das Wetter allein (1, nur ohne Tagesseite), die Zusammenfassung der Anwesenheit (1), den Schichtplan (1) und die Höcks des Tages (1, höchstens 50). Dazu kommen die vier Abfragen der Rechteprüfung. Das Wetter geht über den Zwischenspeicher des Lagers (höchstens ein Abruf je 6 Stunden).
+        Ohne jeden lesbaren Teil von Tagesseite, Wetter, Anwesenheit, Schichten und Höcks antwortet die Route mit 403.
+
+        Datenbanklast: ein Abruf löst höchstens 12 Abfragen aus, unabhängig von der Datenmenge: den Lagertag (1), parallel dazu die Tagesseite mit Wetter (höchstens 5), das Wetter allein (1, nur ohne Tagesseite), die Zusammenfassung der Anwesenheit (1), den Schichtplan (1) und die Höcks des Tages (1, höchstens 50), die To-dos (1) und das Fällige (höchstens 2). Dazu kommen die vier Abfragen der Rechteprüfung. Das Wetter geht über den Zwischenspeicher des Lagers (höchstens ein Abruf je 6 Stunden).
 
         Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne lesbaren Teil. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
 
@@ -22283,9 +22285,11 @@ paths:
       operationId: holeLagerMeineWoche
       summary: Meine Woche im Lager
       description: |
-        Die sieben Tage ab heute (Zürcher Zeit, `von` bis `bis` einschliesslich) aus Sicht der angemeldeten Person: `aufgaben` sind die eigenen nicht erledigten Aufgaben (die Person ist verantwortlich oder unterstützt) mit Frist bis `bis`, also auch Überfälliges, höchstens 100; `schichten` sind die eigenen Schichten der Woche; `hoecks` sind die Höcks der Woche (wer nur Team-Höcks lesen darf, bekommt von diesen nur Datum, Zeit, Titel und Ort). Das Team sieht damit nur Eigenes. Jeder Teil folgt dem Leserecht seiner Quelle: `aufgaben` braucht `aufgaben.eigene` oder das Recht auf alle Aufgaben, `schichten` braucht `einteilung.lesen`, `hoecks` braucht eines der Höck-Rechte. Fehlt das Recht, ist der Teil `null`. Ohne jeden lesbaren Teil antwortet die Route mit 403.
+        Die sieben Tage ab heute (Zürcher Zeit, `von` bis `bis` einschliesslich) aus Sicht der angemeldeten Person: `aufgaben` sind die eigenen nicht erledigten Aufgaben (die Person ist verantwortlich oder unterstützt) mit Frist bis `bis`, also auch Überfälliges, höchstens 100; `schichten` sind die eigenen Schichten der Woche; `hoecks` sind die Höcks der Woche (wer nur Team-Höcks lesen darf, bekommt von diesen nur Datum, Zeit, Titel und Ort). Das Team sieht damit nur Eigenes. Jeder Teil folgt dem Leserecht seiner Quelle: `aufgaben` braucht `aufgaben.eigene` oder das Recht auf alle Aufgaben, `schichten` braucht `einteilung.lesen`, `hoecks` braucht eines der Höck-Rechte. Fehlt das Recht, ist der Teil `null`. Ohne jeden lesbaren Teil von Aufgaben, Schichten und Höcks antwortet die Route mit 403.
 
-        Datenbanklast: ein Abruf löst höchstens 4 Abfragen aus, unabhängig von der Datenmenge: die Aufgaben (höchstens 2), den Schichtplan (1) und die Höcks (1), parallel. Dazu kommen die vier Abfragen der Rechteprüfung.
+        «Mein Bereich» (#919): `zimmer`, `fahrten` und `gruppe` sind die eigene Zuteilung (`einteilung.lesen`), `packliste` die eigene Packliste in Zahlen (`packliste.lesen`), `todos` die offenen privaten To-dos. Nie eine andere Person, nie ein Kind.
+
+        Datenbanklast: ein Abruf löst höchstens 9 Abfragen aus, unabhängig von der Datenmenge: die Aufgaben (höchstens 2), den Schichtplan (1), die Höcks (1) und «Mein Bereich» (höchstens 5), parallel. Dazu kommen die vier Abfragen der Rechteprüfung.
 
         Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne lesbaren Teil. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
 
@@ -22325,7 +22329,7 @@ paths:
       operationId: holeLagerWidget
       summary: Widget-Stand des Lagers
       description: |
-        Kompakter Stand für die Widgets der Apps (#848, #871): ein Aufruf statt `/lager`, `/heute`, `/meine-woche`, `/zeitplan` und Seiten der Aufgaben. Die Antwort enthält Zahlen und Daten und nur die Texte, die die Widgets W3 («Lager heute») und W4 («Meine Aufgaben») zeigen; nie Namen von Personen. `tageBisBeginn` und `tageBisEnde` zählen ab heute (Zürcher Zeit), negativ, sobald das Datum vorbei ist; daraus folgt «Tag X von Y» (`1 - tageBisBeginn` von `tageBisEnde - tageBisBeginn + 1`). `eigeneDiensteHeute` zählt die eigenen Schichten am heutigen Lagertag, `eigeneDienste` nennt sie mit Dienst, Tagesabschnitt und Zeit (beide brauchen `einteilung.lesen`). `wichtigHeute` zählt die Blöcke «wichtig» der heutigen Tagesseite, `wichtigTitel` gibt die ersten zwei als Titel (erste nicht leere Zeile, höchstens 60 Zeichen, sonst mit «…» gekürzt; beide brauchen `tagesseiten.lesen`). `eigeneAufgaben` zählt die eigenen nicht erledigten Aufgaben (die Person ist verantwortlich oder unterstützt), `naechsteAufgaben` nennt die ersten drei davon mit ID, Titel und Frist, sortiert nach Frist (ohne Frist zuletzt), Reihenfolge und Titel; die Dringlichkeit leitet die App aus Frist und `heute` ab (beide brauchen `aufgaben.eigene` oder das Recht auf alle Aufgaben, zeigen aber immer nur die eigenen). `ungelesen` sind die ungelesenen Benachrichtigungen der Person in diesem Lager. Fehlt das Recht eines Teils, ist er `null`. Tage und Benachrichtigungen gehören jedem Mitglied, darum gibt es kein 403. Die Felder aus #871 sind neu; ältere Apps lesen die Antwort wie bisher.
+        Kompakter Stand für die Widgets der Apps (#848, #871): ein Aufruf statt `/lager`, `/heute`, `/meine-woche`, `/zeitplan` und Seiten der Aufgaben. Die Antwort enthält Zahlen und Daten und nur die Texte, die die Widgets W3 («Lager heute») und W4 («Meine Aufgaben») zeigen; nie Namen von Personen. `tageBisBeginn` und `tageBisEnde` zählen ab heute (Zürcher Zeit), negativ, sobald das Datum vorbei ist; daraus folgt «Tag X von Y» (`1 - tageBisBeginn` von `tageBisEnde - tageBisBeginn + 1`). `eigeneDiensteHeute` zählt die eigenen Schichten am heutigen Lagertag, `eigeneDienste` nennt sie mit Dienst, Tagesabschnitt, Beginn (`zeit`) und Ende (`ende`) (beide brauchen `einteilung.lesen`). `wichtigHeute` zählt die Blöcke «wichtig» der heutigen Tagesseite, `wichtigTitel` gibt die ersten zwei als Titel (erste nicht leere Zeile, höchstens 60 Zeichen, sonst mit «…» gekürzt; beide brauchen `tagesseiten.lesen`). `eigeneAufgaben` zählt die eigenen nicht erledigten Aufgaben (die Person ist verantwortlich oder unterstützt), `naechsteAufgaben` nennt die ersten drei davon mit ID, Titel und Frist, sortiert nach Frist (ohne Frist zuletzt), Reihenfolge und Titel; die Dringlichkeit leitet die App aus Frist und `heute` ab (beide brauchen `aufgaben.eigene` oder das Recht auf alle Aufgaben, zeigen aber immer nur die eigenen). `ungelesen` sind die ungelesenen Benachrichtigungen der Person in diesem Lager. Fehlt das Recht eines Teils, ist er `null`. Tage und Benachrichtigungen gehören jedem Mitglied, darum gibt es kein 403. Die Felder aus #871 sind neu; ältere Apps lesen die Antwort wie bisher.
 
         Datenbanklast: fünf Abfragen, parallel und unabhängig von der Datenmenge. Dazu kommen die Abfragen der Rechteprüfung.
 
@@ -22363,15 +22367,15 @@ paths:
   /api/v1/lager/{id}/start:
     get:
       operationId: holeLagerStart
-      summary: Start der Lagerleitung
+      summary: Start des Lagers
       description: |
-        Der Start der Lagerleitung: `countdown` (Tage bis zum Beginn und zum Ende des Lagers, gerechnet ab heute in Zürcher Zeit, negativ, sobald das Datum vorbei ist), `fortschritt` (erledigte, gesamte und überfällige Aufgaben; Meilensteine gesamt, vergangen und der nächste), `ueberfaellig` (offene Aufgaben mit Frist vor heute, höchstens 100) und `eigene` (eigene offene Aufgaben, höchstens 100). Nur die Lagerleitung (auch die Abteilungsleitung) und die Leitung dürfen die Route lesen; Team und Lesen bekommen 403. Wer nicht alle Aufgaben lesen darf (`aufgaben.lesen_alle` oder `aufgaben.bearbeiten`), sieht in den Zahlen und in `ueberfaellig` nur die eigenen Aufgaben; ohne `aufgaben.eigene` sind `fortschritt.aufgaben`, `ueberfaellig` und `eigene` `null`. Die Meilensteine brauchen `zeitplan.lesen`, sonst ist `fortschritt.meilensteine` `null`.
+        Der Start des Lagers für alle Rollen (Recht `start.lesen`, Standard: alle vier): `countdown` (Tage bis zum Beginn und zum Ende, gerechnet ab heute in Zürcher Zeit, negativ, sobald das Datum vorbei ist), `fortschritt` (erledigte, gesamte und überfällige Aufgaben; Meilensteine gesamt, vergangen und der nächste), `ueberfaellig` (offene Aufgaben mit Frist vor heute, höchstens 100) und `eigene` (eigene offene Aufgaben, höchstens 100). `fortschritt.aufgaben` und `ueberfaellig` brauchen das Recht auf alle Aufgaben (`aufgaben.lesen_alle` oder `aufgaben.bearbeiten`), sonst `null`; Lagerleitung und Leitung sehen ohne dieses Recht wie bisher die eigenen. Die Meilensteine brauchen `zeitplan.lesen`.
 
-        Datenbanklast: ein Abruf löst höchstens 6 Abfragen aus, unabhängig von der Datenmenge: die Zahlen der Aufgaben (1), die überfälligen (höchstens 2) und die eigenen Aufgaben (höchstens 2) und den Zeitplan (1), parallel. Dazu kommen die vier Abfragen der Rechteprüfung.
+        Seit #919 dazu: `zimmer`, `fahrten`, `gruppe` und `naechsterDienst` (die eigene Zuteilung, `einteilung.lesen`), `packliste` (`packliste.lesen`), `todos`, `umfrage` (die neueste offene Umfrage auf der Pinnwand, die die Person jetzt sieht, nur Zahlen; `pinnwand.lesen`) und `check` (Stand des Lager-Checks in Zahlen, `check.lesen`). Ohne Recht ist der Teil `null`. Nie Namen von Kindern.
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für Team und Lesen. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne `start.lesen`. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
 
-        Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Rolle (403), danach die Rechte je Teil.
+        Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), `start.lesen` (403), danach die Rechte je Teil.
       tags:
         - Lager
       parameters:
@@ -22385,7 +22389,7 @@ paths:
             format: uuid
       responses:
         "200":
-          description: "Start der Lagerleitung."
+          description: "Start des Lagers."
           content:
             application/json:
               schema:
@@ -32739,6 +32743,7 @@ components:
         - art
         - objektTyp
         - objektId
+        - titel
         - gelesen
         - erstelltAm
       properties:
@@ -32749,10 +32754,14 @@ components:
           $ref: "#/components/schemas/LagerBenachrichtigungsArt"
         objektTyp:
           type: string
-          description: Was die App öffnet, zum Beispiel `aufgabe`. Die Zeile trägt keinen Text und keinen Inhalt.
+          description: Was die App öffnet, zum Beispiel `aufgabe`. Die Zeile speichert keinen Text und keinen Inhalt.
         objektId:
           type: string
           format: uuid
+        titel:
+          type: [string, "null"]
+          maxLength: 80
+          description: "Titel der Sache (erste Zeile, höchstens 80 Zeichen), beim Lesen ermittelt und nur mit Leserecht auf das Objekt. `null` ohne Recht, bei gelöschtem Objekt und bei Diensttausch, Anwesenheits-Anfrage und Adressbuch. Der Push trägt nie einen Titel."
         gelesen:
           type: boolean
         erstelltAm:
@@ -34173,6 +34182,7 @@ components:
         - version
         - name
         - zeit
+        - ende
         - reihenfolge
       properties:
         id:
@@ -34187,6 +34197,10 @@ components:
           maxLength: 50
         zeit:
           description: "Beginn als HH:MM, freiwillig."
+          type: [string, "null"]
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        ende:
+          description: "Ende als HH:MM, freiwillig; vor dem Beginn heisst: am nächsten Tag."
           type: [string, "null"]
           pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         reihenfolge:
@@ -34296,6 +34310,10 @@ components:
         zeit:
           type: [string, "null"]
           pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        ende:
+          description: "Ende als HH:MM, freiwillig; vor dem Beginn heisst: am nächsten Tag."
+          type: [string, "null"]
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         reihenfolge:
           type: integer
           minimum: 0
@@ -34315,6 +34333,10 @@ components:
           minLength: 1
           maxLength: 50
         zeit:
+          type: [string, "null"]
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        ende:
+          description: "Ende als HH:MM, freiwillig; vor dem Beginn heisst: am nächsten Tag."
           type: [string, "null"]
           pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
         reihenfolge:
@@ -34389,6 +34411,9 @@ components:
                 minLength: 1
                 maxLength: 50
               zeit:
+                type: [string, "null"]
+                pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              ende:
                 type: [string, "null"]
                 pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
               reihenfolge:
@@ -35724,6 +35749,7 @@ components:
         - erledigt
         - aufgabeId
         - erstelltAm
+        - autor
       properties:
         id:
           type: string
@@ -35747,12 +35773,30 @@ components:
         erstelltAm:
           type: string
           format: date-time
+        autor:
+          description: "Wer erwähnt hat; null bei Erwähnungen aus der Zeit vor #919 und bei gelöschtem Konto."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name, ceviName, bildUrl]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                ceviName:
+                  type: [string, "null"]
+                bildUrl:
+                  $ref: "#/components/schemas/LagerBildUrl"
+            - type: "null"
     LagerErwaehnungSeite:
       type: object
       additionalProperties: false
       required:
         - erwaehnungen
         - naechster
+        - anzahlOffen
       properties:
         erwaehnungen:
           type: array
@@ -35762,6 +35806,10 @@ components:
           description: "Cursor für die nächste Seite (`nach`); null am Ende."
           type: [string, "null"]
           format: uuid
+        anzahlOffen:
+          description: "Zahl der offenen eigenen Erwähnungen, die die Person sehen darf (höchstens 500), unabhängig von Seite und Filter."
+          type: integer
+          minimum: 0
     LagerErwaehnungErledigt:
       type: object
       additionalProperties: false
@@ -39883,6 +39931,8 @@ components:
         - anwesenheit
         - schichten
         - hoecks
+        - todos
+        - faellig
       properties:
         datum:
           description: "Heute in Zürcher Zeit."
@@ -39980,6 +40030,22 @@ components:
                   - $ref: "#/components/schemas/LagerHoeckListeneintrag"
                   - $ref: "#/components/schemas/LagerHoeckTeam"
             - type: "null"
+        todos:
+          description: "Die eigenen offenen privaten To-dos."
+          type: object
+          additionalProperties: false
+          required: [offen]
+          properties:
+            offen:
+              type: integer
+              minimum: 0
+        faellig:
+          description: "Eigene offene Aufgaben mit Frist bis heute (höchstens 100); `null` ohne Leserecht auf Aufgaben."
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/LagerAufgabe"
+            - type: "null"
     LagerMeineWoche:
       description: "Die sieben Tage ab heute aus Sicht der angemeldeten Person. Jeder Teil ist `null`, wenn die Rolle ihn nicht lesen darf."
       type: object
@@ -39990,6 +40056,11 @@ components:
         - aufgaben
         - schichten
         - hoecks
+        - zimmer
+        - fahrten
+        - gruppe
+        - packliste
+        - todos
       properties:
         von:
           description: "Heute in Zürcher Zeit."
@@ -40086,6 +40157,84 @@ components:
                   - $ref: "#/components/schemas/LagerHoeckListeneintrag"
                   - $ref: "#/components/schemas/LagerHoeckTeam"
             - type: "null"
+        zimmer:
+          description: "Das eigene Zimmer oder Zelt (`einteilung.lesen`); `null` ohne Recht oder ohne Zuteilung."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name, art]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                art:
+                  type: string
+                  enum: [zimmer, zelt]
+            - type: "null"
+        fahrten:
+          description: "Die eigenen Fahrten, als Fahrerin, Fahrer oder mitfahrend (`einteilung.lesen`, sonst `null`)."
+          oneOf:
+            - type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, richtung, art, datum, zeit, treffpunkt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  richtung:
+                    type: string
+                    enum: [hin, rueck]
+                  art:
+                    type: string
+                    enum: [auto, oev]
+                  datum:
+                    type: [string, "null"]
+                    format: date
+                  zeit:
+                    type: [string, "null"]
+                  treffpunkt:
+                    type: [string, "null"]
+            - type: "null"
+        gruppe:
+          description: "Die eigene Gruppe (`einteilung.lesen`); `null` ohne Recht oder ohne Zuteilung."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+            - type: "null"
+        packliste:
+          description: "Die eigene Packliste in Zahlen (`packliste.lesen`, sonst `null`)."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [punkte, gepackt]
+              properties:
+                punkte:
+                  type: integer
+                  minimum: 0
+                gepackt:
+                  type: integer
+                  minimum: 0
+            - type: "null"
+        todos:
+          description: "Die eigenen offenen privaten To-dos."
+          type: object
+          additionalProperties: false
+          required: [offen]
+          properties:
+            offen:
+              type: integer
+              minimum: 0
     LagerWidget:
       description: "Kompakter Stand für die Widgets: Zahlen, Daten und nur die Texte, die W3 und W4 zeigen, nie Namen von Personen. Teile ohne Leserecht sind null."
       type: object
@@ -40130,6 +40279,7 @@ components:
               - dienst
               - abschnitt
               - zeit
+              - ende
             properties:
               dienst:
                 description: "Name des Dienstes."
@@ -40141,6 +40291,12 @@ components:
                 maxLength: 50
               zeit:
                 description: "Beginn des Tagesabschnitts (HH:MM), sonst null."
+                type:
+                  - string
+                  - "null"
+                pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              ende:
+                description: "Ende des Tagesabschnitts (HH:MM), sonst null."
                 type:
                   - string
                   - "null"
@@ -40220,7 +40376,7 @@ components:
           type: integer
           minimum: 0
     LagerStart:
-      description: "Der Start der Lagerleitung: Countdown, Fortschritt, überfällige und eigene Aufgaben."
+      description: "Der Start des Lagers: Countdown, Fortschritt, Aufgaben und das Eigene. Teile ohne Leserecht sind `null`."
       type: object
       additionalProperties: false
       required:
@@ -40229,6 +40385,14 @@ components:
         - fortschritt
         - ueberfaellig
         - eigene
+        - zimmer
+        - fahrten
+        - gruppe
+        - packliste
+        - todos
+        - naechsterDienst
+        - umfrage
+        - check
       properties:
         heute:
           description: "Heute in Zürcher Zeit."
@@ -40263,7 +40427,7 @@ components:
             - meilensteine
           properties:
             aufgaben:
-              description: "Zahlen der Aufgaben; ohne das Recht auf alle Aufgaben nur die eigenen, ohne Leserecht `null`."
+              description: "Zahlen der Aufgaben; ohne das Recht auf alle Aufgaben `null` (Lagerleitung und Leitung: nur die eigenen)."
               oneOf:
                 - type: object
                   additionalProperties: false
@@ -40306,7 +40470,7 @@ components:
                         - type: "null"
                 - type: "null"
         ueberfaellig:
-          description: "Offene Aufgaben mit Frist vor heute (höchstens 100); ohne das Recht auf alle Aufgaben nur die eigenen. `null` ohne Leserecht auf Aufgaben."
+          description: "Offene Aufgaben mit Frist vor heute (höchstens 100); ohne das Recht auf alle Aufgaben `null` (Lagerleitung und Leitung: nur die eigenen)."
           oneOf:
             - type: array
               items:
@@ -40318,6 +40482,141 @@ components:
             - type: array
               items:
                 $ref: "#/components/schemas/LagerAufgabe"
+            - type: "null"
+        zimmer:
+          description: "Das eigene Zimmer oder Zelt (`einteilung.lesen`); `null` ohne Recht oder ohne Zuteilung."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name, art]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                art:
+                  type: string
+                  enum: [zimmer, zelt]
+            - type: "null"
+        fahrten:
+          description: "Die eigenen Fahrten, als Fahrerin, Fahrer oder mitfahrend (`einteilung.lesen`, sonst `null`)."
+          oneOf:
+            - type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, richtung, art, datum, zeit, treffpunkt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  richtung:
+                    type: string
+                    enum: [hin, rueck]
+                  art:
+                    type: string
+                    enum: [auto, oev]
+                  datum:
+                    type: [string, "null"]
+                    format: date
+                  zeit:
+                    type: [string, "null"]
+                  treffpunkt:
+                    type: [string, "null"]
+            - type: "null"
+        gruppe:
+          description: "Die eigene Gruppe (`einteilung.lesen`); `null` ohne Recht oder ohne Zuteilung."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+            - type: "null"
+        packliste:
+          description: "Die eigene Packliste in Zahlen (`packliste.lesen`, sonst `null`)."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [punkte, gepackt]
+              properties:
+                punkte:
+                  type: integer
+                  minimum: 0
+                gepackt:
+                  type: integer
+                  minimum: 0
+            - type: "null"
+        todos:
+          description: "Die eigenen offenen privaten To-dos."
+          type: object
+          additionalProperties: false
+          required: [offen]
+          properties:
+            offen:
+              type: integer
+              minimum: 0
+        naechsterDienst:
+          description: "Der nächste eigene Dienst ab heute (`einteilung.lesen`); `null` ohne Recht oder ohne Dienst."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [datum, dienst, abschnitt, zeit, ende]
+              properties:
+                datum:
+                  type: string
+                  format: date
+                dienst:
+                  type: string
+                abschnitt:
+                  type: string
+                zeit:
+                  type: [string, "null"]
+                ende:
+                  type: [string, "null"]
+            - type: "null"
+        umfrage:
+          description: "Die neueste offene Umfrage der Pinnwand, die die Person jetzt sieht (`pinnwand.lesen`); sonst `null`. Nie Namen."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [beitragId, titel, teilnehmende, berechtigte]
+              properties:
+                beitragId:
+                  type: string
+                  format: uuid
+                titel:
+                  type: string
+                teilnehmende:
+                  description: "Personen, die abgestimmt haben."
+                  type: integer
+                  minimum: 0
+                berechtigte:
+                  description: "Wer vom Beitrag gemeint ist und abstimmen darf, dazu wer schon abgestimmt hat."
+                  type: integer
+                  minimum: 0
+            - type: "null"
+        check:
+          description: "Stand des Lager-Checks (`check.lesen`, sonst `null`): `offen` und `hinweise` zählen die Hinweise je Schwere."
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [stand, offen, hinweise]
+              properties:
+                stand:
+                  type: string
+                  enum: [bereit, hinweise, offen]
+                offen:
+                  type: integer
+                  minimum: 0
+                hinweise:
+                  type: integer
+                  minimum: 0
             - type: "null"
     # lager-schemas: dokumente (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     LagerDokument:

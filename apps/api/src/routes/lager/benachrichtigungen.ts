@@ -13,6 +13,7 @@ import {
   ARTEN,
   type BenachrichtigungsArt,
 } from "../../lager/benachrichtigung-arten.js";
+import { ladeObjektTitel } from "../../lager/benachrichtigung-titel.js";
 import {
   ladeLagerZugriff,
   lagerZugriff,
@@ -109,10 +110,12 @@ export function erstelleLagerBenachrichtigungenRouten({ db }: { db: Db }) {
             .orderBy(desc(benachrichtigung.id))
             .limit(limit + 1);
           const seite = zeilen.slice(0, limit);
+          const titel = await ladeObjektTitel(db, c.get("lager"), seite);
           // Neueste zuerst; naechster ist der Cursor für ältere Einträge, null am Ende
           return c.json({
             eintraege: seite.map(({ gelesenAm, ...rest }) => ({
               ...rest,
+              titel: titel.get(rest.objektId) ?? null,
               gelesen: gelesenAm !== null,
             })),
             naechster: zeilen.length > limit ? seite[limit - 1]!.id : null,

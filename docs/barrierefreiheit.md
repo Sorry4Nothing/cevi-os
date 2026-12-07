@@ -2130,3 +2130,13 @@ Im Seiteneditor (Website → Seite) stehen «<Baustein> bearbeiten», «<Baustei
 Test: `apps/api/test/admin-fluss.test.ts` (breit: Bereich im gegebenen Element, kein Verlaufseintrag, Schliessen ohne Schritt im Verlauf; schmal: Seite mit Verlaufseintrag; die drei Aufrufer übergeben die linke Spalte; kein festes Panel mehr). Im Browser (Chromium, Playwright, statische Attrappe mit den Stilen der Verwaltung, zwei Spalten wie im Editor und `seitenblatt` aus `dom.js` mit 11 Demo-Feldern): 1440 × 900 Spalten 887 und 400 px, Bereich 871 px breit links, Vorschau rechts oben; 2560 × 1440 Bereich 1100 px breit, Vorschau rechts; Fokus im ersten Feld, Rand des Bereichs 4 px unter dem Spaltenanfang; Tab durch die Felder 6 bis 11: jedes Feld endet über der haftenden Leiste; Eingabe, Escape: Zeile «Änderungen verwerfen?» mit Fokus auf «Weiter bearbeiten», «Verwerfen» schliesst, Fokus zurück auf «Bearbeiten», sichtbar. 1000 × 800: Seite im Fluss mit Verlaufseintrag, Editor verborgen, Schliessen gibt den Fokus an «Bearbeiten».
 
 **Nicht geprüft:** der echte Editor mit API und Datenbank (lokal nicht gestartet, die Attrappe ersetzt ihn), der Feldeditor des Bausteins «Formular» in der neuen Breite, Bildschirmleser, Safari und Firefox, erzwungene Farben, dunkles Schema im Browser (nur Tokens).
+
+## 110. Verwaltung: Ende eines Tagesabschnitts (#919)
+
+Der Dialog «Tagesabschnitt» hat neben «Beginn» ein zweites Zeitfeld «Ende».
+
+- Dasselbe Zeitfeld des Projekts wie «Beginn», mit sichtbarem Label, gleicher Breite und dem Hinweis «Freiwillig. Vor dem Beginn heisst: am nächsten Tag.» (1.3.1, 3.3.2).
+- Tastatur und Reihenfolge: Name, Beginn, Ende, dann die Knöpfe (2.1.1, 2.4.3).
+- Die Liste nennt die Zeit als Wort («von 07:30 bis 09:00», «ab 07:30», «bis 09:00»), nicht nur als Strich (1.4.1).
+
+Nicht geprüft: Durchlauf mit Screenreader und im Browser.

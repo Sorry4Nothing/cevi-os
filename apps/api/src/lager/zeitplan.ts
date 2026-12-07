@@ -64,6 +64,7 @@ export const abschnittAnsicht = (a: typeof tagesabschnitt.$inferSelect) => ({
   version: a.version,
   name: a.name,
   zeit: a.zeit,
+  ende: a.ende,
   reihenfolge: a.reihenfolge,
 });
 
@@ -100,6 +101,7 @@ export const lagertagAendern = z
 export const abschnittAnlegen = z.strictObject({
   name,
   zeit: zeit.optional(),
+  ende: zeit.optional(),
   reihenfolge: reihenfolge.optional(),
 });
 export const abschnittAendern = z
@@ -107,6 +109,7 @@ export const abschnittAendern = z
     version,
     name: name.optional(),
     zeit: zeit.optional(),
+    ende: zeit.optional(),
     reihenfolge: reihenfolge.optional(),
   })
   .refine((b) => Object.keys(b).length > 1);
@@ -122,6 +125,7 @@ export const uebernehmenSchema = z
         z.strictObject({
           name,
           zeit: zeit.optional(),
+          ende: zeit.optional(),
           reihenfolge: reihenfolge.optional(),
         }),
       )
@@ -147,7 +151,7 @@ export async function ladeZeitplan(db: Leser, lagerId: string) {
         from meilenstein m where m.lager_id = ${lagerId}), '[]'::json) as meilensteine,
       coalesce((select json_agg(json_build_object('id', t.id, 'version', t.version, 'datum', t.datum::text, 'label', t.label) order by t.datum, t.id)
         from lagertag t where t.lager_id = ${lagerId}), '[]'::json) as lagertage,
-      coalesce((select json_agg(json_build_object('id', a.id, 'version', a.version, 'name', a.name, 'zeit', a.zeit, 'reihenfolge', a.reihenfolge) order by a.reihenfolge, a.id)
+      coalesce((select json_agg(json_build_object('id', a.id, 'version', a.version, 'name', a.name, 'zeit', a.zeit, 'ende', a.ende, 'reihenfolge', a.reihenfolge) order by a.reihenfolge, a.id)
         from tagesabschnitt a where a.lager_id = ${lagerId}), '[]'::json) as tagesabschnitte`);
   return zeilen[0]!;
 }
@@ -502,6 +506,7 @@ export async function uebernehme(
     neueAbschnitte.map((a, i) => ({
       name: a.name,
       zeit: a.zeit,
+      ende: a.ende,
       reihenfolge: a.reihenfolge ?? vorhandeneAbschnitte.length + i,
     })),
   );

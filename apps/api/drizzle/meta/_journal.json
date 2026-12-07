@@ -911,6 +911,13 @@
       "when": 1793700000000,
       "tag": "0177_formular_ohne_frist",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1793800000000,
+      "tag": "0178_lager_start",
+      "breakpoints": true
     }
   ]
 }
