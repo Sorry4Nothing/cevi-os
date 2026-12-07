@@ -4,6 +4,7 @@ import { anlass, programm } from "../db/schema.js";
 import {
   rolleErlaubt,
   rolleErlaubtSql,
+  sichtbarkeitAusSpalten,
   sichtbarkeitFilter,
   type Sichtbarkeit,
   type SichtPerson,
@@ -15,8 +16,19 @@ import {
 // Der Termin ist vorbei, wenn sein Ende (bei Ganztägigen: das Ende des letzten Tages, Schweizer Zeit) erreicht ist
 export const terminVorbei = sql<boolean>`coalesce(${programm.ende}, (${programm.tagBis} + 1)::timestamp at time zone 'Europe/Zurich') <= now()`;
 
-// Die Anmeldung ist offen, wenn der Anlass sie erlaubt, die Frist (Serverzeit) nicht vorbei ist und der Termin weder abgesagt noch vorbei ist. Braucht anlass und programm im FROM
-export const anmeldungOffenSql = sql<boolean>`(${anlass.anmeldungOffen} and (${anlass.frist} is null or ${anlass.frist} > now()) and ${programm.status} <> 'abgesagt' and not ${terminVorbei})`;
+export type AnmeldungStatus =
+  | "noch_nicht_offen"
+  | "offen"
+  | "frist_vorbei"
+  | "geschlossen"
+  | "abgesagt"
+  | "vorbei";
+
+// Der Stand der Anmeldung nach der Uhr der Datenbank; treffen mehrere Gründe zu, zählt der erste. «is not false»: Ein Termin ohne Ende ist nie offen. Braucht anlass und programm im FROM
+export const anmeldungStatusSql = sql<AnmeldungStatus>`(case when ${programm.status} = 'abgesagt' then 'abgesagt' when ${terminVorbei} is not false then 'vorbei' when not ${anlass.anmeldungOffen} then 'geschlossen' when ${anlass.anmeldungAb} > now() then 'noch_nicht_offen' when ${anlass.frist} <= now() then 'frist_vorbei' else 'offen' end)`;
+
+// Nur dann lässt sich an- und abmelden
+export const anmeldungOffenSql = sql<boolean>`(${anmeldungStatusSql} = 'offen')`;
 
 // Wer den Anlass sehen darf, darf sich anmelden. Die Regeln der Sichtbarkeit (sichtbarkeit.ts) gelten für die eigenen Tags; dazu sehen Eltern einen Anlass mit Tags auch, wenn ein Tag die Stufe eines ihrer aktiven Kinder ist (Annahme A1 wie in «Mein Kalender»), ausser der Anlass schränkt diese Stufe auf Rollen ohne die Teilnehmenden ein (#844). Braucht anlass im FROM
 export function anlassSichtbar(person: SichtPerson): SQL {
@@ -64,12 +76,18 @@ export type AnlassInfo = {
   anmeldeschluss: Date | null;
   anmeldungOffen: boolean;
   angemeldet: boolean;
+  anmeldungStatus: AnmeldungStatus;
+  anmeldungAb: Date | null;
+  // Nur die Person selbst und ihre Kinder, nie andere: angemeldet von möglichen (Zielgruppe)
+  anmeldungen: number;
+  teilnehmendeZahl: number;
+  kinder: { id: string; vorname: string; angemeldet: boolean }[];
 };
 
 // Der Anlass zu jedem Termin der Seite («Mein Kalender», #435), wenn die Person ihn sehen darf: eine Abfrage für alle Termine. «angemeldet» heisst: Die Person selbst oder eines ihrer Kinder ist angemeldet
 export async function ladeAnlassInfos(
   db: Db,
-  person: SichtPerson,
+  person: SichtPerson & { kindId?: string },
   programmIds: string[],
 ) {
   const karte = new Map<string, AnlassInfo>();
@@ -80,6 +98,22 @@ export async function ladeAnlassInfos(
       id: anlass.id,
       anmeldeschluss: anlass.frist,
       anmeldungOffen: anmeldungOffenSql,
+      anmeldungStatus: anmeldungStatusSql,
+      anmeldungAb: anlass.anmeldungAb,
+      sichtbarkeit: anlass.sichtbarkeit,
+      sichtbarkeitTags: anlass.sichtbarkeitTags,
+      sichtbarkeitRollen: anlass.sichtbarkeitRollen,
+      selbst: selbstInZielgruppe(person),
+      selbstAngemeldet: sql<boolean>`exists (select 1 from anlass_anmeldung as s where s.anlass_id = ${anlass.id} and s.status = 'angemeldet' and s.kind_id is null and s.user_id = ${person.id})`,
+      // Die eigenen aktiven Kinder mit ihrem Stand; die Zielgruppe filtert kindInZielgruppe unten
+      eigeneKinder: sql<
+        {
+          id: string;
+          vorname: string;
+          stufeId: string;
+          angemeldet: boolean;
+        }[]
+      >`coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'vorname', k.vorname, 'stufeId', k.stufe_id, 'angemeldet', exists (select 1 from anlass_anmeldung as a where a.anlass_id = ${anlass.id} and a.kind_id = k.id and a.status = 'angemeldet')) order by k.vorname, k.id) from kind_zugang as kz inner join kind as k on k.id = kz.kind_id where kz.user_id = ${person.id} and k.abteilung_id = ${person.abteilungId} and k.inaktiv_seit is null), '[]'::jsonb)`,
       angemeldet: angemeldetSql(person.id),
     })
     .from(anlass)
@@ -91,6 +125,35 @@ export async function ladeAnlassInfos(
         anlassSichtbar(person),
       ),
     );
-  for (const { programmId, ...info } of zeilen) karte.set(programmId, info);
+  for (const zeile of zeilen) {
+    const {
+      programmId,
+      sichtbarkeit,
+      sichtbarkeitTags,
+      sichtbarkeitRollen,
+      selbst,
+      selbstAngemeldet,
+      eigeneKinder,
+      ...info
+    } = zeile;
+    const sicht = sichtbarkeitAusSpalten({
+      sichtbarkeit,
+      sichtbarkeitTags,
+      sichtbarkeitRollen,
+    });
+    const kinder = eigeneKinder
+      .filter((k) => kindInZielgruppe(sicht, k.stufeId))
+      .map(({ id, vorname, angemeldet }) => ({ id, vorname, angemeldet }));
+    // Ein Kind mit eigenem Konto meldet sich als Kind an, nie als Person
+    const alsPerson = selbst && !person.kindId;
+    karte.set(programmId, {
+      ...info,
+      anmeldungen:
+        kinder.filter((k) => k.angemeldet).length +
+        (alsPerson && selbstAngemeldet ? 1 : 0),
+      teilnehmendeZahl: kinder.length + (alsPerson ? 1 : 0),
+      kinder,
+    });
+  }
   return karte;
 }

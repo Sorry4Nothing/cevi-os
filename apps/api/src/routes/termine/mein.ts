@@ -16,6 +16,7 @@ import {
 } from "../../db/schema.js";
 import { eingabe } from "../../eingabe.js";
 import type { Fcm } from "../../push.js";
+import { anmeldungenEinblick, programmSichtbar } from "../../programmsicht.js";
 import { darfLeitungAnmelden, siehtAlles, type Person } from "../../rechte.js";
 import { ladeAnlassInfos } from "../../termine/anlass-sicht.js";
 import { baueEinzelIcs } from "../../termine/ical-text.js";
@@ -29,7 +30,7 @@ import {
 import type { TermineEnv } from "./index.js";
 
 // «Mein Kalender» für die Apps (#435): die Termine, die für die Person sichtbar sind (termine/sicht.ts), mit Zeitraum, Cursor und Detail.
-// Abfragen je Aufruf: Liste höchstens 4 (Tags der Person, Seite mit Tags, Kinder der Seite, Anlässe der Seite), Detail höchstens 6 (dazu Eckdaten und eigene Anmeldung). Nie je Zeile.
+// Abfragen je Aufruf: Liste höchstens 4 (Tags der Person, Seite mit Tags, Kinder der Seite, Anlässe der Seite), Detail dazu Eckdaten, eigene Anmeldung und der Einblick in die Anmeldungen. Nie je Zeile.
 
 const MAX_TAGE = 400;
 const tag_ = z.iso.date().refine((wert) => !wert.startsWith("0000"));
@@ -147,6 +148,13 @@ export async function ladeTerminListe(
   const imKalender = meineTermine(person, sichtTags);
   const zeilen = await db
     .select({
+      // Wie im Detail: die Stufenseite am selben Tag, nur für eigene Stufen, die erste nach Name. Als Unterabfrage, damit die Liste keine Abfrage mehr braucht
+      treffpunkt: sql<
+        string | null
+      >`(select e.treffpunkt from programm_eckdaten as e inner join tag on tag.id = e.stufe_id inner join programm_tag on programm_tag.tag_id = e.stufe_id and programm_tag.programm_id = programm.id where e.tag = coalesce(programm.tag_von, (programm.beginn at time zone 'Europe/Zurich')::date) and ${inArray(sql`e.stufe_id`, alleSichtTags(sichtTags))} order by tag.name, tag.id limit 1)`,
+      leitungStatus: sql<
+        "ja" | "nein" | null
+      >`(select la.status from leitung_anmeldung as la where la.programm_id = programm.id and la.user_id = ${person.id})`,
       ...terminFelder(
         art === "alle" && siehtAlles(person)
           ? sql`true`
@@ -177,8 +185,15 @@ export async function ladeTerminListe(
   ]);
   const letzte = seite.at(-1);
   return {
-    termine: seite.map(({ meine, ...t }) => ({
+    termine: seite.map(({ meine, leitungStatus, ...t }) => ({
       ...t,
+      // Nur wer sich anmelden dürfte, bekommt den Schlüssel
+      eigeneAnmeldung: darfLeitungAnmelden(
+        person,
+        t.tags.map((x) => x.id),
+      )
+        ? (leitungStatus ?? "offen")
+        : undefined,
       // Der Sortierschlüssel gehört nur in den Cursor
       sortMs: undefined,
       // Das Feld «meine» gibt es nur in «Alle»; undefined fällt aus dem JSON
@@ -272,6 +287,7 @@ export function erstelleMeinRouten({ db }: { db: Db; fcm?: Fcm }) {
             .select({
               ...terminFelder(inArray(sql`programm_tag.tag_id`, sichtbar)),
               teilnahmeOffen: sql<boolean>`(programm.status = 'aktiv' and ${TERMIN_BEGINN} > now())`,
+              teilnahmenSichtbar: sql<boolean>`${programmSichtbar(person)}`,
               tag: sql<
                 string | null
               >`coalesce(programm.tag_von, (programm.beginn at time zone 'Europe/Zurich')::date)::text`,
@@ -279,7 +295,7 @@ export function erstelleMeinRouten({ db }: { db: Db; fcm?: Fcm }) {
             .from(programm)
             .where(and(eq(programm.id, id), meineTermine(person, sichtTags)));
           if (!zeile) throw new HTTPException(404);
-          const { tag: terminTag, ...felder } = zeile;
+          const { tag: terminTag, teilnahmenSichtbar, ...felder } = zeile;
           const tagIds = felder.tags.map((t) => t.id);
           const [kinderKarte, anlaesse] = await Promise.all([
             eigeneKinder(db, person, [id]),
@@ -328,6 +344,10 @@ export function erstelleMeinRouten({ db }: { db: Db; fcm?: Fcm }) {
             anlass: anlaesse.get(id) ?? null,
             kinder,
             eigeneAnmeldung,
+            // Dieselbe Prüfung wie GET /programme/:id/teilnahmen; wer dort nur die eigenen Kinder bekäme, sieht den Knopf nicht
+            darfAnmeldungenSehen:
+              teilnahmenSichtbar &&
+              (await anmeldungenEinblick(db, person, id)).darf,
           });
         },
       )

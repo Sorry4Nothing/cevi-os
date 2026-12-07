@@ -2131,6 +2131,23 @@ Test: `apps/api/test/admin-fluss.test.ts` (breit: Bereich im gegebenen Element, 
 
 **Nicht geprüft:** der echte Editor mit API und Datenbank (lokal nicht gestartet, die Attrappe ersetzt ihn), der Feldeditor des Bausteins «Formular» in der neuen Breite, Bildschirmleser, Safari und Firefox, erzwungene Farben, dunkles Schema im Browser (nur Tokens).
 
+## 108. Verwaltung: Anmeldebeginn eines Anlasses (#918)
+
+Beim Anlegen und in den Einstellungen eines Anlasses steht vor «Anmeldeschluss» das Feld «Anmeldebeginn (optional)» (dasselbe Datum-mit-Uhrzeit-Feld des Projekts, `datumZeitFeld`). Solange der Beginn in der Zukunft liegt, sagen Etikett, Satz und Befehlspalette «Noch nicht offen» bzw. «Die Anmeldung beginnt am …». Massstab WCAG 1.3.1, 1.4.1, 2.1.1, 3.3.1, 3.3.2, 4.1.3.
+
+### Prüfpunkte
+
+- [ ] **108.1** Datum und Uhrzeit stehen in einer Gruppe mit sichtbarer Legende «Anmeldebeginn (optional)» und Hilfetext, gleich breit wie «Anmeldeschluss», per Tastatur bedienbar.
+- [ ] **108.2** Liegt der Beginn nicht vor dem Schluss, steht die Meldung als Text unter dem Feld (`role="alert"`), der Fokus geht ins Datum; die Meldung verschwindet, sobald jemand das Feld ändert.
+- [ ] **108.3** Der Stand «Noch nicht offen» ist ein Wort mit Symbol, nie nur Farbe; er steht in der Liste, in der Übersicht des Anlasses und in der Befehlspalette gleich.
+- [ ] **108.4** «Verwerfen» setzt auch den Anmeldebeginn zurück; die Zahl der ungespeicherten Änderungen zählt ihn mit.
+
+### Stand der Prüfung (#918)
+
+Tests: `apps/api/test/admin-anlaesse-panel.test.ts` (Satz vor dem Beginn, Zahl der Änderungen).
+
+**Nicht geprüft:** im Browser (lokal ohne Datenbank), Bildschirmleser, Zoom 200 % und 400 %, Handy, dunkles Schema.
+
 ## 109. Verwaltung: Lädeli mit Bemerkung zur Bestellung und Ort und Zeit der Übergabe (#915)
 
 Die Bestellkarten (Lädeli → Bestellungen) zeigen unter der Übergabe die Bemerkung der Person. In den Einstellungen (Lädeli → Einstellungen, Abschnitt «Übergabe») steht unter den Übergabearten je Art eine Feldgruppe mit «Ort (optional)» und «Zeit (optional)».

@@ -225,6 +225,7 @@ describe("Mein Kalender: wer welche Termine sieht", () => {
         "tagVon",
         "tags",
         "titel",
+        "treffpunkt",
       ].sort(),
     );
   });

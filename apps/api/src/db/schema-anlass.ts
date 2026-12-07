@@ -35,6 +35,8 @@ export const anlass = pgTable(
       .notNull()
       .default("anlass"),
     anmeldungOffen: boolean("anmeldung_offen").notNull().default(false),
+    // Vorher ist die Anmeldung noch nicht offen; null = sofort
+    anmeldungAb: timestamp("anmeldung_ab", { withTimezone: true }),
     frist: timestamp("frist", { withTimezone: true }),
     sichtbarkeit: text("sichtbarkeit", {
       enum: ["oeffentlich", "angemeldet", "tags"],

@@ -28,7 +28,7 @@ import {
   stufenleitungDerStufen,
   type Person,
 } from "../rechte.js";
-import { programmSichtbar } from "../programmsicht.js";
+import { anmeldungenEinblick, programmSichtbar } from "../programmsicht.js";
 import {
   hatRechtMitFaktor,
   stufeObjekt,
@@ -238,31 +238,8 @@ export function erstelleProgrammRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
         .from(programm)
         .where(and(eq(programm.id, id), programmSichtbar(person)));
       if (!zeile) throw new HTTPException(404);
-      const stufen = await db
-        .select({ id: stufe.id })
-        .from(programmStufen)
-        .innerJoin(
-          stufe,
-          and(
-            eq(stufe.id, programmStufen.stufeId),
-            eq(stufe.abteilungId, person.abteilungId),
-          ),
-        )
-        .where(eq(programmStufen.programmId, id));
       // Ganze Liste: die Abteilungsleitung, die Leitung der Stufe (SL eingeschlossen) und wer «Teilnahmen und Kontakte der Stufe sehen» als Rolle trägt (#650); sonst nur die eigenen Kinder
-      const leitungStufen: string[] = [];
-      for (const s of stufen) {
-        if (
-          await hatRechtMitFaktor(
-            db,
-            person,
-            "stufe.einblick",
-            stufeObjekt(person, s.id),
-          )
-        ) {
-          leitungStufen.push(s.id);
-        }
-      }
+      const { leitungStufen, darf } = await anmeldungenEinblick(db, person, id);
       const kinder = await db
         .select({
           id: kind.id,
@@ -305,14 +282,7 @@ export function erstelleProgrammRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
         )
         .orderBy(asc(kind.vorname), asc(kind.nachname), asc(kind.id));
       // Sichtbar, aber weder Einblick in eine Stufe des Programms (die Abteilungsleitung hat ihn abteilungsweit) noch Elternteil eines Kindes im Programm (z. B. SL einer anderen Stufe): kein Recht
-      if (
-        leitungStufen.length === 0 &&
-        kinder.length === 0 &&
-        !(await hatRechtMitFaktor(db, person, "stufe.einblick", {
-          abteilungId: person.abteilungId,
-          abteilungsweit: true,
-        }))
-      ) {
+      if (!darf && kinder.length === 0) {
         throw new HTTPException(403);
       }
       const leitende =

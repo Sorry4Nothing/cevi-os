@@ -1375,6 +1375,13 @@ describe("Mein Kalender nennt den Anlass", () => {
       anmeldeschluss: frist.toISOString(),
       anmeldungOffen: true,
       angemeldet: false,
+      anmeldungStatus: "offen",
+      anmeldungAb: null,
+      anmeldungen: 0,
+      teilnehmendeZahl: expect.any(Number),
+      kinder: expect.arrayContaining([
+        { id: welt.kindAId, vorname: "Kind", angemeldet: false },
+      ]),
     });
     expect(eintrag(vorher, ohne.id).anlass).toBeNull();
     await melde("elternA", a.id, { kindId: welt.kindAId, antworten: {} });

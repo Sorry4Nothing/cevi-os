@@ -923,7 +923,14 @@
       "idx": 179,
       "version": "7",
       "when": 1793900000000,
-      "tag": "0179_app_hinweise_laden",
+      "tag": "0179_anlass_anmeldung_ab",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1794000000000,
+      "tag": "0180_app_hinweise_laden",
       "breakpoints": true
     }
   ]

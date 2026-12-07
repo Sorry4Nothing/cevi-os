@@ -24328,7 +24328,7 @@ paths:
 
         Zusatzfelder: höchstens 20, Schlüssel `a-z0-9_` (1 bis 40 Zeichen, je Anlass eindeutig), Beschriftung 1 bis 100 Zeichen, Auswahl mit 2 bis 20 verschiedenen Optionen zu je 1 bis 100 Zeichen, bei den anderen Typen keine Optionen. Die Reihenfolge der Liste gilt. Die Anmeldung nimmt keine Gesundheitsdaten auf: Eine kleine Sperrliste von Wortstämmen (zum Beispiel Allergie, Krankheit, Medikament, Impfung) prüft Beschriftung und Optionen.
 
-        Statuscodes: 201 bei Erfolg. 400 bei ungültiger Eingabe, mit Code `FELD_GESUNDHEIT` bei einem Feld nach Gesundheitsdaten oder `TAG_UNBEKANNT`, wenn ein Tag der Sichtbarkeit nicht zur Abteilung gehört. 403 für alle anderen. 404, wenn der Termin nicht zur Abteilung gehört oder nicht besteht. 409 mit Code `ANLASS_VORHANDEN` (der Termin hat schon einen Anlass) oder `TERMIN_VORBEI`.
+        Statuscodes: 201 bei Erfolg. 400 bei ungültiger Eingabe, mit Code `FELD_GESUNDHEIT` bei einem Feld nach Gesundheitsdaten, `ANMELDEBEGINN_NACH_SCHLUSS` oder `TAG_UNBEKANNT`, wenn ein Tag der Sichtbarkeit nicht zur Abteilung gehört. 403 für alle anderen. 404, wenn der Termin nicht zur Abteilung gehört oder nicht besteht. 409 mit Code `ANLASS_VORHANDEN` (der Termin hat schon einen Anlass) oder `TERMIN_VORBEI`.
       tags:
         - Termine
       parameters:
@@ -24423,7 +24423,7 @@ paths:
       description: |
         Recht `anlass.verwalten` für diesen Anlass (erweitert: zweiter Faktor); eine Gruppenrolle des OK mit «eigene» ändert den Anlass ihrer Gruppe. Ohne Schlüssel bleibt der Wert; `frist: null` löscht die Frist. `anmeldungFuer` älterer Clients wird ignoriert (#844).
 
-        Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe oder `TAG_UNBEKANNT`. 403 für alle anderen. 404, wenn der Anlass nicht besteht oder zu einer anderen Abteilung gehört.
+        Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe, `ANMELDEBEGINN_NACH_SCHLUSS` oder `TAG_UNBEKANNT`. 403 für alle anderen. 404, wenn der Anlass nicht besteht oder zu einer anderen Abteilung gehört.
       tags:
         - Termine
       parameters:
@@ -24569,7 +24569,7 @@ paths:
 
         Abfragen: eine Transaktion, in der der Anlass gelesen und bis zum Ende festgehalten wird (1), das Kind geprüft (1, nur mit `kindId`), die Anmeldung geschrieben (1) und das Audit geschrieben (1).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe oder `ANTWORTEN_UNGUELTIG`. 403 `NICHT_IN_ZIELGRUPPE`. 404, wenn der Anlass nicht besteht, nicht sichtbar ist, zu einer anderen Abteilung gehört oder das Kind nicht zur Person gehört. 409 `ANMELDUNG_GESCHLOSSEN`, wenn die Anmeldung nicht offen ist (nicht erlaubt, Frist vorbei, Termin abgesagt oder vorbei). 429 bei zu vielen Anfragen.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe oder `ANTWORTEN_UNGUELTIG`. 403 `NICHT_IN_ZIELGRUPPE`. 404, wenn der Anlass nicht besteht, nicht sichtbar ist, zu einer anderen Abteilung gehört oder das Kind nicht zur Person gehört. 409 `ANMELDUNG_GESCHLOSSEN`, wenn die Anmeldung nicht offen ist (nicht erlaubt, Anmeldebeginn nicht erreicht, Frist vorbei, Termin abgesagt oder vorbei). 429 bei zu vielen Anfragen.
       tags:
         - Termine
       parameters:
@@ -24857,6 +24857,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RaumBelegung"
+        "400":
+          $ref: "#/components/responses/UngueltigeEingabe400"
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet401"
+        "403":
+          $ref: "#/components/responses/KeineBerechtigung403"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/ZuVieleAnfragen429"
+  /api/v1/raeume/belegt:
+    get:
+      operationId: leseBelegteRaumzeiten
+      summary: Belegte Zeiten der Räume, ohne Namen und Zweck
+      description: |
+        Jede angemeldete Person der Abteilung ausser Kinder-Konten sieht, wann die aktiven Räume durch eine bestätigte Buchung belegt sind. Offene, abgelehnte und stornierte Anfragen kommen nie vor, ebenso wenig Zweck, Name oder ID der Buchung. Zeitraum wie bei `/api/v1/raeume/belegung`: Schweizer Zeit, höchstens 31 Tage, höchstens 500 Zeiten (`weitere: true`).
+
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Sitzung. 403 für Kinder-Konten und bei offenem Passwortwechsel.
+      tags:
+        - Termine
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+        - name: von
+          in: query
+          required: true
+          description: Erster Tag (Schweizer Zeit).
+          schema:
+            type: string
+            format: date
+        - name: bis
+          in: query
+          required: true
+          description: Letzter Tag, nicht vor `von`, höchstens 30 Tage nach `von`.
+          schema:
+            type: string
+            format: date
+        - name: raumId
+          in: query
+          required: false
+          description: Nur dieser Raum.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Die Räume und ihre belegten Zeiten.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaumBelegt"
         "400":
           $ref: "#/components/responses/UngueltigeEingabe400"
         "401":
@@ -41348,7 +41398,20 @@ components:
         - tags
         - anlass
         - kinder
+        - treffpunkt
       properties:
+        treffpunkt:
+          type:
+            - string
+            - "null"
+          description: Treffpunkt mit Zeit aus den Eckdaten der Stufenseite; `null`, wenn keine zum Tag und zur Stufe passen.
+        eigeneAnmeldung:
+          type: string
+          enum:
+            - ja
+            - nein
+            - offen
+          description: Eigene Anmeldung als Leitung. Der Schlüssel fehlt, wenn die Person nicht Leitung einer Stufe des Termins ist.
         id:
           type: string
           format: uuid
@@ -41413,17 +41476,15 @@ components:
         - $ref: "#/components/schemas/TerminMeinEintrag"
         - type: object
           required:
-            - treffpunkt
             - schlussOrt
             - schlussZeit
             - mitnehmen
             - teilnahmeOffen
+            - darfAnmeldungenSehen
           properties:
-            treffpunkt:
-              type:
-                - string
-                - "null"
-              description: Treffpunkt mit Zeit aus den Eckdaten der Stufenseite; `null`, wenn keine zum Tag und zur Stufe passen.
+            darfAnmeldungenSehen:
+              type: boolean
+              description: Wahr, wenn `GET /api/v1/programme/{id}/teilnahmen` der Person mehr als ihre eigenen Kinder zeigt (`stufe.einblick` an einer Stufe des Termins oder abteilungsweit). Eltern und Kinder-Konten bekommen `false`.
             schlussOrt:
               type:
                 - string
@@ -41443,13 +41504,6 @@ components:
             teilnahmeOffen:
               type: boolean
               description: Wahr, wenn der Termin «aktiv» ist und noch nicht begonnen hat.
-            eigeneAnmeldung:
-              type: string
-              enum:
-                - ja
-                - nein
-                - offen
-              description: Eigene Anmeldung als Leitung. Der Schlüssel fehlt, wenn die Person nicht Leitung einer Stufe des Termins ist.
     # termine-schemas: alle (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     TerminAlleListe:
       type: object
@@ -41533,6 +41587,12 @@ components:
         typ:
           type: string
           enum: [stufe, funktion, team, lager, anlass]
+        sichtbarFuer:
+          type: array
+          description: Nur in den Optionen. Wer einen Termin mit dieser Gruppe sieht (`traeger` = wer die Gruppe trägt; `eltern` samt Kinder-Konten der Stufe).
+          items:
+            type: string
+            enum: [eltern, leitende, traeger]
     TerminVorschlagOptionen:
       type: object
       required: [darfVorschlagen, tags]
@@ -41902,6 +41962,10 @@ components:
           description: Veraltet (#844), wird ignoriert. «Wer meldet sich an?» gibt es nicht mehr; wer sich für wen anmeldet, folgt aus der Zielgruppe (Sichtbarkeit).
         anmeldungOffen:
           type: boolean
+        anmeldungAb:
+          type: [string, "null"]
+          format: date-time
+          description: Anmeldebeginn mit Zeitzone, vor `frist`. Ohne Angabe oder mit `null` ist die Anmeldung sofort möglich.
         frist:
           type:
             - string
@@ -41934,6 +41998,10 @@ components:
       properties:
         anmeldungOffen:
           type: boolean
+        anmeldungAb:
+          type: [string, "null"]
+          format: date-time
+          description: "`null` löscht den Anmeldebeginn."
         frist:
           type:
             - string
@@ -41961,6 +42029,7 @@ components:
         - tagBis
         - art
         - anmeldungOffen
+        - anmeldungAb
         - frist
         - sichtbarkeit
         - seiteId
@@ -42005,6 +42074,9 @@ components:
             - lager
         anmeldungOffen:
           type: boolean
+        anmeldungAb:
+          type: [string, "null"]
+          format: date-time
         frist:
           type:
             - string
@@ -42271,7 +42343,44 @@ components:
         - anmeldungFuer
         - felder
         - teilnehmende
+        - ort
+        - anmeldungStatus
+        - anmeldungAb
+        - anmeldungen
+        - teilnehmendeZahl
+        - leitungsChatId
       properties:
+        ort:
+          type: [string, "null"]
+          description: Ort des Termins.
+        anmeldungStatus:
+          type: string
+          enum:
+            [
+              noch_nicht_offen,
+              offen,
+              frist_vorbei,
+              geschlossen,
+              abgesagt,
+              vorbei,
+            ]
+          description: Stand der Anmeldung nach der Uhr des Servers. Treffen mehrere Gründe zu, zählt der erste von `abgesagt`, `vorbei`, `geschlossen`, `noch_nicht_offen`, `frist_vorbei`. `anmeldungOffen` ist genau dann wahr, wenn er `offen` ist.
+        anmeldungAb:
+          type: [string, "null"]
+          format: date-time
+          description: Anmeldebeginn; `null`, wenn die Anmeldung keinen hat.
+        anmeldungen:
+          type: integer
+          minimum: 0
+          description: Wie viele von `teilnehmendeZahl` angemeldet sind. Zählt nur die Person selbst und ihre Kinder, nie andere.
+        teilnehmendeZahl:
+          type: integer
+          minimum: 0
+          description: Für wie viele die Person anmelden darf (sie selbst und ihre Kinder in der Zielgruppe).
+        leitungsChatId:
+          type: [string, "null"]
+          format: uuid
+          description: Nur bei nicht offener Anmeldung. Der eigene Einzelchat der Person mit der Leitung einer Stufe ihrer Kinder, wenn es ihn schon gibt und sie ihn sehen darf; sonst `null`. Die Route legt nie einen Chat an.
         id:
           type: string
           format: uuid
@@ -42304,7 +42413,7 @@ components:
           format: date
         anmeldungOffen:
           type: boolean
-          description: Ob man sich jetzt anmelden kann (Anmeldung erlaubt, Frist nicht vorbei, Termin weder abgesagt noch vorbei).
+          description: Ob man sich jetzt anmelden kann (Anmeldung erlaubt, Anmeldebeginn erreicht, Frist nicht vorbei, Termin weder abgesagt noch vorbei).
         frist:
           type:
             - string
@@ -42377,7 +42486,50 @@ components:
         - anmeldeschluss
         - anmeldungOffen
         - angemeldet
+        - anmeldungStatus
+        - anmeldungAb
+        - anmeldungen
+        - teilnehmendeZahl
+        - kinder
       properties:
+        anmeldungStatus:
+          type: string
+          enum:
+            [
+              noch_nicht_offen,
+              offen,
+              frist_vorbei,
+              geschlossen,
+              abgesagt,
+              vorbei,
+            ]
+          description: Stand der Anmeldung nach der Uhr des Servers. Treffen mehrere Gründe zu, zählt der erste von `abgesagt`, `vorbei`, `geschlossen`, `noch_nicht_offen`, `frist_vorbei`. `anmeldungOffen` ist genau dann wahr, wenn er `offen` ist.
+        anmeldungAb:
+          type: [string, "null"]
+          format: date-time
+          description: Anmeldebeginn; `null`, wenn die Anmeldung keinen hat.
+        anmeldungen:
+          type: integer
+          minimum: 0
+          description: Wie viele von `teilnehmendeZahl` angemeldet sind. Zählt nur die Person selbst und ihre Kinder, nie andere.
+        teilnehmendeZahl:
+          type: integer
+          minimum: 0
+          description: Für wie viele die Person anmelden darf (sie selbst und ihre Kinder in der Zielgruppe).
+        kinder:
+          type: array
+          description: Die eigenen aktiven Kinder in der Zielgruppe mit ihrem Stand, nach Vorname, dann `id`. Ein Kinder-Konto bekommt nur sich selbst.
+          items:
+            type: object
+            required: [id, vorname, angemeldet]
+            properties:
+              id:
+                type: string
+                format: uuid
+              vorname:
+                type: string
+              angemeldet:
+                type: boolean
         id:
           type: string
           format: uuid
@@ -42390,7 +42542,7 @@ components:
           description: Ende der Anmeldefrist; `null`, wenn der Anlass keine Frist hat.
         anmeldungOffen:
           type: boolean
-          description: Ob man sich jetzt anmelden kann (Anmeldung erlaubt, Frist nicht vorbei, Termin weder abgesagt noch vorbei).
+          description: Ob man sich jetzt anmelden kann (Anmeldung erlaubt, Anmeldebeginn erreicht, Frist nicht vorbei, Termin weder abgesagt noch vorbei).
         angemeldet:
           type: boolean
           description: Ob die Person selbst oder eines ihrer Kinder angemeldet ist.
@@ -42567,6 +42719,53 @@ components:
             - string
             - "null"
           description: Wert für `nach` der nächsten Seite; `null` auf der letzten.
+    RaumBelegt:
+      type: object
+      required: [von, bis, zeitzone, raeume, belegt, weitere]
+      additionalProperties: false
+      properties:
+        von:
+          type: string
+          format: date
+        bis:
+          type: string
+          format: date
+        zeitzone:
+          type: string
+          enum: [Europe/Zurich]
+        raeume:
+          type: array
+          items:
+            type: object
+            required: [id, name, ort]
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              ort:
+                type: [string, "null"]
+        belegt:
+          type: array
+          description: Nach Beginn geordnet.
+          items:
+            type: object
+            required: [raumId, beginn, ende]
+            additionalProperties: false
+            properties:
+              raumId:
+                type: string
+                format: uuid
+              beginn:
+                type: string
+                format: date-time
+              ende:
+                type: string
+                format: date-time
+        weitere:
+          type: boolean
     RaumBelegung:
       type: object
       required:
@@ -46579,7 +46778,7 @@ components:
             $ref: "#/components/schemas/AnlassAnmeldungFehler"
     AnlassAnmeldung409:
       description: |
-        Konflikt: `ANMELDUNG_GESCHLOSSEN` (die Anmeldung ist nicht offen: nicht erlaubt, Frist vorbei, Termin abgesagt oder vorbei).
+        Konflikt: `ANMELDUNG_GESCHLOSSEN` (die Anmeldung ist nicht offen: nicht erlaubt, Anmeldebeginn nicht erreicht, Frist vorbei, Termin abgesagt oder vorbei).
       content:
         application/json:
           schema:

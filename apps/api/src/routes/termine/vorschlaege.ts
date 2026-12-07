@@ -24,6 +24,13 @@ import type { TermineEnv } from "./index.js";
 const VORSCHLAEGE = 20;
 const FENSTER_MS = 10 * 60_000;
 
+// Wer einen Termin mit dieser Gruppe sieht (docs/kalender-kategorien.md): Stufe die Eltern (samt Kinder-Konten) und Leitenden, Funktion und Team nur Leitende, alle übrigen wer die Gruppe trägt
+const SICHTBAR_FUER: Partial<Record<string, string[]>> = {
+  stufe: ["eltern", "leitende"],
+  funktion: ["leitende"],
+  team: ["leitende"],
+};
+
 // Terminvorschläge einreichen (#439, Epic #430). Vorschlagen darf, wer das Recht «Termine vorschlagen» hat (rechtemodell/katalog.ts, Annahme A9: Abteilungsleitung, Stufenleitung, Leitung, Team und Funktion; einstellbar, #649); lesen und zurückziehen darf jede Person ihre eigenen, wer Vorschläge entscheiden darf liest jeden der Abteilung. Ein Vorschlag einer anderen Abteilung oder einer anderen Person (ohne Leserecht) ist 404. Entscheiden gehört zu #440. Cevi OS legt Termine nie in Outlook an (Kategorien schreibt es seit #835, nur mit der Anbindung)
 export function erstelleVorschlaegeRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
   // shortcut: Zähler im Arbeitsspeicher, ein Neustart setzt ihn zurück und mehrere Instanzen zählen getrennt; in die Datenbank, sobald die API auf mehr als einer Instanz läuft
@@ -60,7 +67,13 @@ export function erstelleVorschlaegeRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
               .where(eq(tag.abteilungId, person.abteilungId))
               .orderBy(asc(tag.typ), asc(tag.name), asc(tag.id))
           : [];
-        return c.json({ darfVorschlagen: darfEinreichen, tags });
+        return c.json({
+          darfVorschlagen: darfEinreichen,
+          tags: tags.map((t) => ({
+            ...t,
+            sichtbarFuer: SICHTBAR_FUER[t.typ] ?? ["traeger"],
+          })),
+        });
       })
       .post(
         "/termin-vorschlaege",

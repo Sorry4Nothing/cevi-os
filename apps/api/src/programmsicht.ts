@@ -1,7 +1,13 @@
-import { inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import type { Db } from "./db/client.js";
+import { stufe } from "./db/schema.js";
 import { siehtAlles, type Person } from "./rechte.js";
-import { listenBedingung } from "./rechtemodell/personenrechte.js";
-import { PROGRAMM_STUFEN_ROH } from "./termine/stufen-sicht.js";
+import {
+  hatRechtMitFaktor,
+  listenBedingung,
+  stufeObjekt,
+} from "./rechtemodell/personenrechte.js";
+import { PROGRAMM_STUFEN_ROH, programmStufen } from "./termine/stufen-sicht.js";
 
 // Wer welches Programm sieht (SQL für die Listen). Steht nicht in rechte.ts: Das Recht «programm.alle_sehen» kommt aus dem Rechtemodell (#650), und rechte.ts darf es nicht importieren (Kreis über plattform.ts)
 
@@ -24,6 +30,45 @@ export function programmLeitungssicht(person: Person): SQL {
 // Fail-closed über das Kind: Es zählt nur aktiv und in der eigenen Abteilung
 function programmElternsicht(person: Person): SQL {
   return sql`(programm.abteilung_id = ${person.abteilungId} and exists (select 1 from ${PROGRAMM_STUFEN_ROH} inner join kind on kind.stufe_id = programm_tag.tag_id and kind.abteilung_id = ${person.abteilungId} and kind.inaktiv_seit is null inner join kind_zugang on kind_zugang.kind_id = kind.id and kind_zugang.user_id = ${person.id} where programm_tag.programm_id = programm.id))`;
+}
+
+// Wessen Anmeldungen die Person bei diesem Programm über die eigenen Kinder hinaus sieht (GET /programme/:id/teilnahmen und «darfAnmeldungenSehen»). leitungStufen: die Stufen des Programms mit «stufe.einblick»; darf: eine davon oder abteilungsweiter Einblick. Die Sichtbarkeit des Programms (programmSichtbar) prüft der Aufrufer
+export async function anmeldungenEinblick(
+  db: Db,
+  person: Person,
+  programmId: string,
+) {
+  const stufen = await db
+    .select({ id: stufe.id })
+    .from(programmStufen)
+    .innerJoin(
+      stufe,
+      and(
+        eq(stufe.id, programmStufen.stufeId),
+        eq(stufe.abteilungId, person.abteilungId),
+      ),
+    )
+    .where(eq(programmStufen.programmId, programmId));
+  const leitungStufen: string[] = [];
+  for (const s of stufen) {
+    if (
+      await hatRechtMitFaktor(
+        db,
+        person,
+        "stufe.einblick",
+        stufeObjekt(person, s.id),
+      )
+    ) {
+      leitungStufen.push(s.id);
+    }
+  }
+  const darf =
+    leitungStufen.length > 0 ||
+    (await hatRechtMitFaktor(db, person, "stufe.einblick", {
+      abteilungId: person.abteilungId,
+      abteilungsweit: true,
+    }));
+  return { leitungStufen, darf };
 }
 
 // Sichtbar ist ein Programm mit Leitungs- oder Elternsicht; beide schränken auf die Abteilung aus der Sitzung ein

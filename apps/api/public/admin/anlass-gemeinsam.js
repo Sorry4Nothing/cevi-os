@@ -61,10 +61,15 @@ export const sichtText = (s) =>
     : SICHT[s.art];
 export const fristText = (a) =>
   a.frist ? `${stempel(a.frist)} Uhr` : "Keine Frist";
+export const beginnText = (a) => `${stempel(a.anmeldungAb)} Uhr`;
+export const nochNichtOffen = (a, jetzt = new Date()) =>
+  !!a.anmeldungAb && new Date(a.anmeldungAb) > jetzt;
 
 const TEXTE = {
   TAG_UNBEKANNT:
     "Eine gewählte Gruppe gibt es nicht mehr. Lade die Seite neu und wähle die Gruppen nochmals.",
+  ANMELDEBEGINN_NACH_SCHLUSS:
+    "Der Anmeldebeginn muss vor dem Anmeldeschluss liegen.",
   FELD_GESUNDHEIT:
     "Ein Feld fragt nach Gesundheitsdaten. Das nimmt die Anmeldung nicht auf. Gesperrt sind zum Beispiel Wörter rund um Allergien, Medikamente, Krankheiten und Behinderungen, auch in den Antworten zur Auswahl. Formuliere die Frage anders oder lass sie weg.",
 };
@@ -80,6 +85,7 @@ export function vorbei(a) {
 export function statusChip(a) {
   if (vorbei(a)) return chip("Termin vorbei", undefined, false);
   if (!a.anmeldungOffen) return chip("Anmeldung geschlossen", "warn");
+  if (nochNichtOffen(a)) return chip("Noch nicht offen", "warn");
   if (a.frist && new Date(a.frist) < new Date())
     return chip("Frist vorbei", "warn");
   return chip("Anmeldung offen", "ok");
@@ -89,6 +95,8 @@ export function statusChip(a) {
 export function fristSatz(a, jetzt = new Date()) {
   if (vorbei(a)) return "Der Termin ist vorbei.";
   if (!a.anmeldungOffen) return "Die Anmeldung ist geschlossen.";
+  if (nochNichtOffen(a, jetzt))
+    return `Die Anmeldung beginnt am ${beginnText(a)}.`;
   if (!a.frist) return "Die Anmeldung ist bis zum Ende des Termins offen.";
   const rest = new Date(a.frist) - jetzt;
   if (rest <= 0) return `Der Anmeldeschluss war am ${stempel(a.frist)} Uhr.`;
@@ -129,13 +137,25 @@ export function lokal(iso) {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
 }
 
-// Die Einstellungen eines Anlasses; Anlegen und Ändern teilen sie. start: { anmeldungOffen, frist, sichtbarkeit }. Wer sich für wen anmeldet, folgt aus der Sichtbarkeit (#844)
+// Die Einstellungen eines Anlasses; Anlegen und Ändern teilen sie. start: { anmeldungOffen, anmeldungAb, frist, sichtbarkeit }. Wer sich für wen anmeldet, folgt aus der Sichtbarkeit (#844)
 export function einstellungsFelder(tags, start) {
   const offen = ankreuzen({
     label: "Die Anmeldung ist offen",
     gewaehlt: start.anmeldungOffen,
     wert: "1",
   });
+  const ab = datumZeitFeld({
+    label: "Anmeldebeginn (optional)",
+    hilfe:
+      "Ohne Anmeldebeginn ist die Anmeldung sofort möglich, solange sie offen ist.",
+    wert: start.anmeldungAb ? lokal(start.anmeldungAb) : "",
+  });
+  const abFehler = el("p", {
+    class: "feld-fehler",
+    role: "alert",
+    hidden: true,
+  });
+  ab.eingabe.addEventListener("input", () => (abFehler.hidden = true));
   const frist = datumZeitFeld({
     label: "Anmeldeschluss (optional)",
     hilfe:
@@ -199,6 +219,9 @@ export function einstellungsFelder(tags, start) {
     const art = sicht.eingabe.value;
     return {
       anmeldungOffen: offen.eingabe.checked,
+      anmeldungAb: ab.eingabe.value
+        ? new Date(ab.eingabe.value).toISOString()
+        : null,
       frist: frist.eingabe.value
         ? new Date(frist.eingabe.value).toISOString()
         : null,
@@ -223,12 +246,20 @@ export function einstellungsFelder(tags, start) {
   return {
     knoten: {
       offen: offen.wurzel,
+      ab: [ab.wurzel, abFehler],
       frist: frist.wurzel,
       sicht: sicht.wurzel,
       tags: [tagGruppe, tagFehler],
     },
     // true, wenn etwas fehlt (Meldung und Fokus setzt die Funktion selbst)
     pruefe() {
+      const { anmeldungAb, frist: schluss } = lies();
+      abFehler.hidden = !(anmeldungAb && schluss && anmeldungAb >= schluss);
+      if (!abFehler.hidden) {
+        abFehler.textContent = TEXTE.ANMELDEBEGINN_NACH_SCHLUSS;
+        ab.wurzel.querySelector("input:not([type=hidden])").focus();
+        return true;
+      }
       if (
         sicht.eingabe.value === "tags" &&
         !tagWahl.some((w) => w.eingabe.checked)
@@ -244,6 +275,8 @@ export function einstellungsFelder(tags, start) {
     // Setzt die Felder auf einen Stand zurück («Verwerfen»)
     setze(stand) {
       offen.eingabe.checked = stand.anmeldungOffen;
+      ab.eingabe.value = stand.anmeldungAb ? lokal(stand.anmeldungAb) : "";
+      abFehler.hidden = true;
       frist.eingabe.value = stand.frist ? lokal(stand.frist) : "";
       sicht.eingabe.value = stand.sichtbarkeit.art;
       sicht.eingabe.dispatchEvent(new Event("change"));
@@ -263,9 +296,9 @@ export function einstellungsFelder(tags, start) {
   };
 }
 
-// Wie viele der drei Einstellungen sich vom Stand unterscheiden (für «2 Änderungen»). Reine Funktion
+// Wie viele der Einstellungen sich vom Stand unterscheiden (für «2 Änderungen»). Reine Funktion
 export function anzahlAenderungen(alt, neu) {
-  return ["anmeldungOffen", "frist", "sichtbarkeit"].filter(
+  return ["anmeldungOffen", "anmeldungAb", "frist", "sichtbarkeit"].filter(
     (k) => JSON.stringify(alt[k] ?? null) !== JSON.stringify(neu[k] ?? null),
   ).length;
 }
