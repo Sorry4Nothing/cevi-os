@@ -201,7 +201,7 @@ describe("Sperre «alles» erfasst jede Route", () => {
     setze(welt.testabteilungId, bereich);
     const antwort = await anfrage(admin, methode, pfad);
     expect(antwort.status).toBe(423);
-    expect(await antwort.json()).toEqual(GESPERRT);
+    expect(await antwort.json()).toEqual({ ...GESPERRT, bereich });
   });
 });
 
