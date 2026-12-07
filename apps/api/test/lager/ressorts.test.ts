@@ -507,6 +507,52 @@ describe("Ressort ändern, Baum und Reihenfolge", () => {
     ).toEqual([]);
   });
 
+  test("Versionskonflikt nennt, wer wann geändert hat, und den Namen zur Person (#921)", async () => {
+    const leit = await mitglied();
+    const r = await neu();
+    await anfrage(leiter(), "PATCH", `${L()}/ressorts/${r.id}`, {
+      version: 1,
+      leitungPersonId: leit,
+    });
+    const a = await anfrage(leiter(), "PATCH", `${L()}/ressorts/${r.id}`, {
+      version: 1,
+      name: "Drei",
+    });
+    expect(a.status).toBe(409);
+    expect(a.body.geaendertVon).toEqual(expect.any(String));
+    expect(Date.parse(a.body.geaendertAm)).not.toBeNaN();
+    expect(a.body.anzeige).toEqual({ leitungPersonId: expect.any(String) });
+  });
+
+  test("wochenOhneErledigt: volle Wochen seit der letzten erledigten Aufgabe, ohne Recht auf alle Aufgaben null (#921)", async () => {
+    const r = await neu();
+    const lies = async (konto = leiter()) =>
+      (await anfrage(konto, "GET", `${L()}/ressorts/${r.id}`)).body
+        .wochenOhneErledigt;
+    expect(await lies()).toBeNull();
+    const erledigt = (tage: number) => ({
+      lagerId,
+      lagerSeq: 0,
+      ressortId: r.id,
+      titel: "fertig",
+      status: "erledigt" as const,
+      erledigtAm: new Date(Date.now() - tage * 86_400_000),
+    });
+    await db.insert(schema.aufgabe).values([erledigt(40), erledigt(22)]);
+    expect(await lies()).toBe(3);
+    // «Lesen» ohne aufgaben.lesen_alle: Die Zahl würde fremde Aufgaben verraten
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId,
+      rolle: "lesen",
+      recht: "aufgaben.lesen_alle",
+      erlaubt: false,
+    });
+    expect(await lies(konten.lesen)).toBeNull();
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+  });
+
   test("Versionskonflikt: 409 mit aktuellem Stand und abweichenden Feldern", async () => {
     const r = await neu({ name: "Alt" });
     await anfrage(leiter(), "PATCH", `${L()}/ressorts/${r.id}`, {

@@ -517,6 +517,8 @@ export const tagesabschnitt = pgTable(
     ...lagerSpalten(),
     name: text("name").notNull(),
     zeit: text("zeit"),
+    // Ende des Abschnitts (#919); vor dem Beginn heisst: erst am Folgetag
+    ende: text("ende"),
     reihenfolge: integer("reihenfolge").notNull().default(0),
   },
   (t) => [
@@ -526,6 +528,10 @@ export const tagesabschnitt = pgTable(
     check(
       "tagesabschnitt_check",
       sql`char_length(${t.name}) between 1 and 50 and (${t.zeit} is null or ${t.zeit} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') and ${t.reihenfolge} >= 0`,
+    ),
+    check(
+      "tagesabschnitt_ende_check",
+      sql`${t.ende} is null or ${t.ende} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
     ),
   ],
 );
@@ -1748,6 +1754,10 @@ export const erwaehnung = pgTable(
     personId: uuid("person_id").notNull(),
     erledigtAm: timestamp("erledigt_am", { withTimezone: true }),
     aufgabeId: uuid("aufgabe_id"),
+    // Wer erwähnt hat: wer den Abgleich der Marke ausgelöst hat (#919)
+    erstelltVon: uuid("erstellt_von").references(() => user.id, {
+      onDelete: "set null",
+    }),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true })
       .notNull()
       .defaultNow(),

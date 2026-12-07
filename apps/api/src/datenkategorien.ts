@@ -304,7 +304,7 @@ export const KATEGORIEN = {
   lagerErwaehnungen: {
     titel: "Erwähnungen im Lager",
     zweck:
-      "Wer in einem Inhalt des Lagers (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) erwähnt wird, soll es merken: Cevi OS benachrichtigt die Person, und sie kann die Erwähnung als erledigt markieren oder daraus eine Aufgabe machen. Die Erwähnung speichert nur, wer in welchem Inhalt erwähnt wurde, nie den Text; sie sieht nur die erwähnte Person.",
+      "Wer in einem Inhalt des Lagers (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) erwähnt wird, soll es merken: Cevi OS benachrichtigt die Person, und sie kann die Erwähnung als erledigt markieren oder daraus eine Aufgabe machen. Die Erwähnung speichert nur, wer in welchem Inhalt von wem erwähnt wurde, nie den Text; sie sieht nur die erwähnte Person.",
     frist: `Bis die Marke aus dem Inhalt entfällt (ausser es ist daraus eine Aufgabe entstanden), die Person das Lager verlässt oder das Lager gelöscht wird. ${AUF_ANFRAGE}`,
     apple: [],
     google: [],
@@ -1141,7 +1141,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   tagesabschnitt: {
-    lager: [...LAGER_BASIS_SPALTEN, "name", "zeit", "reihenfolge"],
+    lager: [...LAGER_BASIS_SPALTEN, "name", "zeit", "ende", "reihenfolge"],
   },
   // Details einer Aufgabe (#373): Checkpunkte mit der Person, die abgehakt hat, Links und Stichworte
   aufgabe_checkpunkt: {
@@ -1547,6 +1547,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "person_id",
       "erledigt_am",
       "aufgabe_id",
+      "erstellt_von",
       "erstellt_am",
     ],
   },

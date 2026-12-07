@@ -16,7 +16,7 @@ import {
 import { benachrichtige, type Zustellung } from "./benachrichtigung.js";
 import { loescheTraktandum } from "./hoecks.js";
 import { registriereSuchquelle } from "./suche.js";
-import { LagerAntwortFehler, type Tx } from "./sync.js";
+import { konfliktAngaben, LagerAntwortFehler, type Tx } from "./sync.js";
 
 // Eingang des Lagers (#383): Ideen, Wünsche, Fragen und Feedback an die Lagerleitung, auf Wunsch anonym. Entscheid des Nutzers (22.11.2026): Anonym heisst echt anonym. Bei einer anonymen Meldung steht nirgends eine Person: keine Konto-ID, keine IP-Adresse, kein Audit, kein genauer Zeitpunkt (nur der Tag), keine ID, die nach Zeit ordnet, kein Eintrag im Änderungsfeed oder im Verlauf (db/schema-lager.ts begründet es). Die Tabelle ist darum nicht im Sync-Kern angemeldet.
 //
@@ -362,6 +362,8 @@ export async function aendereEingang(
           feld in stand &&
           JSON.stringify(stand[feld]) !== JSON.stringify(gewollt[feld]),
       ),
+      // Der Eingang führt weder «geändert von» noch «geändert am» (anonyme Meldungen): beide null, nur die Anzeigewerte
+      ...(await konfliktAngaben(tx, k.lagerId, {}, stand)),
     });
   }
   let zustellung: Zustellung | undefined;

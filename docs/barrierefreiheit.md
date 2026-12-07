@@ -2147,3 +2147,13 @@ Beim Anlegen und in den Einstellungen eines Anlasses steht vor «Anmeldeschluss�
 Tests: `apps/api/test/admin-anlaesse-panel.test.ts` (Satz vor dem Beginn, Zahl der Änderungen).
 
 **Nicht geprüft:** im Browser (lokal ohne Datenbank), Bildschirmleser, Zoom 200 % und 400 %, Handy, dunkles Schema.
+
+## 110. Verwaltung: Ende eines Tagesabschnitts (#919)
+
+Der Dialog «Tagesabschnitt» hat neben «Beginn» ein zweites Zeitfeld «Ende».
+
+- Dasselbe Zeitfeld des Projekts wie «Beginn», mit sichtbarem Label, gleicher Breite und dem Hinweis «Freiwillig. Vor dem Beginn heisst: am nächsten Tag.» (1.3.1, 3.3.2).
+- Tastatur und Reihenfolge: Name, Beginn, Ende, dann die Knöpfe (2.1.1, 2.4.3).
+- Die Liste nennt die Zeit als Wort («von 07:30 bis 09:00», «ab 07:30», «bis 09:00»), nicht nur als Strich (1.4.1).
+
+Nicht geprüft: Durchlauf mit Screenreader und im Browser.

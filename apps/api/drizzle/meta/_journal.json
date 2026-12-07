@@ -916,7 +916,14 @@
       "idx": 178,
       "version": "7",
       "when": 1793800000000,
-      "tag": "0178_anlass_anmeldung_ab",
+      "tag": "0178_lager_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1793900000000,
+      "tag": "0179_anlass_anmeldung_ab",
       "breakpoints": true
     }
   ]

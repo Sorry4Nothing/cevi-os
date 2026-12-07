@@ -486,6 +486,8 @@ describe("Versionskonflikt in der Warteschlange", () => {
       code: "VERSION_KONFLIKT",
       aktuell: { id, titel: "Von der Lagerleitung", version: 2 },
       abweichend: ["titel"],
+      geaendertVon: expect.any(String),
+      geaendertAm: expect.any(String),
     });
     // Ansicht der Rolle: Die Leitung sieht «geheim» nicht
     expect(ergebnisse[0].aktuell).not.toHaveProperty("geheim");
