@@ -71,7 +71,7 @@ Der Katalog des Lagers (49 Rechte) und der Termine (11 Rechte) steht im Anhang.
 2. **Reihenfolge der Prüfungen** (jede Route unter `/api/v1`):
    1. keine oder ungültige Sitzung, gesperrtes Konto: 401
    2. Konto mit Pflichtwechsel: 403
-   3. Informationssperre: 423 `GESPERRT`; Wartung bei Änderungen: 503 `IN_WARTUNG` (Regel 8)
+   3. Informationssperre: 423 `GESPERRT`; Wartung bei Änderungen: 503 `IN_WARTUNG` (Regel 8). Beide Antworten nennen `bereich`; die Wartung nennt mit Sitzung auch `weitereBereiche` (die übrigen Bereiche mit Wartung oder Sperre, ohne Hinweis und Ende)
    4. unter `/api/v1/admin/*` und `/api/v1/redaktion`: Abteilungsleitung und Entwickler (`siehtAlles`) ohne zweiten Faktor: 403 `ZWEITER_FAKTOR_FEHLT` (seit #735 auch für den Entwickler); mit Faktor am Konto, aber ohne Code in der Sitzung (App-Sitzung): 403 `ZWEITER_FAKTOR_SITZUNG`
    5. Objekt in SQL auf die eigene Abteilung geladen: fremd oder unbekannt: **404**
    6. Recht an diesem Objekt fehlt: **403**
@@ -469,7 +469,7 @@ Die Spalte `programm.sichtbarkeit` (`intern`, `leitende`, `eltern`) gibt es seit
 
 Ein Termin nur für Leitende bekommt darum einen Funktions- oder Team-Tag und keinen Stufen-Tag. Ein ausgeblendeter Termin (früher `intern`) ist nicht mehr möglich.
 
-Ein Termin ohne Tag gehört keiner Gruppe: Er steht nie in «Mein Kalender» und nie im Kalender-Abo, in «Alle Termine» nur für die Abteilungsleitung. Anlass-Termine mit Anlass-Sichtbarkeit `angemeldet` oder `oeffentlich` sehen alle Angemeldeten der Abteilung, auch ohne eigenen Tag.
+Ein Termin ohne Tag gehört keiner Gruppe: Er steht nie in «Mein Kalender» und nie im Kalender-Abo, in «Alle Termine» nur für Abteilungsleitung und Entwickler. Trägt ein Termin nur Tags ohne Stufe (Funktion, Team, Lager), sehen ihn die Personen mit dem Tag in «Mein Kalender», aber niemand sagt zu: `kinder` ist leer, `eigeneAnmeldung` fehlt. Anlass-Termine mit Anlass-Sichtbarkeit `angemeldet` oder `oeffentlich` sehen alle Angemeldeten der Abteilung, auch ohne eigenen Tag.
 
 ### 5.3 Lager
 

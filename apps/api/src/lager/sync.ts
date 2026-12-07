@@ -11,6 +11,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Db } from "../db/client.js";
 import { erwaehnung, lager, lagerAenderung, reaktion } from "../db/schema.js";
 import { fehlerCode } from "../kalender/fehler.js";
+import { anzeigeNamenLager } from "./anzeigenamen.js";
 import {
   holeLagerTabelle,
   listeLagerTabellen,
@@ -203,8 +204,6 @@ export async function konfliktAngaben(
   zeile: Record<string, unknown>,
   stand: Record<string, unknown>,
 ) {
-  // Erst hier geladen: Ein fester Import würde die Reihenfolge der Anmeldungen (Tabellen, Suchquellen) ändern
-  const { anzeigeNamenLager } = await import("./zimmer.js");
   const personen = Object.entries(stand).filter(
     ([feld, wert]) => PERSONEN_FELD.test(feld) && typeof wert === "string",
   ) as [string, string][];
