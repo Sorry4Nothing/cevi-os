@@ -247,6 +247,8 @@ describe("Wartungsmodus: Wirkung", () => {
       expect(await schreiben.json()).toEqual({
         code: "IN_WARTUNG",
         message: expect.stringContaining("in Wartung"),
+        bereich: "lager",
+        weitereBereiche: [],
         hinweis: "Das Lager ist bis 21 Uhr in Wartung.",
         ende,
       });

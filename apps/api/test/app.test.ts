@@ -177,10 +177,24 @@ describe("X-App-Version mit APP_MIN_VERSION 1.2.0", () => {
       expect(await res.json()).toEqual({
         code: "APP_VERALTET",
         message: "Bitte App aktualisieren",
+        mindestversion: "1.2.0",
       });
       expect(logEintraege()).toMatchObject([{ status: 426 }]);
     },
   );
+
+  test("mit Store-Adresse: 426 nennt sie je Plattform", async () => {
+    const android = "https://play.example.org/cevios";
+    const res = await erstelleApp({
+      appMinVersion: "1.2.0",
+      storeUrl: { android, ios: undefined },
+      sql,
+      db,
+      auth,
+      seiten: ladeSeiten(),
+    }).request("/api/unbekannt", { headers: { "X-App-Version": "1.0.0" } });
+    expect((await res.json()).storeUrl).toEqual({ android });
+  });
 
   test.each([
     ["«1.2.0»", { "X-App-Version": "1.2.0" }],
