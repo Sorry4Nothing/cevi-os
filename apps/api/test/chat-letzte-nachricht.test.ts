@@ -99,7 +99,7 @@ describe("letzteNachricht in der Chatliste", () => {
       text: "Zwei",
       erstelltAm: expect.stringMatching(/Z$/),
       eigene: false,
-      autor: { id: sl.id, name: "SL A", ceviName: null },
+      autor: { id: sl.id, name: "SL A", ceviName: null, bildUrl: null },
     });
     expect((await letzte(sl, chat))?.eigene).toBe(true);
   });
@@ -157,6 +157,7 @@ describe("letzteNachricht in der Chatliste", () => {
       "text",
     ]);
     expect(Object.keys(letzteNachricht!.autor).sort()).toEqual([
+      "bildUrl",
       "ceviName",
       "id",
       "name",
