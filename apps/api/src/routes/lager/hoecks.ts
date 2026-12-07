@@ -298,6 +298,7 @@ export function erstelleHoeckRouten({ db }: { db: Db }) {
       .post(
         "/:id/traktanden",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", traktandumAnlegen),
         async (c) => {
