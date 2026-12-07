@@ -52,20 +52,24 @@ export const LESEN = [
 ] as const;
 // «Wer meldet sich an?» gibt es nicht mehr (#844); ältere Clients dürfen den Schlüssel noch senden, er wird ignoriert
 const anmeldungFuerAlt = z.enum(["kind", "person"]).optional();
-const frist = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
+const zeitpunkt = z.iso
+  .datetime({ offset: true })
+  .transform((s) => new Date(s));
 
 const anlegenSchema = z.strictObject({
   programmId: z.uuid(),
   anmeldungFuer: anmeldungFuerAlt,
   anmeldungOffen: z.boolean(),
-  frist: frist.nullable().optional(),
+  anmeldungAb: zeitpunkt.nullable().optional(),
+  frist: zeitpunkt.nullable().optional(),
   sichtbarkeit: sichtbarkeitSchema,
   felder: felderSchema.default([]),
 });
-// Ohne Schlüssel bleibt der Wert; frist null löscht die Frist
+// Ohne Schlüssel bleibt der Wert; frist null löscht die Frist, anmeldungAb null den Beginn
 const aendernSchema = z.strictObject({
   anmeldungOffen: z.boolean().optional(),
-  frist: frist.nullable().optional(),
+  anmeldungAb: zeitpunkt.nullable().optional(),
+  frist: zeitpunkt.nullable().optional(),
   sichtbarkeit: sichtbarkeitSchema.optional(),
   anmeldungFuer: anmeldungFuerAlt,
 });
@@ -80,6 +84,12 @@ const ANLASS_VORHANDEN = {
   code: "ANLASS_VORHANDEN",
   message: "Zu diesem Termin gibt es schon einen Anlass.",
 } as const;
+const BEGINN_NACH_SCHLUSS = {
+  code: "ANMELDEBEGINN_NACH_SCHLUSS",
+  message: "Der Anmeldebeginn muss vor dem Anmeldeschluss liegen.",
+} as const;
+const beginnNachSchluss = (ab?: Date | null, schluss?: Date | null) =>
+  !!ab && !!schluss && ab >= schluss;
 const TERMIN_VORBEI = {
   code: "TERMIN_VORBEI",
   message: "Der Termin ist schon vorbei.",
@@ -118,6 +128,7 @@ const anlassSpalten = {
   tagBis: programm.tagBis,
   art: anlass.art,
   anmeldungOffen: anlass.anmeldungOffen,
+  anmeldungAb: anlass.anmeldungAb,
   frist: anlass.frist,
   sichtbarkeit: anlass.sichtbarkeit,
   sichtbarkeitTags: anlass.sichtbarkeitTags,
@@ -162,6 +173,8 @@ export function erstelleAdminAnlaesseRouten({ db }: { db: Db }) {
       .select({
         id: anlass.id,
         anmeldungOffen: anlass.anmeldungOffen,
+        anmeldungAb: anlass.anmeldungAb,
+        frist: anlass.frist,
         seiteId: anlass.seiteId,
       })
       .from(anlass)
@@ -186,6 +199,9 @@ export function erstelleAdminAnlaesseRouten({ db }: { db: Db }) {
         const b = c.req.valid("json");
         if (findeGesundheitsfeld(b.felder) !== null) {
           return c.json(FELD_GESUNDHEIT, 400);
+        }
+        if (beginnNachSchluss(b.anmeldungAb, b.frist)) {
+          return c.json(BEGINN_NACH_SCHLUSS, 400);
         }
         if (
           b.sichtbarkeit.art === "tags" &&
@@ -233,6 +249,7 @@ export function erstelleAdminAnlaesseRouten({ db }: { db: Db }) {
                 abteilungId: person.abteilungId,
                 programmId: termin.id,
                 anmeldungOffen: b.anmeldungOffen,
+                anmeldungAb: b.anmeldungAb ?? null,
                 frist: b.frist ?? null,
                 ...sichtbarkeitSpalten(b.sichtbarkeit),
                 seiteId: seite.id,
@@ -381,7 +398,7 @@ export function erstelleAdminAnlaesseRouten({ db }: { db: Db }) {
           ) {
             return c.json(TAG_UNBEKANNT, 400);
           }
-          await db.transaction(async (tx) => {
+          const fehler = await db.transaction(async (tx) => {
             // Sperrt den Anlass: Eine Anmeldung, die zugleich entsteht, wartet, bis die neue Sichtbarkeit gilt
             const ziel = await ladeKurz(
               tx,
@@ -390,9 +407,22 @@ export function erstelleAdminAnlaesseRouten({ db }: { db: Db }) {
               "anlass.verwalten",
               true,
             );
+            // Gegen den neuen Stand, auch wenn nur eine der beiden Zeiten kommt
+            if (
+              (b.anmeldungAb !== undefined || b.frist !== undefined) &&
+              beginnNachSchluss(
+                b.anmeldungAb === undefined ? ziel.anmeldungAb : b.anmeldungAb,
+                b.frist === undefined ? ziel.frist : b.frist,
+              )
+            ) {
+              return BEGINN_NACH_SCHLUSS;
+            }
             const aenderung = {
               ...(b.anmeldungOffen !== undefined && {
                 anmeldungOffen: b.anmeldungOffen,
+              }),
+              ...(b.anmeldungAb !== undefined && {
+                anmeldungAb: b.anmeldungAb,
               }),
               ...(b.frist !== undefined && { frist: b.frist }),
               ...(b.sichtbarkeit && sichtbarkeitSpalten(b.sichtbarkeit)),
@@ -420,6 +450,7 @@ export function erstelleAdminAnlaesseRouten({ db }: { db: Db }) {
               details: { felder: Object.keys(b) },
             });
           });
+          if (fehler) return c.json(fehler, 400);
           return c.body(null, 204);
         },
       )

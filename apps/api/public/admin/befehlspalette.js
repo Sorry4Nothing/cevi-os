@@ -572,9 +572,11 @@ const QUELLEN = {
               ? { text: "Termin vorbei" }
               : !a.anmeldungOffen
                 ? { text: "Anmeldung geschlossen", art: "warn" }
-                : a.frist && new Date(a.frist) < new Date()
-                  ? { text: "Frist vorbei", art: "warn" }
-                  : { text: "Anmeldung offen", art: "ok" },
+                : a.anmeldungAb && new Date(a.anmeldungAb) > new Date()
+                  ? { text: "Noch nicht offen", art: "warn" }
+                  : a.frist && new Date(a.frist) < new Date()
+                    ? { text: "Frist vorbei", art: "warn" }
+                    : { text: "Anmeldung offen", art: "ok" },
           };
         }),
       };

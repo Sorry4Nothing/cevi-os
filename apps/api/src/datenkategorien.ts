@@ -524,6 +524,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "programm_id",
       "art",
       "anmeldung_offen",
+      "anmeldung_ab",
       "frist",
       "sichtbarkeit",
       "sichtbarkeit_tags",

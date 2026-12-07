@@ -177,9 +177,23 @@ describe("Wer vorschlagen darf (Annahme A9), alle 14 Personas", () => {
     if (darf === null) return;
     const body = (await antwort.json()) as {
       darfVorschlagen: boolean;
-      tags: { id: string; name: string; typ: string }[];
+      tags: {
+        id: string;
+        name: string;
+        typ: string;
+        sichtbarFuer: string[];
+      }[];
     };
     expect(body.darfVorschlagen).toBe(darf);
+    for (const t of body.tags) {
+      expect(t.sichtbarFuer).toEqual(
+        t.typ === "stufe"
+          ? ["eltern", "leitende"]
+          : t.typ === "funktion" || t.typ === "team"
+            ? ["leitende"]
+            : ["traeger"],
+      );
+    }
     // Nur Tags der eigenen Abteilung (dazu die Stufen, die als Tags gelten), und nur wer vorschlagen darf, bekommt sie
     const ids = body.tags.map((t) => t.id);
     if (!darf) return expect(ids).toEqual([]);

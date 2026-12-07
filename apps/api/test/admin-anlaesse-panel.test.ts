@@ -111,6 +111,18 @@ describe("Frist, Prozente, Änderungen", () => {
     expect(
       gemeinsam.fristSatz({ ...offen(null), anmeldungOffen: false }, jetzt),
     ).toBe("Die Anmeldung ist geschlossen.");
+    expect(
+      gemeinsam.fristSatz(
+        { ...offen(null), anmeldungAb: "2026-12-05T10:00:00Z" },
+        jetzt,
+      ),
+    ).toMatch(/^Die Anmeldung beginnt am /);
+    expect(
+      gemeinsam.anzahlAenderungen(offen(null), {
+        ...offen(null),
+        anmeldungAb: "2026-12-05T10:00:00Z",
+      }),
+    ).toBe(1);
   });
 
   test("Prozente ergeben immer 100", () => {

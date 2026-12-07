@@ -2130,3 +2130,20 @@ Im Seiteneditor (Website → Seite) stehen «<Baustein> bearbeiten», «<Baustei
 Test: `apps/api/test/admin-fluss.test.ts` (breit: Bereich im gegebenen Element, kein Verlaufseintrag, Schliessen ohne Schritt im Verlauf; schmal: Seite mit Verlaufseintrag; die drei Aufrufer übergeben die linke Spalte; kein festes Panel mehr). Im Browser (Chromium, Playwright, statische Attrappe mit den Stilen der Verwaltung, zwei Spalten wie im Editor und `seitenblatt` aus `dom.js` mit 11 Demo-Feldern): 1440 × 900 Spalten 887 und 400 px, Bereich 871 px breit links, Vorschau rechts oben; 2560 × 1440 Bereich 1100 px breit, Vorschau rechts; Fokus im ersten Feld, Rand des Bereichs 4 px unter dem Spaltenanfang; Tab durch die Felder 6 bis 11: jedes Feld endet über der haftenden Leiste; Eingabe, Escape: Zeile «Änderungen verwerfen?» mit Fokus auf «Weiter bearbeiten», «Verwerfen» schliesst, Fokus zurück auf «Bearbeiten», sichtbar. 1000 × 800: Seite im Fluss mit Verlaufseintrag, Editor verborgen, Schliessen gibt den Fokus an «Bearbeiten».
 
 **Nicht geprüft:** der echte Editor mit API und Datenbank (lokal nicht gestartet, die Attrappe ersetzt ihn), der Feldeditor des Bausteins «Formular» in der neuen Breite, Bildschirmleser, Safari und Firefox, erzwungene Farben, dunkles Schema im Browser (nur Tokens).
+
+## 108. Verwaltung: Anmeldebeginn eines Anlasses (#918)
+
+Beim Anlegen und in den Einstellungen eines Anlasses steht vor «Anmeldeschluss» das Feld «Anmeldebeginn (optional)» (dasselbe Datum-mit-Uhrzeit-Feld des Projekts, `datumZeitFeld`). Solange der Beginn in der Zukunft liegt, sagen Etikett, Satz und Befehlspalette «Noch nicht offen» bzw. «Die Anmeldung beginnt am …». Massstab WCAG 1.3.1, 1.4.1, 2.1.1, 3.3.1, 3.3.2, 4.1.3.
+
+### Prüfpunkte
+
+- [ ] **108.1** Datum und Uhrzeit stehen in einer Gruppe mit sichtbarer Legende «Anmeldebeginn (optional)» und Hilfetext, gleich breit wie «Anmeldeschluss», per Tastatur bedienbar.
+- [ ] **108.2** Liegt der Beginn nicht vor dem Schluss, steht die Meldung als Text unter dem Feld (`role="alert"`), der Fokus geht ins Datum; die Meldung verschwindet, sobald jemand das Feld ändert.
+- [ ] **108.3** Der Stand «Noch nicht offen» ist ein Wort mit Symbol, nie nur Farbe; er steht in der Liste, in der Übersicht des Anlasses und in der Befehlspalette gleich.
+- [ ] **108.4** «Verwerfen» setzt auch den Anmeldebeginn zurück; die Zahl der ungespeicherten Änderungen zählt ihn mit.
+
+### Stand der Prüfung (#918)
+
+Tests: `apps/api/test/admin-anlaesse-panel.test.ts` (Satz vor dem Beginn, Zahl der Änderungen).
+
+**Nicht geprüft:** im Browser (lokal ohne Datenbank), Bildschirmleser, Zoom 200 % und 400 %, Handy, dunkles Schema.

@@ -91,7 +91,7 @@ const FELDER = sql`
   case when programm.ganztaegig or programm.ende is null then null else to_char(programm.ende at time zone 'Europe/Zurich', 'HH24:MI') end as zeit_bis,
   to_char(anlass.frist at time zone 'Europe/Zurich', 'YYYY-MM-DD') as frist_tag,
   to_char(anlass.frist at time zone 'Europe/Zurich', 'HH24:MI') as frist_zeit,
-  (anlass.frist is null or anlass.frist > now()) as offen_jetzt,
+  ((anlass.anmeldung_ab is null or anlass.anmeldung_ab <= now()) and (anlass.frist is null or anlass.frist > now())) as offen_jetzt,
   (case when programm.ganztaegig then programm.tag_bis >= (now() at time zone 'Europe/Zurich')::date else programm.ende >= now() end) as kommend`;
 
 // Aktiver Termin an einem öffentlichen Anlass der Abteilung: dieselbe Regel wie die Termin-Liste

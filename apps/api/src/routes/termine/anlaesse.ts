@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import {
   anlassAnmeldung,
   anlassFeld,
   auditLog,
+  chat,
   kind,
   kindZugang,
   programm,
@@ -25,10 +26,11 @@ import {
 import {
   anlassSichtbar,
   anmeldungOffenSql,
+  anmeldungStatusSql,
   kindInZielgruppe,
   selbstInZielgruppe,
 } from "../../termine/anlass-sicht.js";
-import type { Person } from "../../rechte.js";
+import { chatMitglieder, type Person } from "../../rechte.js";
 import { sichtbarkeitAusSpalten } from "../../sichtbarkeit.js";
 import type { TermineEnv } from "./index.js";
 
@@ -107,7 +109,10 @@ export function erstelleAnlaesseRouten({
         sichtbarkeitRollen: anlass.sichtbarkeitRollen,
         selbst: selbstInZielgruppe(person),
         frist: anlass.frist,
+        anmeldungAb: anlass.anmeldungAb,
+        anmeldungStatus: anmeldungStatusSql,
         offen: anmeldungOffenSql,
+        ort: programm.ort,
         name: user.name,
         ceviName: user.ceviName,
         feld: {
@@ -188,6 +193,28 @@ export function erstelleAnlaesseRouten({
     antworten: z.antworten,
     geaendertAm: z.geaendertAm,
   });
+
+  // «Chat öffnen» bei geschlossener Anmeldung: der eigene Einzelchat mit der Leitung einer Stufe der Kinder, nur wenn es ihn schon gibt und die Person Mitglied ist (rechte.ts). Legt nie einen an
+  async function leitungsChat(person: Person, stufeIds: string[]) {
+    if (stufeIds.length === 0) return null;
+    const mitglieder = chatMitglieder(db, person.abteilungId);
+    const [zeile] = await db
+      .select({ id: chat.id })
+      .from(chat)
+      .innerJoin(mitglieder, eq(mitglieder.chatId, chat.id))
+      .innerJoin(tag, eq(tag.id, chat.stufeId))
+      .where(
+        and(
+          eq(mitglieder.userId, person.id),
+          eq(chat.typ, "direkt"),
+          eq(chat.elternUserId, person.id),
+          inArray(chat.stufeId, stufeIds),
+        ),
+      )
+      .orderBy(asc(tag.name), asc(tag.id))
+      .limit(1);
+    return zeile?.id ?? null;
+  }
 
   return new Hono<TermineEnv>()
     .get("/anlaesse/:id", eingabe("param", pfadSchema), async (c) => {
@@ -273,21 +300,22 @@ export function erstelleAnlaesseRouten({
           ),
         )
         .orderBy(asc(kind.vorname), asc(kind.id));
+      const zielKinder = kinder.filter((k) =>
+        kindInZielgruppe(a.sicht, k.stufeId),
+      );
       const teilnehmende = [
         ...selbst,
-        ...kinder
-          .filter((k) => kindInZielgruppe(a.sicht, k.stufeId))
-          .map((k) => ({
-            kindId: k.kindId,
-            name: k.ceviName ?? `${k.vorname} ${k.nachname}`,
-            konto: konto([
-              ["vorname", "Vorname", k.vorname],
-              ["nachname", "Nachname", k.nachname],
-              ["cevi_name", "Cevi-Name", k.ceviName],
-              ["stufe", "Stufe", k.stufe],
-            ]),
-            anmeldung: anmeldung(k),
-          })),
+        ...zielKinder.map((k) => ({
+          kindId: k.kindId,
+          name: k.ceviName ?? `${k.vorname} ${k.nachname}`,
+          konto: konto([
+            ["vorname", "Vorname", k.vorname],
+            ["nachname", "Nachname", k.nachname],
+            ["cevi_name", "Cevi-Name", k.ceviName],
+            ["stufe", "Stufe", k.stufe],
+          ]),
+          anmeldung: anmeldung(k),
+        })),
       ];
       return c.json({
         id: a.id,
@@ -298,8 +326,21 @@ export function erstelleAnlaesseRouten({
         ende: a.ende,
         tagVon: a.tagVon,
         tagBis: a.tagBis,
+        ort: a.ort,
         anmeldungOffen: a.offen,
+        anmeldungStatus: a.anmeldungStatus,
+        anmeldungAb: a.anmeldungAb,
         frist: a.frist,
+        anmeldungen: teilnehmende.filter(
+          (t) => t.anmeldung?.status === "angemeldet",
+        ).length,
+        teilnehmendeZahl: teilnehmende.length,
+        leitungsChatId: a.offen
+          ? null
+          : await leitungsChat(
+              person,
+              zielKinder.map((k) => k.stufeId),
+            ),
         // Veraltet (#844), nur noch für ältere Apps: «kind», sobald ein Kind zur Auswahl steht
         anmeldungFuer: teilnehmende.some((t) => t.kindId) ? "kind" : "person",
         felder: a.felder,
