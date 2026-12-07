@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { auditLog, lager, notfallKontakt } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   istMitglied,
@@ -99,6 +100,7 @@ export function erstelleNotfallRouten({ db }: { db: Db }) {
     .post(
       "/:id/notfall/kontakte",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", kontaktAnlegen),
       async (c) => {

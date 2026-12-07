@@ -2614,6 +2614,15 @@ const MATRIX: Record<string, Zeile> = {
     },
   },
   // Ungelesene Nachrichten (#847): nur Zahlen, aus den Chats, in denen die Person Mitglied ist; ohne Chat eine leere Liste. Details in test/chat-ungelesen.test.ts
+  // Sammelroute «Was ist neu» (#915): jede angemeldete Person bekommt die eigenen Zahlen; welche Teile fehlen, prüft test/neuigkeiten.test.ts
+  "GET /api/v1/neuigkeiten": {
+    erwartet: {
+      ...alle(200),
+      mussPasswortAendern: 403,
+      deaktiviert: 401,
+      ohneLogin: 401,
+    },
+  },
   "GET /api/v1/chats/ungelesen": {
     erwartet: {
       ...alle(200),

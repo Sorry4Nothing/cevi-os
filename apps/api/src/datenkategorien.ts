@@ -127,7 +127,7 @@ export const KATEGORIEN = {
   laedeli: {
     titel: "Bestellungen im Lädeli",
     zweck:
-      "Angemeldete Personen bestellen im Lädeli der Abteilung Artikel, zum Beispiel Kleider und Abzeichen. Gespeichert ist, wer bestellt hat, was (Artikel, Variante, Menge, Preis zum Zeitpunkt der Bestellung), die gewählte Übergabe, die Summe und der Stand. Die Abteilungsleitung sieht die Bestellungen mit dem Namen der Person und setzt den Stand; die bestellende Person sieht ihre eigenen und kann eine offene stornieren. Cevi OS wickelt keine Zahlung ab und speichert keine Zahlungsdaten und keine Lieferadresse: Bezahlt wird bei der Übergabe. Der Warenkorb entsteht erst nach der Anmeldung und liegt bis zum Absenden nur im Browser der Person.",
+      "Angemeldete Personen bestellen im Lädeli der Abteilung Artikel, zum Beispiel Kleider und Abzeichen. Gespeichert ist, wer bestellt hat, was (Artikel, Variante, Menge, Preis zum Zeitpunkt der Bestellung), die gewählte Übergabe, die Summe, der Stand und eine freiwillige Bemerkung zur Bestellung (bitte keine Angaben zur Gesundheit). Wird die Bestellung als bereit gemeldet, geht ein Push ohne Angaben zum Inhalt an die bestellende Person; sie kann ihn abschalten. Die Abteilungsleitung sieht die Bestellungen mit dem Namen der Person und setzt den Stand; die bestellende Person sieht ihre eigenen und kann eine offene stornieren. Cevi OS wickelt keine Zahlung ab und speichert keine Zahlungsdaten und keine Lieferadresse: Bezahlt wird bei der Übergabe. Der Warenkorb entsteht erst nach der Anmeldung und liegt bis zum Absenden nur im Browser der Person.",
     frist:
       "180 Tage nachdem die Bestellung übergeben oder storniert ist; eine Bestellung, die nie abgeschlossen wurde, ein Jahr nach der letzten Änderung. Mit dem Konto der bestellenden Person früher. Auf Anfrage löscht die Leitung Daten.",
     apple: ["Purchases: Purchase History"],
@@ -304,7 +304,7 @@ export const KATEGORIEN = {
   lagerErwaehnungen: {
     titel: "Erwähnungen im Lager",
     zweck:
-      "Wer in einem Inhalt des Lagers (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) erwähnt wird, soll es merken: Cevi OS benachrichtigt die Person, und sie kann die Erwähnung als erledigt markieren oder daraus eine Aufgabe machen. Die Erwähnung speichert nur, wer in welchem Inhalt erwähnt wurde, nie den Text; sie sieht nur die erwähnte Person.",
+      "Wer in einem Inhalt des Lagers (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) erwähnt wird, soll es merken: Cevi OS benachrichtigt die Person, und sie kann die Erwähnung als erledigt markieren oder daraus eine Aufgabe machen. Die Erwähnung speichert nur, wer in welchem Inhalt von wem erwähnt wurde, nie den Text; sie sieht nur die erwähnte Person.",
     frist: `Bis die Marke aus dem Inhalt entfällt (ausser es ist daraus eine Aufgabe entstanden), die Person das Lager verlässt oder das Lager gelöscht wird. ${AUF_ANFRAGE}`,
     apple: [],
     google: [],
@@ -524,6 +524,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "programm_id",
       "art",
       "anmeldung_offen",
+      "anmeldung_ab",
       "frist",
       "sichtbarkeit",
       "sichtbarkeit_tags",
@@ -574,7 +575,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   chat_status: { chat: ["chat_id", "user_id", "gelesen_bis"] },
-  // Idempotenz-Schlüssel (#873): die erste Antwort einer Direktanlage, damit eine Wiederholung nichts doppelt anlegt. Sie kann den angelegten Inhalt tragen (Text eines Beitrags oder To-dos), grössere Antworten nur ihre ID; nach 24 Stunden gelöscht, mit dem Konto sofort
+  // Idempotenz-Schlüssel (#873): die erste Antwort einer Direktanlage, damit eine Wiederholung nichts doppelt anlegt. Sie kann den angelegten Inhalt tragen (Text eines Beitrags oder To-dos, Name und Telefon eines Kontakts oder Teilnehmenden), grössere Antworten nur ihre ID, der Import nur die Anzahl; nach 24 Stunden gelöscht, mit dem Konto oder dem Lager sofort
   idempotenz: {
     technik: [
       "person_id",
@@ -758,6 +759,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "uebergabehinweis",
       "bedingungen",
       "geschlossen_text",
+      "uebergabe_details",
     ],
   },
   laden_bestellung: {
@@ -771,6 +773,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "erstellt_am",
       "geaendert_am",
       "abgeschlossen_am",
+      "bemerkung",
     ],
   },
   formular_antwort: {
@@ -1140,7 +1143,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   tagesabschnitt: {
-    lager: [...LAGER_BASIS_SPALTEN, "name", "zeit", "reihenfolge"],
+    lager: [...LAGER_BASIS_SPALTEN, "name", "zeit", "ende", "reihenfolge"],
   },
   // Details einer Aufgabe (#373): Checkpunkte mit der Person, die abgehakt hat, Links und Stichworte
   aufgabe_checkpunkt: {
@@ -1546,6 +1549,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "person_id",
       "erledigt_am",
       "aufgabe_id",
+      "erstellt_von",
       "erstellt_am",
     ],
   },
@@ -1703,6 +1707,8 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "push_anmeldungen",
       "push_termin_entscheid",
       "push_raum_entscheid",
+      "push_raum_anfrage",
+      "push_laden_bestellung",
     ],
   },
   verification: {

@@ -155,18 +155,22 @@ export const BELEGUNG_MAX_TAGE = 31;
 export const BELEGUNG_MAX_ZEILEN = 500;
 const TAG_MS = 864e5;
 
-export const belegungSchema = z
-  .strictObject({
-    von: z.iso.date(),
-    bis: z.iso.date(),
-    // «nein» lässt die offenen Anfragen weg; Vorgabe «ja»
-    anfragen: z.enum(["ja", "nein"]).default("ja"),
-    raumId: z.uuid().optional(),
-  })
-  .refine((v) => v.bis >= v.von)
-  .refine(
-    (v) => (Date.parse(v.bis) - Date.parse(v.von)) / TAG_MS < BELEGUNG_MAX_TAGE,
-  );
+const zeitraum = z.strictObject({
+  von: z.iso.date(),
+  bis: z.iso.date(),
+  raumId: z.uuid().optional(),
+});
+const bisNachVon = (v: { von: string; bis: string }) => v.bis >= v.von;
+const nichtZuLang = (v: { von: string; bis: string }) =>
+  (Date.parse(v.bis) - Date.parse(v.von)) / TAG_MS < BELEGUNG_MAX_TAGE;
+
+export const belegungSchema = zeitraum
+  // «nein» lässt die offenen Anfragen weg; Vorgabe «ja»
+  .extend({ anfragen: z.enum(["ja", "nein"]).default("ja") })
+  .refine(bisNachVon)
+  .refine(nichtZuLang);
+// Nur die belegten Zeiten (GET /raeume/belegt): kein «anfragen», denn offene Anfragen gibt es dort nie
+export const belegtSchema = zeitraum.refine(bisNachVon).refine(nichtZuLang);
 
 export interface BelegungAnsicht {
   von: string;

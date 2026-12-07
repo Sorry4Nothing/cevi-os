@@ -736,3 +736,20 @@ ul.ld-groessen button.ld-gschalter--aus s {
     justify-content: flex-start;
   }
 }
+
+/* Ort und Zeit je Übergabeart: Beschriftung über dem Feld, nicht daneben wie in den Auswahllisten */
+.ld-uebergabe-angaben .feld {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.ld-uebergabe-angaben legend {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ld-bemerkung {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

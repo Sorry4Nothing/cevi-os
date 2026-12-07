@@ -498,6 +498,12 @@ function zeigeBestellungen(bereich, ctx, ausAdresse) {
             ),
           ),
           el("p", { class: "klein leise ld-uebergabe" }, b.uebergabe),
+          b.bemerkung &&
+            el(
+              "p",
+              { class: "klein ld-bemerkung" },
+              `Bemerkung: ${b.bemerkung}`,
+            ),
           aktion &&
             el(
               "div",
@@ -1461,6 +1467,7 @@ function zeigeEinstellungen(bereich, ctx) {
       const vorgaben = daten.vorgaben;
       const schluessel = [
         "uebergabearten",
+        "uebergabeDetails",
         ...SCHALTER.map((s) => s.k),
         ...EINST_TEXTE.map((t) => t.k),
         ...ZAHLEN.map((z) => z.k),
@@ -1478,6 +1485,69 @@ function zeigeEinstellungen(bereich, ctx) {
         mehrzeilig: true,
         rows: 4,
       });
+      // Ort und Zeit je Übergabeart: je Zeile oben eine Feldgruppe. Wird eine Zeile umbenannt, wandern ihre Angaben mit
+      const orte = el("div", {});
+      const angaben = new Map(
+        gespeichert.uebergabeDetails.map((d) => [d.art, d]),
+      );
+      let genannt = [];
+      const zeigeOrte = (namen) => {
+        namen.forEach((art, i) => {
+          const vorher = genannt[i];
+          // Nur bei gleicher Zeilenzahl: Beim Löschen einer Zeile erbt die nächste nichts
+          const umbenannt =
+            namen.length === genannt.length &&
+            vorher &&
+            !namen.includes(vorher);
+          if (umbenannt && !angaben.has(art)) {
+            const d = angaben.get(vorher);
+            if (d) angaben.set(art, d);
+          }
+        });
+        genannt = namen;
+        orte.replaceChildren(
+          ...namen.slice(0, 5).map((art) => {
+            const teil = (k, label, beispiel) => {
+              const f = feld({
+                label,
+                hilfe: beispiel,
+                wert: angaben.get(art)?.[k] ?? "",
+                maxlength: 80,
+              });
+              f.eingabe.addEventListener("input", () => {
+                angaben.set(art, {
+                  ort: "",
+                  zeit: "",
+                  ...angaben.get(art),
+                  [k]: f.eingabe.value,
+                });
+              });
+              return f.wurzel;
+            };
+            return el(
+              "fieldset",
+              { class: "ld-uebergabe-angaben" },
+              el("legend", {}, art),
+              teil("ort", "Ort (optional)", "Zum Beispiel «Lagerhaus»."),
+              teil(
+                "zeit",
+                "Zeit (optional)",
+                "Zum Beispiel «Samstags, 17 Uhr».",
+              ),
+            );
+          }),
+        );
+      };
+      const detailsAus = (namen) =>
+        namen.flatMap((art) => {
+          const ort = angaben.get(art)?.ort.trim() ?? "";
+          const zeit = angaben.get(art)?.zeit.trim() ?? "";
+          return ort || zeit ? [{ art, ort, zeit }] : [];
+        });
+      zeigeOrte(gespeichert.uebergabearten);
+      arten.eingabe.addEventListener("input", () =>
+        zeigeOrte(artenAus(arten.eingabe.value)),
+      );
       const schalter = Object.fromEntries(
         SCHALTER.map((s) => {
           const a = ankreuzen({
@@ -1556,6 +1626,7 @@ function zeigeEinstellungen(bereich, ctx) {
       const lies = () => {
         const w = {
           uebergabearten: artenAus(arten.eingabe.value),
+          uebergabeDetails: detailsAus(artenAus(arten.eingabe.value)),
           mindestRappen: null,
         };
         for (const s of SCHALTER) w[s.k] = schalter[s.k].eingabe.checked;
@@ -1612,7 +1683,17 @@ function zeigeEinstellungen(bereich, ctx) {
           ),
           abschnitt(
             "Bestellübersicht",
-            el("p", {}, `Übergabe: ${erste}`),
+            el(
+              "p",
+              {},
+              [
+                `Übergabe: ${erste}`,
+                w.uebergabeDetails.find((d) => d.art === erste)?.ort,
+                w.uebergabeDetails.find((d) => d.art === erste)?.zeit,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            ),
             w.zahlungsart ? el("p", {}, `Bezahlung: ${w.zahlungsart}`) : null,
             mindestText ? el("p", {}, mindestText) : null,
             ...absaetze(w.bedingungen),
@@ -1668,6 +1749,10 @@ function zeigeEinstellungen(bereich, ctx) {
       };
       const setzeFelder = (w) => {
         arten.eingabe.value = w.uebergabearten.join("\n");
+        angaben.clear();
+        for (const d of w.uebergabeDetails) angaben.set(d.art, d);
+        genannt = [];
+        zeigeOrte(w.uebergabearten);
         for (const s of SCHALTER) schalter[s.k].eingabe.checked = w[s.k];
         for (const t of EINST_TEXTE) {
           texte[t.k].eingabe.value = w[t.k];
@@ -1708,6 +1793,7 @@ function zeigeEinstellungen(bereich, ctx) {
           "Übergabe",
           "Eine Bestellung nennt, wie sie übergeben wird. Eine Lieferadresse gibt es nicht.",
           arten.wurzel,
+          orte,
           texte.uebergabehinweis.wurzel,
         ),
         abschnittForm(

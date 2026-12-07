@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -97,11 +98,20 @@ export const ladenEinstellung = pgTable(
     uebergabehinweis: text("uebergabehinweis"),
     bedingungen: text("bedingungen"),
     geschlossenText: text("geschlossen_text"),
+    // Ort und Zeit je Übergabeart; nur Arten mit mindestens einer Angabe
+    uebergabeDetails: jsonb("uebergabe_details")
+      .$type<{ art: string; ort: string; zeit: string }[]>()
+      .notNull()
+      .default([]),
   },
   (t) => [
     check(
       "laden_einstellung_uebergabe_check",
       sql`cardinality(${t.uebergabearten}) between 1 and 5`,
+    ),
+    check(
+      "laden_einstellung_details_check",
+      sql`jsonb_typeof(${t.uebergabeDetails}) = 'array' and jsonb_array_length(${t.uebergabeDetails}) <= 5`,
     ),
     check(
       "laden_einstellung_grenzen_check",
@@ -135,6 +145,8 @@ export const ladenBestellung = pgTable(
       .default("offen"),
     uebergabe: text("uebergabe").notNull(),
     summeRappen: integer("summe_rappen").notNull(),
+    // Freiwilliger Hinweis der bestellenden Person; fällt mit der Bestellung weg
+    bemerkung: text("bemerkung"),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -156,6 +168,10 @@ export const ladenBestellung = pgTable(
       sql`char_length(${t.uebergabe}) between 1 and 80`,
     ),
     check("laden_bestellung_summe_check", sql`${t.summeRappen} >= 0`),
+    check(
+      "laden_bestellung_bemerkung_check",
+      sql`${t.bemerkung} is null or char_length(${t.bemerkung}) between 1 and 200`,
+    ),
     check(
       "laden_bestellung_abschluss_check",
       sql`(${t.status} in ('uebergeben', 'storniert')) = (${t.abgeschlossenAm} is not null)`,

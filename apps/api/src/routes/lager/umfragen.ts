@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   beitragLesbar,
@@ -42,6 +43,7 @@ export function erstelleUmfragenRouten({ db }: { db: Db }) {
     .post(
       "/:id/pinnwand/:beitragId/umfrage",
       verwalten,
+      idempotenzSchluessel(db),
       eingabe("param", beitragPfad),
       eingabe("json", umfrageAnlegen),
       async (c) => {

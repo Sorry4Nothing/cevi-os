@@ -49,6 +49,8 @@ const OHNE_BEREICH = new Set([
   "/api/v1/ich",
   "/api/v1/ich/bild",
   "/api/v1/ich/datenschutz",
+  // Sammelroute (BE-05): lässt selbst die Teile gesperrter Bereiche weg
+  "/api/v1/neuigkeiten",
   "/api/v1/personen/:id/bild",
   "/api/v1/push-token",
   "/api/v1/stufen",
@@ -201,7 +203,7 @@ describe("Sperre «alles» erfasst jede Route", () => {
     setze(welt.testabteilungId, bereich);
     const antwort = await anfrage(admin, methode, pfad);
     expect(antwort.status).toBe(423);
-    expect(await antwort.json()).toEqual(GESPERRT);
+    expect(await antwort.json()).toEqual({ ...GESPERRT, bereich });
   });
 });
 

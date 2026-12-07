@@ -84,6 +84,14 @@ test("BETTER_AUTH_URL mit http: in Produktion ein Fehler, sonst erlaubt (#222)",
   ).toBe("http://localhost:3000");
 });
 
+test("Store-Adressen: leer gilt als nicht gesetzt, nur https", () => {
+  const env = { ...GUELTIG, STORE_URL_ANDROID: "", STORE_URL_IOS: "" };
+  expect(ladeKonfiguration(env).STORE_URL_ANDROID).toBeUndefined();
+  expect(
+    meldung({ ...GUELTIG, STORE_URL_IOS: "http://apps.example.org" }),
+  ).toBe("Fehlende oder ungültige Umgebungsvariablen: STORE_URL_IOS");
+});
+
 test("ohne Konfiguration nennt die Meldung alle fünf Namen", () => {
   expect(meldung({})).toBe(
     "Fehlende oder ungültige Umgebungsvariablen: DATABASE_URL, APP_MIN_VERSION, PORT, BETTER_AUTH_SECRET, BETTER_AUTH_URL",

@@ -40,7 +40,8 @@ export function erstelleSucheRouten({ db }: { db: Db }) {
       const person = c.get("person");
       if (zuViele(person.id)) throw new HTTPException(429);
       const zugriff = c.get("lager");
-      const treffer = await sucheImLager(db, zugriff, q, typ);
+      const ergebnis = await sucheImLager(db, zugriff, q, typ);
+      const { treffer } = ergebnis;
       const adressbuch = treffer.filter((t) => t.typ === "adressbuch").length;
       // Wie das Lesen der Liste: Ziel und Anzahl, nie der Suchtext
       if (adressbuch > 0) {
@@ -53,7 +54,7 @@ export function erstelleSucheRouten({ db }: { db: Db }) {
           details: { anzahl: adressbuch },
         });
       }
-      return c.json({ treffer });
+      return c.json(ergebnis);
     },
   );
 }

@@ -11,6 +11,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Db } from "../db/client.js";
 import { erwaehnung, lager, lagerAenderung, reaktion } from "../db/schema.js";
 import { fehlerCode } from "../kalender/fehler.js";
+import { anzeigeNamenLager } from "./anzeigenamen.js";
 import {
   holeLagerTabelle,
   listeLagerTabellen,
@@ -180,6 +181,52 @@ async function ladeZeile(
   return zeile as Zeile | undefined;
 }
 
+// Anzeigewerte der Statusfelder, dieselben Wörter wie in der Verwaltung; die Werte sind über alle Tabellen eindeutig
+const STATUS_ANZEIGE: Record<string, string> = {
+  offen: "Offen",
+  laeuft: "Läuft",
+  wartet: "Wartet",
+  erledigt: "Erledigt",
+  naechster_hoeck: "Nächster Höck",
+  besprochen: "Besprochen",
+  angenommen: "Angenommen",
+  abgelehnt: "Abgelehnt",
+  zurueckgezogen: "Zurückgezogen",
+  neu: "Neu",
+  in_arbeit: "In Arbeit",
+};
+const PERSONEN_FELD = /(personId|PersonId|entschiedenVon)$/;
+
+// Was die Konfliktantwort zum Lesen dazugibt (#921): wer zuletzt geändert hat und wann, dazu Anzeigewerte für die Personen- und Statusfelder von «stand». Namen nur von Mitgliedern des Lagers (wer keines mehr ist: null) und nie von Teilnehmenden
+export async function konfliktAngaben(
+  tx: Tx,
+  lagerId: string,
+  zeile: Record<string, unknown>,
+  stand: Record<string, unknown>,
+) {
+  const personen = Object.entries(stand).filter(
+    ([feld, wert]) => PERSONEN_FELD.test(feld) && typeof wert === "string",
+  ) as [string, string][];
+  const von = zeile.geaendertVon as string | null | undefined;
+  const namen =
+    von || personen.length > 0
+      ? await anzeigeNamenLager(tx, lagerId, false)
+      : new Map<string, string>();
+  const name = (id: string) => namen.get(id) ?? null;
+  const anzeige: Record<string, string> = {};
+  for (const [feld, id] of personen) {
+    const n = name(id);
+    if (n) anzeige[feld] = n;
+  }
+  const status = STATUS_ANZEIGE[stand.status as string];
+  if (status) anzeige.status = status;
+  return {
+    geaendertVon: von ? name(von) : null,
+    geaendertAm: (zeile.geaendertAm as Date | undefined)?.toISOString() ?? null,
+    anzeige,
+  };
+}
+
 // Keine Zeile getroffen: Gibt es die Zeile in diesem Lager nicht (mehr), 404 (auch für eine Zeile eines fremden Lagers); sonst stimmt die Version nicht, 409 mit dem aktuellen Stand und den Feldern, die der Aufrufer ändern wollte und die jetzt anders stehen. Nur Felder, die die Ansicht zeigt, kommen in die Liste
 async function werfeKeineZeile<T extends LagerSpaltenTabelle>(
   tx: Tx,
@@ -201,6 +248,7 @@ async function werfeKeineZeile<T extends LagerSpaltenTabelle>(
         feld in stand &&
         JSON.stringify(stand[feld]) !== JSON.stringify(werte[feld]),
     ),
+    ...(await konfliktAngaben(tx, k.lagerId, aktuell, stand)),
   });
 }
 

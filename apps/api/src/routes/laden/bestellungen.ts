@@ -97,6 +97,7 @@ export const bestellungAnsicht = (b: Bestellung, positionen: Position[]) => ({
   id: b.id,
   status: b.status,
   uebergabe: b.uebergabe,
+  bemerkung: b.bemerkung,
   summeRappen: b.summeRappen,
   erstelltAm: b.erstelltAm,
   geaendertAm: b.geaendertAm,
@@ -155,13 +156,18 @@ export function erstelleBestellRouten({ db }: { db: Db }) {
           angemeldetAls,
           artikel: artikel.map(artikelAnsicht),
           uebergabearten: einstellung.uebergabearten,
+          uebergabeDetails: einstellung.uebergabeDetails,
           grenzen: {
             positionen: einstellung.maxPositionen,
             menge: einstellung.maxMenge,
             offeneBestellungen: einstellung.maxOffene,
           },
           // Regeln und Texte der Abteilung (#642); die Website zeigt dasselbe schon im Markup, hier steht der frische Stand
-          einstellungen: oeffentlicheEinstellung(einstellung),
+          // aktiv (F-26): Ohne Artikel führt die Abteilung kein Lädeli, die App blendet den Reiter aus
+          einstellungen: {
+            ...oeffentlicheEinstellung(einstellung),
+            aktiv: artikel.length > 0,
+          },
         });
       })
       // Die eigenen Bestellungen in jedem Stand, neueste zuerst (uuidv7 ist nach Zeit geordnet); nach ist die ID des letzten Eintrags der Vorseite. Zwei Abfragen je Seite (Bestellungen, dann alle ihre Positionen)
@@ -308,6 +314,7 @@ export function erstelleBestellRouten({ db }: { db: Db }) {
                 abteilungId: person.abteilungId,
                 userId: person.id,
                 uebergabe: b.uebergabe,
+                bemerkung: b.bemerkung || null,
                 summeRappen,
               })
               .returning();

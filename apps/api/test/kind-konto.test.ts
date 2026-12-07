@@ -724,9 +724,14 @@ describe("Was das Konto eines Kindes sieht", () => {
   test("Chat: aus, lesen, schreiben; nur der Gruppenchat der eigenen Stufe, nie ein Einzelchat", async () => {
     const chats = async (konto: PersonaKonto) =>
       (
-        await lesen<{ chats: { id: string; typ: string }[] }>(
-          await app.request("/api/v1/chats", { headers: konto.headers }),
-        )
+        await lesen<{
+          chats: {
+            id: string;
+            typ: string;
+            darfSchreiben: boolean;
+            familienZahl?: number;
+          }[];
+        }>(await app.request("/api/v1/chats", { headers: konto.headers }))
       ).chats;
     await einstellen({ chat: "aus" });
     expect(await chats(konto1)).toEqual([]);
@@ -745,6 +750,10 @@ describe("Was das Konto eines Kindes sieht", () => {
     expect((await chats(kontoB)).map((c) => c.id)).toEqual([
       welt.gruppenchatBId,
     ]);
+    // Ohne Eingabefeld und ohne Angaben über andere Familien
+    const [gruppe] = await chats(konto1);
+    expect(gruppe.darfSchreiben).toBe(false);
+    expect(gruppe).not.toHaveProperty("familienZahl");
     const lesenOk = await app.request(
       `/api/v1/chats/${welt.gruppenchatAId}/nachrichten`,
       { headers: konto1.headers },
@@ -777,6 +786,7 @@ describe("Was das Konto eines Kindes sieht", () => {
       { text: "Hallo" },
     );
     expect(geschrieben.status).toBe(201);
+    expect((await chats(konto1))[0].darfSchreiben).toBe(true);
     // Kein Einzelchat mit der Leitung: weder selbst noch durch die Leitung
     expect(
       (

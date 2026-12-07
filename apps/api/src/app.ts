@@ -82,6 +82,7 @@ import type { OrtssucheHolen } from "./ortssuche/index.js";
 import { erstelleLagerRouten } from "./routes/lager/index.js";
 import { erstelleIcalRoute } from "./routes/termine/ical.js";
 import { erstelleLadenRouten } from "./routes/laden/index.js";
+import { erstelleNeuigkeitenRouten } from "./routes/neuigkeiten.js";
 import { erstelleFotoRouten } from "./routes/fotos/index.js";
 import type { FotoQuelle } from "./fotos/quelle.js";
 import { erstelleTermineRouten } from "./routes/termine/index.js";
@@ -132,6 +133,7 @@ function istVeraltet(version: string, minimum: string) {
 // Auch in den Importen ohne node:* und process: Die App prüft diese Datei über AppType ohne die Typen von Node, die Konfiguration kommt als Parameter
 export function erstelleApp({
   appMinVersion,
+  storeUrl,
   sql,
   db,
   auth,
@@ -155,6 +157,8 @@ export function erstelleApp({
   appNachweis,
 }: {
   appMinVersion: string;
+  // Adressen der App in den Stores für den 426-Body (BE-11); ohne Angabe fehlt das Feld
+  storeUrl?: { android?: string; ios?: string };
   sql: Sql;
   db: Db;
   auth: ReturnType<typeof erstelleAuth>;
@@ -301,7 +305,10 @@ export function erstelleApp({
         const version = c.req.header("X-App-Version");
         // Ohne Header weiter: 426 nur für eine ältere Version; den Header setzt der Client selbst, aussperren kann die Prüfung also niemanden
         if (version !== undefined && istVeraltet(version, appMinVersion)) {
-          throw new HTTPException(426);
+          return c.json(
+            { ...FEHLER[426], mindestversion: appMinVersion, storeUrl },
+            426,
+          );
         }
         await next();
       })
@@ -382,7 +389,8 @@ export function erstelleApp({
       // Termine (Epic #430): Einstieg bei /api/v1, die Module tragen den vollen Pfad (routes/termine/index.ts)
       .route("/api/v1", erstelleTermineRouten({ db, fcm, ceviDb, outlook }))
       // Lädeli (#566): Laden, Bestellungen und ihre Verwaltung
-      .route("/api/v1", erstelleLadenRouten({ db }))
+      .route("/api/v1", erstelleLadenRouten({ db, fcm }))
+      .route("/api/v1/neuigkeiten", erstelleNeuigkeitenRouten({ db, schalter }))
       // Fotos aus Flickr (#690): nur angemeldet; die Verwaltung erbt den zweiten Faktor
       .route("/api/v1/fotos", fotoRouten.oeffentlich)
       .route("/api/v1/admin/fotos", fotoRouten.verwaltung)

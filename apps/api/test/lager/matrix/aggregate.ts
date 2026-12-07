@@ -6,7 +6,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5f (#395): Aggregate «Heute», «Meine Woche» und Start. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Rechte (Standard): Heute und Meine Woche lesen alle vier Rollen (jeder hat mindestens einen Teil, den er lesen darf); im abgeschlossenen Lager geht Lesen weiter. Der Start ist der Lagerleitung (auch der Abteilungsleitung) und der Leitung vorbehalten: Team und Lesen bekommen 403. Nicht-Mitglied und fremde Abteilung 404.
+// Rechte (Standard): Heute und Meine Woche lesen alle vier Rollen (jeder hat mindestens einen Teil, den er lesen darf); im abgeschlossenen Lager geht Lesen weiter. Den Start liest, wer start.lesen hat (Standard: alle vier Rollen, #919). Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -52,8 +52,8 @@ export const ZEILEN: LagerMatrix = {
   "GET /api/v1/lager/:id/start": {
     url: pfad("start"),
     erwartet: {
-      aktiv: status({ ...nichtMitglied, team: 403, lesen: 403 }, 200),
-      abgeschlossen: status({ ...nichtMitglied, team: 403, lesen: 403 }, 200),
+      aktiv: status({ ...nichtMitglied }, 200),
+      abgeschlossen: status({ ...nichtMitglied }, 200),
     },
   },
 };

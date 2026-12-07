@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { auditLog, teilnehmer } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { darf, lagerZugriff, type LagerEnv } from "../../lager/policy.js";
 import { sperreLager } from "../../lager/ressorts.js";
@@ -143,6 +144,7 @@ export function erstelleTeilnehmerRouten({ db }: { db: Db }) {
       .post(
         "/:id/teilnehmer",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", teilnehmerAnlegen),
         async (c) => {
@@ -167,6 +169,12 @@ export function erstelleTeilnehmerRouten({ db }: { db: Db }) {
       .post(
         "/:id/teilnehmer/import",
         bearbeiten,
+        // Gemerkt wird nur die Anzahl, keine Namen; die Vorschau schreibt nichts und bleibt nicht stehen
+        idempotenzSchluessel(db, (a) =>
+          (a as { vorschau: boolean }).vorschau
+            ? undefined
+            : { ...(a as object), neu: [], fehler: [], doppelt: [] },
+        ),
         eingabe("param", lagerPfad),
         eingabe("json", teilnehmerImport),
         async (c) => {

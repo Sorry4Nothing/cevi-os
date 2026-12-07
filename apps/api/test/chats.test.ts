@@ -113,11 +113,15 @@ describe("GET /api/v1/chats", () => {
           ungelesen: 0,
           letzteNachricht: null,
           stufenleitung,
+          darfSchreiben: true,
+          familienZahl: 1,
         },
       ],
     });
     // Die Liste «Stufenleitung» im Gruppenchat; Konten, die nicht mehr aktiv sind, stehen nicht darin
-    const leitungA = [{ id: sl.id as string, name: "SL A", ceviName: null }];
+    const leitungA = [
+      { id: sl.id as string, name: "SL A", ceviName: null, bildUrl: null },
+    ];
     for (const konto of [eltern, sl]) {
       const antwort = await aufruf(konto, "GET", "/api/v1/chats");
       expect(antwort.status).toBe(200);
@@ -692,8 +696,8 @@ describe("Einzelchat", () => {
     );
 
     const leitung = [
-      { id: sl.id as string, name: "SL A", ceviName: null },
-      { id: zweite.id as string, name: "SL A", ceviName: null },
+      { id: sl.id as string, name: "SL A", ceviName: null, bildUrl: null },
+      { id: zweite.id as string, name: "SL A", ceviName: null, bildUrl: null },
     ].sort((a, b) => a.id.localeCompare(b.id));
     const vonEltern = await chatsVon(eltern);
     // Gruppenchat zuerst, dann der eigene Einzelchat; der des anderen Elternteils fehlt
@@ -705,6 +709,7 @@ describe("Einzelchat", () => {
       id: eltern.id,
       name: "Eltern A",
       ceviName: null,
+      bildUrl: null,
     });
     expect(vonEltern[1].stufenleitung).toEqual(leitung);
 
@@ -730,7 +735,7 @@ describe("Einzelchat", () => {
       .set({ deaktiviertAm: new Date(), banned: true })
       .where(eq(schema.user.id, zweite.id as string));
     expect(await leser()).toEqual([
-      { id: sl.id, name: "SL A", ceviName: null },
+      { id: sl.id, name: "SL A", ceviName: null, bildUrl: null },
     ]);
   });
 
@@ -899,5 +904,109 @@ describe("Einzelchat", () => {
   ])("%s ist 400", async (_, body) => {
     const eltern = await person("elternA");
     expect((await direkt(eltern, body)).status).toBe(400);
+  });
+});
+
+describe("Zusätze der Chatliste (#916)", () => {
+  type Eintrag = {
+    id: string;
+    typ: string;
+    eltern: { id: string; bildUrl: string | null } | null;
+    stufenleitung: { id: string; bildUrl: string | null }[];
+    letzteNachricht: { autor: { bildUrl: string | null } } | null;
+    familienZahl?: number;
+    kinder?: { vorname: string }[];
+  };
+  const liste = async (konto: PersonaKonto) =>
+    (
+      (await (await aufruf(konto, "GET", "/api/v1/chats")).json()) as {
+        chats: Eintrag[];
+      }
+    ).chats;
+  const kind = async (
+    vorname: string,
+    stufeId: string,
+    eltern: PersonaKonto[],
+    inaktivSeit: Date | null = null,
+  ) => {
+    const [zeile] = await db
+      .insert(schema.kind)
+      .values({
+        abteilungId: welt.testabteilungId,
+        vorname,
+        nachname: "Test",
+        stufeId,
+        inaktivSeit,
+      })
+      .returning({ id: schema.kind.id });
+    await db
+      .insert(schema.kindEltern)
+      .values(
+        eltern.map((e) => ({ kindId: zeile.id, userId: e.id as string })),
+      );
+  };
+
+  test("kinder: nur für die SL im Einzelchat, nur aktive Kinder dieses Elternteils in dieser Stufe", async () => {
+    const [eltern, andere, sl] = await Promise.all([
+      person("elternA"),
+      person("elternA"),
+      person("slA"),
+    ]);
+    await kind("Zora", welt.stufeAId, [eltern]);
+    await kind("Fremd", welt.stufeAId, [andere]);
+    await kind("Andere Stufe", welt.stufeBId, [eltern]);
+    await kind("Inaktiv", welt.stufeAId, [eltern], new Date());
+    await aufruf(eltern, "POST", "/api/v1/chats/direkt", {
+      stufeId: welt.stufeAId,
+    });
+
+    const einzel = (await liste(sl)).find((c) => c.typ === "direkt")!;
+    // «Kind» ist das Kind der Welt, mit dem die Persona verknüpft ist
+    expect(einzel.kinder).toEqual([{ vorname: "Kind" }, { vorname: "Zora" }]);
+    expect((await liste(sl)).filter((c) => c.kinder)).toHaveLength(1);
+    expect((await liste(eltern)).filter((c) => c.kinder)).toEqual([]);
+  });
+
+  test("familienZahl: Geschwister und zwei Elternteile zählen als eine Familie", async () => {
+    const [mutter, vater, andere, sl] = await Promise.all([
+      person("elternA"),
+      person("elternA"),
+      person("elternB"),
+      person("slA"),
+    ]);
+    // Beide sind Eltern des Kindes der Welt; ein Geschwister hat dieselben Eltern
+    await kind("Geschwister", welt.stufeAId, [mutter, vater]);
+    const gruppe = async () =>
+      (await liste(sl)).find((c) => c.id === welt.gruppenchatAId)!.familienZahl;
+    expect(await gruppe()).toBe(1);
+    await kind("Zweite Familie", welt.stufeAId, [andere]);
+    expect(await gruppe()).toBe(2);
+  });
+
+  test("bildUrl: bei Elternteil, Stufenleitung und Autor; die Adresse ist für die Person abrufbar", async () => {
+    const [eltern, sl] = await Promise.all([person("elternA"), person("slA")]);
+    await db.insert(schema.profilbild).values(
+      [eltern, sl].map((k) => ({
+        userId: k.id as string,
+        inhalt: new Uint8Array([1, 2, 3]),
+      })),
+    );
+    const antwort = await aufruf(eltern, "POST", "/api/v1/chats/direkt", {
+      stufeId: welt.stufeAId,
+    });
+    const { id } = (await antwort.json()) as { id: string };
+    await sende(eltern, id, { text: "Hallo" });
+
+    for (const leser of [eltern, sl]) {
+      const einzel = (await liste(leser)).find((c) => c.id === id)!;
+      const urls = [
+        einzel.eltern!.bildUrl,
+        einzel.stufenleitung[0]!.bildUrl,
+        einzel.letzteNachricht!.autor.bildUrl,
+      ];
+      for (const url of urls) {
+        expect((await aufruf(leser, "GET", url!)).status).toBe(200);
+      }
+    }
   });
 });

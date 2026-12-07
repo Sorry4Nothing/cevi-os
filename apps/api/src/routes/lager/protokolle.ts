@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { eingabe } from "../../eingabe.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { ladeSichtbareDatei } from "../../lager/datei.js";
 import {
   aendereBeschluss,
@@ -78,6 +79,7 @@ export function erstelleProtokollRouten({ db }: { db: Db }) {
     .post(
       "/:id/protokolle",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", protokollAnlegen),
       async (c) => {
@@ -178,6 +180,7 @@ export function erstelleProtokollRouten({ db }: { db: Db }) {
     .post(
       "/:id/beschluesse",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", beschlussAnlegen),
       async (c) => {

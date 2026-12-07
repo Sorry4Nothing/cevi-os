@@ -9,6 +9,7 @@ import {
   ersetze,
   termineTabelle,
 } from "./kalenderhilfen.js";
+import { nochNichtOffen } from "./anlass-gemeinsam.js";
 import { skeletonTabelle } from "./lader.js";
 import { leerKarte } from "./zustaende.js";
 
@@ -157,9 +158,11 @@ function zeichne(bereich, ctx, pfad, anlass, erste) {
           `Noch hat sich niemand angemeldet. ${
             !anlass.anmeldungOffen
               ? "Die Anmeldung ist geschlossen."
-              : anlass.frist
-                ? `Die Anmeldung ist offen bis ${stempel(anlass.frist)} Uhr.`
-                : "Die Anmeldung ist offen."
+              : nochNichtOffen(anlass)
+                ? `Die Anmeldung beginnt am ${stempel(anlass.anmeldungAb)} Uhr.`
+                : anlass.frist
+                  ? `Die Anmeldung ist offen bis ${stempel(anlass.frist)} Uhr.`
+                  : "Die Anmeldung ist offen."
           }`,
         ),
       );

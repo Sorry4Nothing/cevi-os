@@ -161,7 +161,11 @@ async function neuerTeilnehmer(
 const einteilen = (
   lagerId: string,
   zimmerId: string,
-  ziele: { teilnehmerIds?: string[]; personIds?: string[] },
+  ziele: {
+    teilnehmerIds?: string[];
+    personIds?: string[];
+    verschieben?: boolean;
+  },
   konto = leiter(),
 ) =>
   anfrage(konto, "POST", `${L(lagerId)}/zimmer/${zimmerId}/zuordnung`, ziele);
@@ -448,6 +452,25 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     expect((await einteilen(id, zwei.id, { teilnehmerIds: [a!] })).status).toBe(
       200,
     );
+  });
+
+  test("«verschieben» nimmt in einem Aufruf mit, wer in einem anderen Zimmer liegt", async () => {
+    const id = await frischesLager();
+    const eins = await neuesZimmer(id, { name: "Eins" });
+    const zwei = await neuesZimmer(id, { name: "Zwei" });
+    const a = await neuerTeilnehmer(id, "Anna");
+    await einteilen(id, eins.id, { teilnehmerIds: [a] });
+    const r = await einteilen(id, zwei.id, {
+      teilnehmerIds: [a],
+      personIds: [konten.team.id!],
+      verschieben: true,
+    });
+    expect([r.status, r.body.eingeteilt, r.body.belegt]).toEqual([200, 2, 2]);
+    const zeilen = await db
+      .select()
+      .from(schema.zimmerZuordnung)
+      .where(eq(schema.zimmerZuordnung.lagerId, id));
+    expect(zeilen.map((z) => z.zimmerId)).toEqual([zwei.id, zwei.id]);
   });
 
   test("die Datenbank hält die Einmaligkeit auch ohne die Route", async () => {

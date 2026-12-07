@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { SEED_MAX } from "../../lager/mischen.js";
 import { lagerZugriff, type LagerEnv } from "../../lager/policy.js";
@@ -87,6 +88,7 @@ export function erstelleSchichtplanRouten({ db }: { db: Db }) {
       .post(
         "/:id/schichtplan/dienste",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", dienstAnlegen),
         async (c) => {

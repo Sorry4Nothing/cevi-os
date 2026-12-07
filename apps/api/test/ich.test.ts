@@ -100,6 +100,8 @@ describe("GET /api/v1/ich", () => {
       pushAnmeldungen: true,
       pushTerminEntscheid: true,
       pushRaumEntscheid: true,
+      pushRaumAnfrage: true,
+      pushLadenBestellung: true,
       rollen: [{ stufeId: welt.stufeAId, typ: "leitung" }],
       // Die Rechte der Leitung: Standard der Stufenrolle, ohne zweiten Faktor sichtbar (#650)
       rechte: [
@@ -409,6 +411,27 @@ describe("Schalter pushTerminEntscheid und pushRaumEntscheid (#847)", () => {
         pushRaumEntscheid: false,
       });
       expect((await patchen({ pushTerminEntscheid: "ja" })).status).toBe(400);
+    },
+  );
+});
+
+describe("Schalter pushRaumAnfrage und pushLadenBestellung (#915)", () => {
+  test.each(["elternA", "leitendeA", "admin"] as const)(
+    "%s sieht beide, standardmässig an, und schaltet einen aus",
+    async (persona) => {
+      const konto = await legePersonaAn(welt, persona);
+      const stand = async () => {
+        const p = await (await ich(konto)).json();
+        return [p.pushRaumAnfrage, p.pushLadenBestellung];
+      };
+      expect(await stand()).toEqual([true, true]);
+      const antwort = await app.request("/api/v1/ich", {
+        method: "PATCH",
+        headers: { ...konto.headers, "content-type": "application/json" },
+        body: JSON.stringify({ pushLadenBestellung: false }),
+      });
+      expect(antwort.status).toBe(204);
+      expect(await stand()).toEqual([true, false]);
     },
   );
 });

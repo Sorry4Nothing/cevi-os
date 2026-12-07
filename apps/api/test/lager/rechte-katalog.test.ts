@@ -11,6 +11,7 @@ import {
 // Literale Listen aus dem Plan «Rechtekatalog und Standardmatrix» (Spalten Leitung, Team, Lesen), nie aus dem Katalog berechnet
 const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
   leitung: [
+    "start.lesen",
     "ressorts.lesen",
     "aufgaben.lesen_alle",
     "aufgaben.bearbeiten",
@@ -49,6 +50,7 @@ const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
     "verlauf.lesen",
   ],
   team: [
+    "start.lesen",
     "aufgaben.eigene",
     "zeitplan.lesen",
     "hoecks.team_lesen",
@@ -68,6 +70,7 @@ const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
     "dokumente.team_lesen",
   ],
   lesen: [
+    "start.lesen",
     "ressorts.lesen",
     "aufgaben.lesen_alle",
     "zeitplan.lesen",
@@ -92,8 +95,8 @@ const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
 };
 
 describe("Rechtekatalog", () => {
-  test("49 Rechte im Schema <bereich>.<aktion>, jedes mit Bedeutung", () => {
-    expect(LAGER_RECHTE).toHaveLength(49);
+  test("50 Rechte im Schema <bereich>.<aktion>, jedes mit Bedeutung", () => {
+    expect(LAGER_RECHTE).toHaveLength(50);
     for (const recht of LAGER_RECHTE) {
       expect(recht).toMatch(/^[a-z]+\.[a-z_]+$/);
       expect(RECHTE_KATALOG[recht].bedeutung.length).toBeGreaterThan(5);

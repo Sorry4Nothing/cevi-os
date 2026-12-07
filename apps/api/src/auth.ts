@@ -280,6 +280,16 @@ export function erstelleAuth(
           input: false,
           defaultValue: true,
         },
+        pushRaumAnfrage: {
+          type: "boolean",
+          input: false,
+          defaultValue: true,
+        },
+        pushLadenBestellung: {
+          type: "boolean",
+          input: false,
+          defaultValue: true,
+        },
         datenschutzGelesenAm: { type: "date", input: false, required: false },
       },
     },
