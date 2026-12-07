@@ -16340,11 +16340,11 @@ paths:
       operationId: holeLagerErwaehnungen
       summary: Eigene Erwähnungen auflisten
       description: |
-        Die Erwähnungen der anfragenden Person in diesem Lager, neueste zuerst (sortiert nach ID, absteigend). Es gibt kein eigenes Recht: Jedes Mitglied liest nur die eigenen. Eine Erwähnung erscheint nur, solange der Inhalt nicht gelöscht ist und die Person ihn nach den Sichtbarkeitsregeln des Ziels (Recht und Zeilenfilter wie im Änderungsfeed) noch sehen darf; die Seite kann deshalb kürzer sein als `limit`. Die Antwort nennt den Titel des Inhalts (bei einem Beschluss die erste Zeile), nie den übrigen Text.
+        Die Erwähnungen der anfragenden Person in diesem Lager, neueste zuerst (sortiert nach ID, absteigend). Es gibt kein eigenes Recht: Jedes Mitglied liest nur die eigenen. Eine Erwähnung erscheint nur, solange der Inhalt nicht gelöscht ist und die Person ihn nach den Sichtbarkeitsregeln des Ziels (Recht und Zeilenfilter) noch lesen darf, ein Pinnwand-Beitrag ausserdem nur in seinem Zeitfenster (ausser mit `pinnwand.bearbeiten`); das gilt auch für `anzahlOffen`, «erledigt» und «Als Aufgabe». Die Seite kann deshalb kürzer sein als `limit`. Die Antwort nennt den Titel des Inhalts (bei einem Beschluss die erste Zeile), nie den übrigen Text.
 
         Protokolle liegen im SharePoint und haben keine Erwähnungen; sie sind keine Inhaltsart.
 
-        Datenbanklast: eine Abfrage für die Seite, je vorkommender Inhaltsart zwei weitere (Sichtbarkeit, Titel), also höchstens neun.
+        Datenbanklast: eine Abfrage für die Seite, je vorkommender Inhaltsart zwei weitere (Sichtbarkeit, Titel), beim Pinnwand-Beitrag drei, also höchstens zehn.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Eingabe (400).
 

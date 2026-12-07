@@ -28,7 +28,7 @@ import { LagerAntwortFehler, type Tx } from "./sync.js";
 import { holeLagerTabelle } from "./tabellen.js";
 // Die Tabellen von Höck, Pinnwand und Protokoll melden sich beim Laden ihres Moduls im Register an; die Sichtbarkeit lesen wir von dort
 import "./hoecks.js";
-import "./pinnwand.js";
+import { lesbareBeitraege } from "./pinnwand.js";
 import "./protokolle.js";
 
 // Erwähnungen im Lager (#380). Ein Inhalt von Cevi OS (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) nennt eine Person mit der Marke «@{person:<id>}», die die App beim Auswählen einfügt. Der Server liest nur diese Marken und rät nie einen Namen. Protokolle liegen im SharePoint (#379): Ihren Text kennt Cevi OS nicht, sie haben keine Erwähnungen.
@@ -342,7 +342,7 @@ export type ErwaehnungAnsicht = {
   } | null;
 };
 
-// Titel der Inhalte, die die Person sehen darf (Recht und Zeilenfilter): Was gelöscht oder nicht sichtbar ist, fehlt. Je vorkommender Inhaltsart zwei Abfragen (Sichtbarkeit, Inhalte)
+// Titel der Inhalte, die die Person jetzt lesen darf (Recht, Zeilenfilter, bei der Pinnwand auch das Zeitfenster): Was gelöscht oder nicht lesbar ist, fehlt. Die eine Stelle dafür: Liste, Zahl der offenen und Benachrichtigungen. Je vorkommender Inhaltsart zwei Abfragen (Sichtbarkeit, Inhalte), bei der Pinnwand drei
 export async function titelDerInhalte(
   db: Db,
   zugriff: LagerZugriff,
@@ -354,8 +354,12 @@ export async function titelDerInhalte(
   }
   const titel = new Map<string, string>();
   for (const [typ, ids] of jeTyp) {
-    const sichtbar = await sichtbareIds(db, zugriff, typ, ids);
+    let sichtbar = await sichtbareIds(db, zugriff, typ, ids);
     if (sichtbar.size === 0) continue;
+    // Der Zeilenfilter des Änderungsfeeds kennt das Zeitfenster nicht
+    if (typ === "pinnwand") {
+      sichtbar = await lesbareBeitraege(db, zugriff, [...sichtbar]);
+    }
     for (const q of await QUELLEN[typ].laden(db, zugriff.lager.id, [
       ...sichtbar,
     ])) {
@@ -387,7 +391,7 @@ export async function zaehleOffene(db: Db, zugriff: LagerZugriff) {
   return zeilen.filter((z) => titel.has(z.quelleId)).length;
 }
 
-// Die eigenen Erwähnungen, neueste zuerst. Je Seite eine Abfrage für die Zeilen und je vorkommender Inhaltsart zwei (Inhalte, Sichtbarkeit): höchstens neun. Was gelöscht ist oder die Person nicht mehr sehen darf, fehlt (die Seite kann deshalb kürzer sein als das Limit; «naechster» zeigt, ob es weitergeht)
+// Die eigenen Erwähnungen, neueste zuerst. Je Seite eine Abfrage für die Zeilen und je vorkommender Inhaltsart zwei (Inhalte, Sichtbarkeit), bei der Pinnwand drei: höchstens zehn. Was gelöscht ist oder die Person nicht mehr sehen darf, fehlt (die Seite kann deshalb kürzer sein als das Limit; «naechster» zeigt, ob es weitergeht)
 export async function ladeErwaehnungen(
   db: Db,
   zugriff: LagerZugriff,

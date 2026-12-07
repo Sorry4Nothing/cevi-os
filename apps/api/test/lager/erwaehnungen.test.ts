@@ -686,6 +686,38 @@ describe("Liste, erledigt und Als Aufgabe", () => {
     expect(await sehen()).toBe(0);
   });
 
+  test("ein Pinnwand-Beitrag ausserhalb seines Zeitfensters fehlt in Liste, Zahl, «erledigt» und «Als Aufgabe»", async () => {
+    const lagerId = await neuesLager();
+    const id = await beitrag(lagerId, `${marke("team")} ${marke("leitung")}`);
+    await abgleichen("lagerleitung", lagerId, "pinnwand", id);
+    const liste = async (persona: LagerPersona) =>
+      (await anfrage(persona, "GET", `${L(lagerId)}/erwaehnungen`)).body;
+    const eigene = (await liste("team")).erwaehnungen[0].id;
+    const pfad = `${L(lagerId)}/erwaehnungen/${eigene}`;
+
+    for (const fenster of [
+      { sichtbarAb: new Date("2099-01-01T00:00:00Z"), sichtbarBis: null },
+      { sichtbarAb: null, sichtbarBis: new Date("2020-01-01T00:00:00Z") },
+    ]) {
+      await db
+        .update(schema.pinnwandBeitrag)
+        .set(fenster)
+        .where(eq(schema.pinnwandBeitrag.id, id));
+      expect(await liste("team")).toMatchObject({
+        erwaehnungen: [],
+        anzahlOffen: 0,
+      });
+      expect(
+        (await anfrage("team", "PATCH", pfad, { erledigt: true })).status,
+      ).toBe(404);
+      expect(
+        (await anfrage("team", "POST", `${pfad}/als-aufgabe`)).status,
+      ).toBe(404);
+      // Wer die Pinnwand bearbeitet, liest den Beitrag auch ausserhalb
+      expect((await liste("leitung")).anzahlOffen).toBe(1);
+    }
+  });
+
   test("die Benachrichtigung trägt den Titel, solange die Person den Inhalt lesen darf", async () => {
     const lagerId = await neuesLager();
     const id = await beitrag(lagerId, marke("team"));
