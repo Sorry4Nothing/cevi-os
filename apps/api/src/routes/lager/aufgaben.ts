@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { aufgabe } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   aendereAufgabe,
@@ -78,6 +79,7 @@ export function erstelleAufgabenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       .post(
         "/:id/aufgaben",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", aufgabeAnlegen),
         async (c) => {

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { bildUrlImLager } from "../../bild.js";
 import type { Db } from "../../db/client.js";
 import { einkaufArtikel, einkaufVorschlag, user } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   artikelAendern,
@@ -127,6 +128,7 @@ export function erstelleEinkaufRouten({ db }: { db: Db }) {
       .post(
         "/:id/einkauf",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", artikelAnlegen),
         async (c) => {

@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { diensttausch } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   entscheideTausch,
@@ -119,6 +120,7 @@ export function erstelleDiensttauschRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       .post(
         "/:id/diensttausch",
         anfragen,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", tauschAnlegen),
         async (c) => {
