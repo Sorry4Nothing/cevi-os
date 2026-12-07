@@ -11407,6 +11407,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -11443,6 +11444,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426":
@@ -11750,6 +11753,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -11788,6 +11792,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426":
@@ -12003,6 +12009,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -12041,6 +12048,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426":
@@ -15537,6 +15546,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - *a2
         - *a3
       requestBody:
@@ -15561,6 +15571,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426": *a8
@@ -15796,6 +15808,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -15832,6 +15845,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426":
@@ -16102,6 +16117,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -16138,6 +16154,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426":
