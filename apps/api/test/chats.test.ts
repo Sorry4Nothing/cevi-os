@@ -696,8 +696,8 @@ describe("Einzelchat", () => {
     );
 
     const leitung = [
-      { id: sl.id as string, name: "SL A", ceviName: null },
-      { id: zweite.id as string, name: "SL A", ceviName: null },
+      { id: sl.id as string, name: "SL A", ceviName: null, bildUrl: null },
+      { id: zweite.id as string, name: "SL A", ceviName: null, bildUrl: null },
     ].sort((a, b) => a.id.localeCompare(b.id));
     const vonEltern = await chatsVon(eltern);
     // Gruppenchat zuerst, dann der eigene Einzelchat; der des anderen Elternteils fehlt
@@ -709,6 +709,7 @@ describe("Einzelchat", () => {
       id: eltern.id,
       name: "Eltern A",
       ceviName: null,
+      bildUrl: null,
     });
     expect(vonEltern[1].stufenleitung).toEqual(leitung);
 
@@ -734,7 +735,7 @@ describe("Einzelchat", () => {
       .set({ deaktiviertAm: new Date(), banned: true })
       .where(eq(schema.user.id, zweite.id as string));
     expect(await leser()).toEqual([
-      { id: sl.id, name: "SL A", ceviName: null },
+      { id: sl.id, name: "SL A", ceviName: null, bildUrl: null },
     ]);
   });
 
