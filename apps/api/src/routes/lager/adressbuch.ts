@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { adressbuchKontakt, auditLog } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   kontaktAendern,
@@ -67,6 +68,7 @@ export function erstelleAdressbuchRouten({ db }: { db: Db }) {
     .post(
       "/:id/adressbuch",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", kontaktAnlegen),
       async (c) => {

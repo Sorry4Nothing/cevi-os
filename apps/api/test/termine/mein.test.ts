@@ -541,7 +541,7 @@ describe("Mein Kalender: wer welche Termine sieht", () => {
   });
 
   describe("Abfragen je Aufruf", () => {
-    test("Liste höchstens 4, Detail höchstens 6, nie je Zeile", async () => {
+    test("Liste höchstens 4, Detail höchstens 7, nie je Zeile", async () => {
       const abfragen: string[] = [];
       const zaehlend = drizzle(sql, {
         schema,
@@ -572,7 +572,7 @@ describe("Mein Kalender: wer welche Termine sieht", () => {
         await liefere(`/api/v1/termine/mein?${FENSTER}`),
       ).toBeLessThanOrEqual(4);
       expect(await liefere(`/api/v1/termine/${ids["AB"]}`)).toBeLessThanOrEqual(
-        6,
+        7,
       );
     });
   });

@@ -5407,6 +5407,7 @@ paths:
 
         Statuscodes: 201 Nachricht angelegt; 400 ungültige Eingabe (Text leer nach dem Trimmen, länger als 2000 Zeichen, enthält NUL, unbekannte Felder, `programmId` nicht zulässig); 401; 403 Passwortwechsel offen; 404 kein Mitglied oder Chat unbekannt; 426; 429 Limit überschritten.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - $ref: "#/components/parameters/ChatPfadId"
       requestBody:
@@ -5430,6 +5431,14 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "409":
+          description: Mit `Idempotency-Key`, solange die erste Anfrage läuft (code `IN_BEARBEITUNG`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10812,6 +10821,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -10847,6 +10857,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11949,6 +11961,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -11985,6 +11998,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12455,6 +12470,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -12498,6 +12514,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12703,6 +12721,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -12746,6 +12765,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13153,6 +13174,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -13189,6 +13211,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13382,6 +13406,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -13418,6 +13443,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13552,6 +13579,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -13588,6 +13616,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16486,6 +16516,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -16528,6 +16559,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17454,6 +17487,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -17490,6 +17524,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17499,6 +17535,8 @@ paths:
       operationId: importiereLagerTeilnehmer
       summary: Teilnehmende aus eingefügtem Text importieren
       description: |
+        Mit `Idempotency-Key` merkt sich der Server beim Übernehmen nur die Zahl: Die Wiederholung antwortet mit `angelegt` und leeren Listen (`neu`, `fehler`, `doppelt`). Eine Vorschau (`uebernehmen: false`) wird nicht gemerkt.
+
         Braucht das Recht `teilnehmer.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen). Höchstens 10 Importe je Konto, Lager und Minute (429).
 
         Der Text stammt aus dem Einfügen aus einer Tabellenkalkulation: eine Person je Zeile, Spalten Vorname, Nachname, Stufe, Cevi-Name (die letzten beiden freiwillig), getrennt durch Tab; kommt kein Tab vor, durch Semikolon. Eine Kopfzeile `Vorname`, `Nachname` wird übersprungen, leere Zeilen auch. Zeilen mit Fehlern (`ZU_WENIG_SPALTEN`, `ZU_VIELE_SPALTEN`, `VORNAME_FEHLT`, `NACHNAME_FEHLT`, `ZU_LANG`, `STEUERZEICHEN`) kommen mit ihrer Zeilennummer in `fehler`; die übrigen werden trotzdem gelesen. Dieselbe Person (Vorname, Nachname und Stufe ohne Beachtung der Gross- und Kleinschreibung) legt der Import nicht doppelt an: `doppelt` nennt die Zeile und den Grund (`vorhanden` im Lager, `im_text` weiter oben im Text).
@@ -17511,6 +17549,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -17547,6 +17586,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17968,6 +18009,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -18004,6 +18046,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18199,7 +18243,7 @@ paths:
       description: |
         Braucht das Recht `einteilung.bearbeiten` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen). Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch und kommt in den Änderungsfeed.
 
-        Sammeloperation: höchstens 200 Teilnehmende und Mitglieder je Anfrage (`teilnehmerIds`, `personIds`, zusammen mindestens eine, ohne Doppelte). Wer schon in diesem Zimmer liegt, bleibt unberührt. Eine Person oder teilnehmende Person liegt in höchstens einem Zimmer: Liegt jemand schon in einem anderen, antwortet die Route mit 409 `SCHON_EINGETEILT` und den IDs und schreibt nichts. Mehr Personen als Plätze ist erlaubt; die Antwort meldet `belegt`, `plaetze` und `ueberbelegt` als Warnung.
+        Sammeloperation: höchstens 200 Teilnehmende und Mitglieder je Anfrage (`teilnehmerIds`, `personIds`, zusammen mindestens eine, ohne Doppelte). Wer schon in diesem Zimmer liegt, bleibt unberührt. Eine Person oder teilnehmende Person liegt in höchstens einem Zimmer: Liegt jemand schon in einem anderen, antwortet die Route mit 409 `SCHON_EINGETEILT` und den IDs und schreibt nichts. Mit `verschieben: true` nimmt sie diese Personen stattdessen in derselben Transaktion aus ihrem bisherigen Zimmer (Verschieben in einem Aufruf). Mehr Personen als Plätze ist erlaubt; die Antwort meldet `belegt`, `plaetze` und `ueberbelegt` als Warnung.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -18227,7 +18271,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LagerZimmerZuordnung"
+              $ref: "#/components/schemas/LagerZimmerEinteilen"
       responses:
         "200":
           description: Wie viele neu eingeteilt wurden und die Belegung des Zimmers.
@@ -18396,6 +18440,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -18432,6 +18477,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18664,14 +18711,15 @@ paths:
       description: |
         Braucht das Recht `einteilung.bearbeiten` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen). Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
 
-        Genau eines von `personId` (aktives Mitglied des Lagers) und `teilnehmerId` (Teilnehmender dieses Lagers). Eine Person oder ein Teilnehmender sitzt in dieser Richtung in höchstens einer Fahrt, auch nicht zugleich als Fahrer und Mitfahrende (409 `BEREITS_IN_FAHRT` mit der `fahrtId` der Fahrt). Mehr Mitfahrende als Plätze sind nur eine Warnung: Die Antwort meldet `ueberbelegt`.
+        Entweder genau eines von `personId` (aktives Mitglied des Lagers) und `teilnehmerId` (Teilnehmender dieses Lagers) oder Listen (`personIds`, `teilnehmerIds`, zusammen 1 bis 200, ohne Doppelte). Die Liste gilt ganz oder gar nicht; wer schon in dieser Fahrt mitfährt, bleibt unberührt. Mit `verschieben: true` wechselt, wer in dieser Richtung in einer anderen Fahrt mitfährt, in derselben Transaktion hierher. Wer in dieser Richtung selbst fährt, bleibt auch dann dort (409): Den Fahrer ändert `PATCH` an der Fahrt. Eine Person oder ein Teilnehmender sitzt in dieser Richtung in höchstens einer Fahrt, auch nicht zugleich als Fahrer und Mitfahrende (409 `BEREITS_IN_FAHRT` mit der `fahrtId` der Fahrt). Mehr Mitfahrende als Plätze sind nur eine Warnung: Die Antwort meldet `ueberbelegt`.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 201 bei Erfolg. 400 bei ungültiger Eingabe, `KEIN_MITGLIED` und `TEILNEHMER_UNBEKANNT`. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager oder unbekannter Fahrt. 409 bei `LAGER_GESCHLOSSEN` und `BEREITS_IN_FAHRT`.
+        Statuscodes: 201 bei Erfolg mit einer Person, 200 mit Listen. 400 bei ungültiger Eingabe, `KEIN_MITGLIED` und `TEILNEHMER_UNBEKANNT`. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager oder unbekannter Fahrt. 409 bei `LAGER_GESCHLOSSEN` und `BEREITS_IN_FAHRT`.
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -18694,6 +18742,12 @@ paths:
             schema:
               $ref: "#/components/schemas/LagerFahrtMitfahrerAnlegen"
       responses:
+        "200":
+          description: Bei Listen, wie viele neu mitfahren und die Belegung der Fahrt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LagerFahrtEingeteilt"
         "201":
           description: Die neue Mitfahrt mit der Belegung der Fahrt.
           content:
@@ -18715,6 +18769,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18837,6 +18893,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -18873,6 +18930,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19224,6 +19283,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -19260,6 +19320,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19582,6 +19644,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -19618,6 +19681,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20447,6 +20512,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -20490,6 +20556,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20570,6 +20638,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -20613,6 +20682,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20838,6 +20909,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -20877,6 +20949,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21244,6 +21318,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -21280,6 +21355,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21481,6 +21558,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -21517,6 +21595,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21746,6 +21826,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -21782,6 +21863,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21978,6 +22061,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -22014,6 +22098,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22556,6 +22642,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -22592,6 +22679,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22849,6 +22938,7 @@ paths:
       tags:
         - Lager
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - name: id
           in: path
@@ -22885,6 +22975,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24007,6 +24099,7 @@ paths:
       tags:
         - Termine
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
       requestBody:
         required: true
@@ -24033,6 +24126,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24929,6 +25024,7 @@ paths:
       tags:
         - Termine
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/AppVersion"
         - $ref: "#/components/parameters/RaumId"
       requestBody:
@@ -24954,6 +25050,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RaumAnfrageKonflikt409"
+        "422":
+          $ref: "#/components/responses/IdempotenzKonflikt422"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -37316,6 +37414,27 @@ components:
           items:
             type: string
             format: uuid
+    LagerZimmerEinteilen:
+      description: "Wie `LagerZimmerZuordnung` (1 bis 200 Einträge, ohne Doppelte), dazu `verschieben`."
+      type: object
+      additionalProperties: false
+      properties:
+        teilnehmerIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        personIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        verschieben:
+          description: Wer in einem anderen Zimmer liegt, kommt mit, statt 409 `SCHON_EINGETEILT`.
+          type: boolean
+          default: false
     LagerZimmerEingeteilt:
       description: "Ergebnis des Einteilens mit der Belegung des Zimmers (Warnung bei Überbelegung)."
       type: object
@@ -37495,7 +37614,7 @@ components:
           type: [string, "null"]
           maxLength: 2048
     LagerFahrtMitfahrerAnlegen:
-      description: "Genau eines von `personId` und `teilnehmerId`."
+      description: "Entweder genau eines von `personId` und `teilnehmerId` oder die Listen `personIds` und `teilnehmerIds` (zusammen 1 bis 200, ohne Doppelte)."
       type: object
       additionalProperties: false
       properties:
@@ -37505,6 +37624,39 @@ components:
         teilnehmerId:
           type: string
           format: uuid
+        personIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        teilnehmerIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        verschieben:
+          description: Wer in dieser Richtung in einer anderen Fahrt mitfährt, wechselt hierher, statt 409 `BEREITS_IN_FAHRT`.
+          type: boolean
+          default: false
+    LagerFahrtEingeteilt:
+      description: "Ergebnis der Sammel-Zuordnung mit der Belegung der Fahrt (Warnung bei Überbelegung)."
+      type: object
+      additionalProperties: false
+      required: [eingeteilt, belegt, plaetze, ueberbelegt]
+      properties:
+        eingeteilt:
+          description: "Wie viele neu mitfahren (wer schon in der Fahrt sass, zählt nicht)."
+          type: integer
+          minimum: 0
+        belegt:
+          type: integer
+          minimum: 0
+        plaetze:
+          type: [integer, "null"]
+        ueberbelegt:
+          type: boolean
     LagerFahrtMitfahrender:
       description: "Eine Mitfahrt in einer Fahrt: eine Person des Lagers oder ein Teilnehmender."
       type: object
@@ -46256,7 +46408,7 @@ components:
       in: header
       required: false
       description: |
-        Optionaler Schlüssel, mit dem die App eine Anlage nach einem Netzfehler sicher wiederholen darf (#873): eine UUID oder 16 bis 64 Zeichen aus `A-Z`, `a-z`, `0-9`, `_` und `-` (sonst 400). Er gilt je Person, Methode mit Pfad und Schlüssel, 24 Stunden lang.
+        Optionaler Schlüssel, mit dem die App eine Anlage nach einem Netzfehler sicher wiederholen darf (#873): eine UUID oder 16 bis 64 Zeichen aus `A-Z`, `a-z`, `0-9`, `_` und `-` (sonst 400). Er gilt je Person, Methode mit Pfad und Schlüssel, 24 Stunden lang. Gemerkte Antworten gehen mit dem Konto und mit dem Lager. Anonyme Meldungen (`/lager/{id}/eingang`) nehmen ihn nicht: Sonst stünde die Person beim Rückfragecode.
         Die erste Anfrage läuft wie ohne Schlüssel; der Server merkt sich den Hash des Körpers und nur eine Antwort 2xx (Status und Körper; ist der Körper über 16 000 Zeichen lang, nur seine `id`). Jede andere Antwort bleibt nicht stehen: Eine Wiederholung führt die Route dann neu aus.
         Eine Wiederholung mit demselben Schlüssel und demselben Körper (Byte für Byte) gibt die gespeicherte Antwort zurück, ohne die Route noch einmal auszuführen: Nichts wird doppelt angelegt, kein Push geht doppelt. Die Rechte prüft der Server wie sonst vor der Wiederholung; ein Entscheid über eine Raumanfrage prüft sie erst in der Route, seine Wiederholung gibt das Ergebnis auch nach einem Wechsel der Rechte zurück.
         Derselbe Schlüssel mit anderem Körper ist 422 `IDEMPOTENZ_KONFLIKT`. Läuft die erste Anfrage noch, ist eine Wiederholung 409 `IN_BEARBEITUNG`: Die App fragt nach kurzer Zeit noch einmal.

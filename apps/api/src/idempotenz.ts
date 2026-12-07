@@ -38,7 +38,11 @@ function gespeicherteAntwort(text: string): unknown {
 }
 
 // Optionaler Kopf «Idempotency-Key» für Direktanlagen der Apps (#873). Hinter der Policy der Route einhängen (Rechte zuerst), vor der Prüfung des Körpers. Ohne Kopf ändert sich nichts. Mit Kopf: Der erste Aufruf beansprucht den Schlüssel (Person, Methode mit Pfad, Schlüssel) mit dem Hash des Körpers und führt die Route aus; nur eine Antwort 2xx bleibt stehen, sonst fällt der Anspruch weg und eine Wiederholung führt die Route neu aus. Eine Wiederholung mit gleichem Körper bekommt die gespeicherte Antwort, ohne dass die Route noch einmal läuft; mit anderem Körper 422 IDEMPOTENZ_KONFLIKT; solange die erste läuft, 409 IN_BEARBEITUNG
-export function idempotenzSchluessel(db: Db) {
+// «merken» kürzt eine Antwort, bevor sie stehen bleibt (grosse oder datenreiche Antworten); undefined heisst: nicht merken, die Route legt nichts an
+export function idempotenzSchluessel(
+  db: Db,
+  merken?: (antwort: unknown) => unknown,
+) {
   return createMiddleware<{ Variables: { person: { id: string } } }>(
     async (c, next) => {
       const schluessel = c.req.header("Idempotency-Key");
@@ -89,14 +93,21 @@ export function idempotenzSchluessel(db: Db) {
       try {
         await next();
         if (c.res.status >= 200 && c.res.status < 300) {
-          await db
-            .update(idempotenz)
-            .set({
-              status: c.res.status,
-              antwort: gespeicherteAntwort(await c.res.clone().text()),
-            })
-            .where(wo);
-          gespeichert = true;
+          let text = await c.res.clone().text();
+          if (merken) {
+            const kurz = merken(JSON.parse(text));
+            text = kurz === undefined ? "" : JSON.stringify(kurz);
+          }
+          if (!merken || text) {
+            await db
+              .update(idempotenz)
+              .set({
+                status: c.res.status,
+                antwort: gespeicherteAntwort(text),
+              })
+              .where(wo);
+            gespeichert = true;
+          }
         }
       } finally {
         if (!gespeichert) {

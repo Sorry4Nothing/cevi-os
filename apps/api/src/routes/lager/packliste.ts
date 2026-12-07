@@ -8,6 +8,7 @@ import {
   packlisteEigen,
   packlistePunkt,
 } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   EIGENE_MAX,
@@ -111,6 +112,7 @@ export function erstellePacklisteRouten({ db }: { db: Db }) {
     .post(
       "/:id/packliste/punkte",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", punktAnlegen),
       async (c) => {
@@ -227,6 +229,7 @@ export function erstellePacklisteRouten({ db }: { db: Db }) {
     .post(
       "/:id/packliste/eigene",
       abhaken,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", eigenAnlegen),
       async (c) => {

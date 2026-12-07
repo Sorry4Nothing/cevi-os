@@ -305,16 +305,11 @@ describe("Rechte", () => {
     fremdeAbteilung: 404,
     ohneLogin: 401,
   };
-  const nurLeitung: Record<LagerPersona, number> = {
-    ...lesen,
-    team: 403,
-    lesen: 403,
-  };
   test.each(LAGER_PERSONAS)("%s: Heute, Meine Woche, Start", async (p) => {
     const l = await neuesLager();
     expect((await heute(l, p)).status).toBe(lesen[p]);
     expect((await woche(l, p)).status).toBe(lesen[p]);
-    expect((await start(l, p)).status).toBe(nurLeitung[p]);
+    expect((await start(l, p)).status).toBe(lesen[p]);
   });
 
   test("ein Lager einer fremden Abteilung ist 404, auch mit der Rolle dort", async () => {

@@ -36,7 +36,7 @@ const ERLAUBT: Record<string, [number, number, number, number, string]> = {
   "website-formulare.js": [0, 0, 1, 0, "ansage"],
   "anlass-anmeldungen.js": [3, 1, 0, 1, "zustand+dauerhaft+ansage"],
   "anlass-felder.js": [2, 1, 0, 2, "entscheidung+dauerhaft+absenden+ansage"],
-  "anlass-gemeinsam.js": [0, 1, 0, 0, "feld"],
+  "anlass-gemeinsam.js": [0, 2, 0, 0, "feld"],
   "anwesenheit.js": [1, 0, 0, 1, "dauerhaft"],
   "befehlspalette.js": [1, 1, 1, 0, "zustand+ansage"],
   "bildwahl.js": [2, 1, 0, 1, "zustand"],
