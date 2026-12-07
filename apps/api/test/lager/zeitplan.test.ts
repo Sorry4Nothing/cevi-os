@@ -652,11 +652,18 @@ describe("Lagertage und Tagesabschnitte", () => {
       leiter(),
       "PATCH",
       `${Z(l)}/tagesabschnitte/${a2.body.id}`,
-      { version: 1, name: "Abend", reihenfolge: 5, zeit: "18:00" },
+      {
+        version: 1,
+        name: "Abend",
+        reihenfolge: 5,
+        zeit: "18:00",
+        ende: "22:00",
+      },
     );
     expect(ok.body).toMatchObject({
       name: "Abend",
       reihenfolge: 5,
+      ende: "22:00",
       version: 2,
     });
     for (let i = 0; i < 10; i++) {

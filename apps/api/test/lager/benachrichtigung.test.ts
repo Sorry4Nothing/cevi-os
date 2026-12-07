@@ -510,6 +510,7 @@ describe("GET und POST /api/v1/lager/{id}/benachrichtigungen", () => {
       art: "frist",
       objektTyp: "aufgabe",
       objektId: expect.any(String),
+      titel: null,
       gelesen: false,
       erstelltAm: expect.any(String),
     });

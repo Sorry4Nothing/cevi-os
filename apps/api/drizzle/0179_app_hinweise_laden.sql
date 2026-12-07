@@ -1,5 +1,5 @@
 -- Schalter für die Pushes «Neue Raumanfrage» und «Bestellung bereit», Bemerkung zur Bestellung und Ort und Zeit je Übergabeart (#915); alles additiv mit Vorgaben.
--- Rückweg: drizzle/rueckweg/0178_app_hinweise_laden.sql
+-- Rückweg: drizzle/rueckweg/0179_app_hinweise_laden.sql
 ALTER TABLE "user" ADD COLUMN "push_raum_anfrage" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "user" ADD COLUMN "push_laden_bestellung" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "laden_bestellung" ADD COLUMN "bemerkung" text;--> statement-breakpoint

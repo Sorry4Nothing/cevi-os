@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { bildUrlImLager } from "../bild.js";
@@ -13,6 +13,8 @@ import {
   pinnwandEmpfaenger,
   pinnwandGesehen,
   ressort,
+  umfrage,
+  umfrageStimme,
   user,
 } from "../db/schema.js";
 import { dateiAnsicht, ladeSichtbareDatei } from "./datei.js";
@@ -21,6 +23,7 @@ import { benachrichtige, type Zustellung } from "./benachrichtigung.js";
 import { lehneAb, registriereOperation } from "./operationen.js";
 import { darf, type LagerZugriff } from "./policy.js";
 import { ladeRollenRechte } from "./rechte.js";
+import type { LagerRecht } from "./rechte-katalog.js";
 import { ladeReaktionen, ladeUmfragen } from "./umfragen.js";
 import {
   aendereZeile,
@@ -374,6 +377,22 @@ export async function benachrichtigeUeberBeitrag(
   e: EmpfaengerEingabe,
   ausgeloestVon: string,
 ) {
+  return benachrichtige(tx, {
+    lagerId,
+    empfaengerIds: await gemeinteMitglieder(tx, lagerId, e, ["pinnwand.lesen"]),
+    art: "pinnwand_wichtig",
+    objekt: { typ: "pinnwand_beitrag", id: beitragId },
+    ausgeloestVon,
+  });
+}
+
+// Die aktiven Mitglieder, die ein Beitrag mit diesen Empfängern meint und die alle genannten Rechte haben
+async function gemeinteMitglieder(
+  tx: Db | Tx,
+  lagerId: string,
+  e: EmpfaengerEingabe,
+  noetig: LagerRecht[],
+) {
   const mitglieder = await tx
     .select({
       id: lagerMitglied.personId,
@@ -381,7 +400,8 @@ export async function benachrichtigeUeberBeitrag(
       ressortId: lagerMitglied.ressortId,
     })
     .from(lagerMitglied)
-    .where(eq(lagerMitglied.lagerId, lagerId));
+    .innerJoin(user, eq(user.id, lagerMitglied.personId))
+    .where(and(eq(lagerMitglied.lagerId, lagerId), isNull(user.deaktiviertAm)));
   // Wer zu den genannten Ressorts (Leitung, Stellvertretung, Zuordnung) und Gruppen gehört, wie in der Sicht (empfaengerPasst); je eine Abfrage, nur wenn der Beitrag sie nennt
   const ausZielen = new Set<string>();
   if (e.ressortIds.length > 0) {
@@ -425,27 +445,91 @@ export async function benachrichtigeUeberBeitrag(
       e.personen.includes(m.id) ||
       ausZielen.has(m.id),
   );
-  // Das Recht je Rolle einmal (höchstens drei Abfragen)
-  const darfLesen = new Map<string, boolean>();
+  // Die Rechte je Rolle einmal (höchstens drei Abfragen)
+  const erlaubt = new Map<string, boolean>();
   for (const rolle of new Set(passend.map((m) => m.rolle))) {
-    darfLesen.set(
+    const rechte =
+      rolle === "lagerleitung"
+        ? undefined
+        : await ladeRollenRechte(tx, lagerId, rolle);
+    erlaubt.set(
       rolle,
-      rolle === "lagerleitung" ||
-        darf(
-          { rolle, rechte: await ladeRollenRechte(tx, lagerId, rolle) },
-          "pinnwand.lesen",
-        ),
+      noetig.every((r) => darf({ rolle, rechte }, r)),
     );
   }
-  return benachrichtige(tx, {
-    lagerId,
-    empfaengerIds: passend
-      .filter((m) => darfLesen.get(m.rolle))
-      .map((m) => m.id),
-    art: "pinnwand_wichtig",
-    objekt: { typ: "pinnwand_beitrag", id: beitragId },
-    ausgeloestVon,
-  });
+  return passend.filter((m) => erlaubt.get(m.rolle)).map((m) => m.id);
+}
+
+// Welche der Beiträge die Person jetzt lesen darf (wie GET /pinnwand/{id}: wer bearbeiten darf, auch ausserhalb des Zeitfensters)
+export async function lesbareBeitraege(
+  db: Db,
+  zugriff: LagerZugriff,
+  ids: string[],
+) {
+  const zeilen = await db
+    .select({ id: pinnwandBeitrag.id })
+    .from(pinnwandBeitrag)
+    .where(
+      and(
+        eq(pinnwandBeitrag.lagerId, zugriff.lager.id),
+        inArray(pinnwandBeitrag.id, ids),
+        lesbar(zugriff, true),
+      ),
+    );
+  return new Set(zeilen.map((z) => z.id));
+}
+
+// Die neueste offene Umfrage, die die Person jetzt auf der Pinnwand sieht (Start, #919): nur Zahlen, nie Namen. «berechtigte»: wer vom Beitrag gemeint ist und abstimmen darf, dazu wer schon abgestimmt hat (damit nie mehr teilnehmen als berechtigt sind)
+export async function ladeOffeneUmfrage(db: Db, zugriff: LagerZugriff) {
+  const lagerId = zugriff.lager.id;
+  const [z] = await db
+    .select({
+      beitragId: pinnwandBeitrag.id,
+      umfrageId: umfrage.id,
+      titel: pinnwandBeitrag.titel,
+    })
+    .from(umfrage)
+    .innerJoin(
+      pinnwandBeitrag,
+      and(
+        eq(pinnwandBeitrag.lagerId, umfrage.lagerId),
+        eq(pinnwandBeitrag.id, umfrage.beitragId),
+      ),
+    )
+    .where(
+      and(
+        eq(umfrage.lagerId, lagerId),
+        eq(umfrage.geschlossen, false),
+        sql`(${umfrage.schliesstAm} is null or ${umfrage.schliesstAm} > now())`,
+        lesbar(zugriff),
+      ),
+    )
+    .orderBy(desc(sql`coalesce(${B.ab}, ${B.erstellt})`), desc(B.id))
+    .limit(1);
+  if (!z) return null;
+  const [stimmen, gemeint] = await Promise.all([
+    db
+      .selectDistinct({ id: umfrageStimme.personId })
+      .from(umfrageStimme)
+      .where(
+        and(
+          eq(umfrageStimme.lagerId, lagerId),
+          eq(umfrageStimme.umfrageId, z.umfrageId),
+        ),
+      ),
+    ladeEmpfaenger(db, z.beitragId).then((e) =>
+      gemeinteMitglieder(db, lagerId, e, [
+        "pinnwand.lesen",
+        "interaktion.schreiben",
+      ]),
+    ),
+  ]);
+  return {
+    beitragId: z.beitragId,
+    titel: z.titel,
+    teilnehmende: stimmen.length,
+    berechtigte: new Set([...gemeint, ...stimmen.map((s) => s.id)]).size,
+  };
 }
 
 // Eine Seite Beiträge in einer Abfrage mit Zeilenfilter (Zeitfenster und Empfänger), Name der Autorin oder des Autors und den Empfängern als Teilabfragen; dazu eine Abfrage für die Dateien der ganzen Seite. Reihenfolge: Angeheftete zuerst, dann nach Sichtbarkeitsbeginn (ohne: Erstellung), neueste zuerst
@@ -668,7 +752,7 @@ export async function ladeBeitragZeile(
 }
 
 // Die Empfänger des Beitrags für die Entscheidung über den Push
-export async function ladeEmpfaenger(tx: Tx, beitragId: string) {
+export async function ladeEmpfaenger(tx: Db | Tx, beitragId: string) {
   const zeilen = await tx
     .select({
       rolle: pinnwandEmpfaenger.rolle,
