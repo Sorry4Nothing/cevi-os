@@ -5211,6 +5211,53 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
+  /api/v1/neuigkeiten:
+    get:
+      operationId: holeNeuigkeiten
+      summary: Was ist neu (Zahlen für Marken)
+      tags:
+        - Benachrichtigungen
+      description: |
+        Sammelroute für die Marken der Apps (#915): nur Zahlen und Lager-IDs, nie Namen, Titel oder Inhalte. Jede Zahl folgt derselben Bedingung wie die Liste dahinter. Für jede angemeldete Person, immer nur die eigenen Sachen.
+
+        Ein Teil fehlt, wenn sein Bereich gesperrt ist (Informationssperre) oder die Person nicht zuständig ist:
+
+        - `chat`: wie `anzahl` in `GET /api/v1/chats/ungelesen`.
+        - `anlaesse.offeneAnmeldungen`: Anlässe in «Mein Kalender» (`GET /api/v1/termine/mein`) mit offener Anmeldung, bei denen weder die Person noch eines ihrer Kinder angemeldet ist.
+        - `anfragen.entschieden`: Entscheide anderer zu eigenen Raumanfragen und Terminvorschlägen nach `anfragenSeit`. Der Server merkt sich nicht, was gesehen ist: Ohne `anfragenSeit` fehlt der Teil.
+        - `anfragenEntscheiden.offen`: nur für Zuständige, wie die Liste `GET /api/v1/raeume/anfragen/offen` (Terminvorschläge entscheidet die Abteilungsleitung im Web).
+        - `laden.bereit`: eigene Bestellungen im Stand «bereit».
+        - `lager`: ungelesene Benachrichtigungen je Lager nach Bereich; die Summe gleicht `GET /api/v1/lager/{id}/benachrichtigungen/ungelesen`. Lager ohne Neues fehlen. Einen Chat je Lager gibt es nicht.
+
+        Statuscodes: 200 Erfolg; 400 bei ungültiger Eingabe; 401 nicht angemeldet oder Konto deaktiviert; 403 Konto muss zuerst das Passwort ändern; 423 bei Sperre «alles»; 426 App zu alt.
+
+        Datenbanklast: eine feste Zahl gebündelter Abfragen je Aufruf, keine je Zeile.
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+        - name: anfragenSeit
+          in: query
+          required: false
+          description: Wann die Person «Meine Anfragen» zuletzt gesehen hat.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Die Zahlen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Neuigkeiten"
+        "400":
+          $ref: "#/components/responses/UngueltigeEingabe400"
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet401"
+        "403":
+          $ref: "#/components/responses/KeineBerechtigung403"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/ZuVieleAnfragen429"
   /api/v1/chats/ungelesen:
     get:
       operationId: zaehleUngeleseneChatNachrichten
@@ -25886,7 +25933,7 @@ paths:
       operationId: holeLaden
       summary: Lädeli lesen
       description: |
-        Für jede angemeldete Person: alle Artikel der eigenen Abteilung in der Reihenfolge des Ladens (auch nicht verfügbare, mit `verfuegbar: false`), die Übergabearten, die Grenzen für eine Bestellung und die Regeln und Texte der Abteilung (`einstellungen`, #642). Die Website fragt es einmal beim Öffnen des Ladens, auch um zu erkennen, ob jemand angemeldet ist: Ohne Sitzung antwortet es 401, und der Laden zeigt sich nur zum Ansehen.
+        Für jede angemeldete Person: alle Artikel der eigenen Abteilung in der Reihenfolge des Ladens (auch nicht verfügbare, mit `verfuegbar: false`), die Übergabearten, die Grenzen für eine Bestellung und die Regeln und Texte der Abteilung (`einstellungen`, #642). Für die Apps (#915): `einstellungen.aktiv` und Ort und Zeit je Übergabeart (`uebergabeDetails`). Die Website fragt es einmal beim Öffnen des Ladens, auch um zu erkennen, ob jemand angemeldet ist: Ohne Sitzung antwortet es 401, und der Laden zeigt sich nur zum Ansehen.
 
         Statuscodes: 200 bei Erfolg. 401 ohne gültige Sitzung oder bei deaktiviertem Konto. 403, wenn noch ein Passwortwechsel aussteht.
 
@@ -28472,6 +28519,8 @@ components:
         - pushProgramme
         - pushTerminEntscheid
         - pushRaumEntscheid
+        - pushRaumAnfrage
+        - pushLadenBestellung
         - abteilungsleitung
         - entwickler
         - zweiterFaktor
@@ -28542,6 +28591,12 @@ components:
         pushRaumEntscheid:
           type: boolean
           description: Push «Entscheid zu deiner Raumanfrage» (`raum_entscheid`) an die anfragende Person.
+        pushRaumAnfrage:
+          type: boolean
+          description: Push «Neue Raumanfrage» (`raum_anfrage`) an die Entscheidenden (#915). Für alle sichtbar; wirkt nur, wo die Person entscheidet (`raumAnfragenEntscheiden`).
+        pushLadenBestellung:
+          type: boolean
+          description: Push «Deine Bestellung ist bereit» (`laden_bestellung`) an die bestellende Person (#915).
         abteilungsleitung:
           type: boolean
           description: Ob das Konto zur Abteilungsleitung gehört (es steht in `abteilungsleitung_person`). Ersetzt das Feld `admin`, das es nicht mehr gibt, ohne Alias. Die Apps und die Verwaltung lesen die Rolle hier; `role` von better-auth gibt es nicht mehr.
@@ -28630,6 +28685,10 @@ components:
         pushTerminEntscheid:
           type: boolean
         pushRaumEntscheid:
+          type: boolean
+        pushRaumAnfrage:
+          type: boolean
+        pushLadenBestellung:
           type: boolean
         telefon:
           type:
@@ -32694,10 +32753,11 @@ components:
         - `lager_aufgabe`, `lager_erwaehnung`, `lager_pinnwand`, `lager_eingang`, `lager_einteilung`, `lager_anwesenheit`: Pushes des Lagers, siehe `LagerPushTyp`. Empfänger: aktive Mitglieder des Lagers. Schalter: je Art in `PUT /api/v1/ich/lager-benachrichtigungen`. Titel fest je Art, Text der Lagertitel.
         - `termin_vorschlag`: neuer Terminvorschlag (`POST /api/v1/termin-vorschlaege`). Empfänger: die aktiven Konten der Abteilungsleitung. `id`: ID des Vorschlags. Kanal `termine`. Kein Schalter. Titel «Neuer Terminvorschlag», fester Text.
         - `termin_entscheid`: Vorschlag freigegeben oder abgelehnt (`POST /api/v1/admin/termin-vorschlaege/{id}/entscheid`). Empfänger: die vorschlagende Person, wenn ihr Konto aktiv ist. `id`: ID des Vorschlags. Kanal `termine`. Schalter `pushTerminEntscheid`. Titel «Entscheid zu deinem Terminvorschlag», fester Text je Entscheid.
-        - `raum_anfrage`: neue Raumanfrage (`POST /api/v1/raeume/{id}/anfragen`). Empfänger: die aktiven Konten mit dem Team-Tag des Raums; hat der Raum kein Team, die aktiven Konten der Abteilungsleitung. `id`: ID der Anfrage. Kanal `raeume`. Kein Schalter. Titel «Neue Raumanfrage», fester Text, nie Raum, Name oder Zweck.
+        - `raum_anfrage`: neue Raumanfrage (`POST /api/v1/raeume/{id}/anfragen`). Empfänger: die aktiven Konten mit dem Team-Tag des Raums; hat der Raum kein Team, die aktiven Konten der Abteilungsleitung. `id`: ID der Anfrage. Kanal `raeume`. Schalter `pushRaumAnfrage`. Titel «Neue Raumanfrage», fester Text, nie Raum, Name oder Zweck.
         - `raum_entscheid`: Raumanfrage angenommen oder abgelehnt (`POST /api/v1/raeume/anfragen/{id}/entscheid`). Empfänger: die anfragende Person, wenn ihr Konto aktiv ist. `id`: ID der Anfrage. Kanal `raeume`. Schalter `pushRaumEntscheid`. Titel «Entscheid zu deiner Raumanfrage», fester Text je Entscheid.
+        - `laden_bestellung`: Bestellung im Lädeli auf «bereit» gesetzt (`POST /api/v1/admin/laden/bestellungen/{id}/status`). Empfänger: die bestellende Person, wenn ihr Konto aktiv ist, auch wenn sie den Stand selbst setzt. `id`: ID der Bestellung. Kanal `laden`. Schalter `pushLadenBestellung`. Titel «Deine Bestellung ist bereit», fester Text, nie Artikel, Betrag oder Übergabe.
 
-        Die Schalter `pushChat`, `pushProgramme`, `pushAnmeldungen`, `pushTerminEntscheid` und `pushRaumEntscheid` setzt die Person mit `PATCH /api/v1/ich`. Ein Test gleicht die Liste mit `PUSH_KANAL` in `apps/api/src/push.ts` ab.
+        Die Schalter `pushChat`, `pushProgramme`, `pushAnmeldungen`, `pushTerminEntscheid`, `pushRaumEntscheid`, `pushRaumAnfrage` und `pushLadenBestellung` setzt die Person mit `PATCH /api/v1/ich`. Ein Test gleicht die Liste mit `PUSH_KANAL` in `apps/api/src/push.ts` ab.
       enum:
         - chat
         - programm
@@ -32713,6 +32773,7 @@ components:
         - termin_entscheid
         - raum_anfrage
         - raum_entscheid
+        - laden_bestellung
     LagerPushTyp:
       type: string
       description: |
@@ -43925,6 +43986,93 @@ components:
           type: integer
           minimum: 0
           maximum: 9999
+    Neuigkeiten:
+      type: object
+      description: Nur Zahlen; ein Teil, den die Person nicht sehen darf, fehlt.
+      properties:
+        chat:
+          type: integer
+          minimum: 0
+        anlaesse:
+          type: object
+          required: [offeneAnmeldungen]
+          properties:
+            offeneAnmeldungen:
+              type: integer
+              minimum: 0
+        anfragen:
+          type: object
+          required: [entschieden]
+          properties:
+            entschieden:
+              type: integer
+              minimum: 0
+        anfragenEntscheiden:
+          type: object
+          required: [offen]
+          properties:
+            offen:
+              type: integer
+              minimum: 0
+        laden:
+          type: object
+          required: [bereit]
+          properties:
+            bereit:
+              type: integer
+              minimum: 0
+        lager:
+          type: array
+          items:
+            type: object
+            required:
+              - lagerId
+              - aufgaben
+              - erwaehnungen
+              - pinnwand
+              - eingang
+              - einteilung
+            properties:
+              lagerId:
+                type: string
+                format: uuid
+              aufgaben:
+                type: integer
+                minimum: 0
+              erwaehnungen:
+                type: integer
+                minimum: 0
+              pinnwand:
+                type: integer
+                minimum: 0
+              eingang:
+                type: integer
+                minimum: 0
+              einteilung:
+                type: integer
+                minimum: 0
+                description: Diensttausch und Anwesenheit.
+    LadenUebergabeDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - art
+        - ort
+        - zeit
+      properties:
+        art:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Eine der Übergabearten.
+        ort:
+          type: string
+          maxLength: 80
+          description: Leer ohne Angabe.
+        zeit:
+          type: string
+          maxLength: 80
+          description: Freier Text, zum Beispiel «Samstags, 17 Uhr»; leer ohne Angabe.
     LadenAnsicht:
       type: object
       required:
@@ -43963,8 +44111,21 @@ components:
             offeneBestellungen:
               type: integer
               description: Höchstens so viele offene oder bereitgestellte Bestellungen je Person (Vorgabe 5, einstellbar 1 bis 20).
+        uebergabeDetails:
+          type: array
+          description: Ort und Zeit je Übergabeart (#915), in der Reihenfolge der Arten; eine Art ohne Angaben fehlt.
+          items:
+            $ref: "#/components/schemas/LadenUebergabeDetail"
         einstellungen:
-          $ref: "#/components/schemas/LadenEinstellungOeffentlich"
+          allOf:
+            - $ref: "#/components/schemas/LadenEinstellungOeffentlich"
+            - type: object
+              required:
+                - aktiv
+              properties:
+                aktiv:
+                  type: boolean
+                  description: Ob die Abteilung ein Lädeli führt, also mindestens einen Artikel hat. Bei `false` blendet die App den Reiter aus.
     LadenBestellPosition:
       type: object
       required:
@@ -44013,6 +44174,11 @@ components:
           $ref: "#/components/schemas/LadenStatus"
         uebergabe:
           type: string
+        bemerkung:
+          type:
+            - string
+            - "null"
+          description: Freiwillige Bemerkung der bestellenden Person (#915).
         summeRappen:
           type: integer
           minimum: 0
@@ -44123,6 +44289,10 @@ components:
           minLength: 1
           maxLength: 80
           description: Eine der Übergabearten aus `GET /api/v1/laden`.
+        bemerkung:
+          type: string
+          maxLength: 200
+          description: Freiwillig (#915); leer gilt als keine. Die Abteilung sieht sie bei der Bestellung.
         erwarteteSummeRappen:
           type: integer
           minimum: 0
@@ -44388,8 +44558,14 @@ components:
         - type: object
           required:
             - uebergabearten
+            - uebergabeDetails
             - vorgaben
           properties:
+            uebergabeDetails:
+              type: array
+              maxItems: 5
+              items:
+                $ref: "#/components/schemas/LadenUebergabeDetail"
             uebergabearten:
               type: array
               minItems: 1
@@ -44414,6 +44590,12 @@ components:
             minLength: 1
             maxLength: 80
           description: Ohne Doppelte; ohne eigene Einstellung gilt «Abholung im Lädeli».
+        uebergabeDetails:
+          type: array
+          maxItems: 5
+          description: Ersetzt Ort und Zeit aller Arten (#915); Einträge ohne passende Übergabeart oder ohne Angabe fallen weg.
+          items:
+            $ref: "#/components/schemas/LadenUebergabeDetail"
         bestellenOffen:
           type: boolean
         schnellDazu:

@@ -55,6 +55,10 @@ export function kindInZielgruppe(sicht: Sichtbarkeit, stufeId: string) {
   );
 }
 
+// Die Person selbst oder eines ihrer Kinder ist angemeldet. Braucht anlass im FROM
+export const angemeldetSql = (userId: string) =>
+  sql<boolean>`exists (select 1 from anlass_anmeldung as m where m.anlass_id = ${anlass.id} and m.status = 'angemeldet' and ((m.kind_id is null and m.user_id = ${userId}) or m.kind_id in (select ke.kind_id from kind_zugang as ke where ke.user_id = ${userId})))`;
+
 export type AnlassInfo = {
   id: string;
   anmeldeschluss: Date | null;
@@ -76,7 +80,7 @@ export async function ladeAnlassInfos(
       id: anlass.id,
       anmeldeschluss: anlass.frist,
       anmeldungOffen: anmeldungOffenSql,
-      angemeldet: sql<boolean>`exists (select 1 from anlass_anmeldung as m where m.anlass_id = ${anlass.id} and m.status = 'angemeldet' and ((m.kind_id is null and m.user_id = ${person.id}) or m.kind_id in (select ke.kind_id from kind_zugang as ke where ke.user_id = ${person.id})))`,
+      angemeldet: angemeldetSql(person.id),
     })
     .from(anlass)
     .innerJoin(programm, eq(programm.id, anlass.programmId))

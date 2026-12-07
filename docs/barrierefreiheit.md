@@ -2130,3 +2130,21 @@ Im Seiteneditor (Website → Seite) stehen «<Baustein> bearbeiten», «<Baustei
 Test: `apps/api/test/admin-fluss.test.ts` (breit: Bereich im gegebenen Element, kein Verlaufseintrag, Schliessen ohne Schritt im Verlauf; schmal: Seite mit Verlaufseintrag; die drei Aufrufer übergeben die linke Spalte; kein festes Panel mehr). Im Browser (Chromium, Playwright, statische Attrappe mit den Stilen der Verwaltung, zwei Spalten wie im Editor und `seitenblatt` aus `dom.js` mit 11 Demo-Feldern): 1440 × 900 Spalten 887 und 400 px, Bereich 871 px breit links, Vorschau rechts oben; 2560 × 1440 Bereich 1100 px breit, Vorschau rechts; Fokus im ersten Feld, Rand des Bereichs 4 px unter dem Spaltenanfang; Tab durch die Felder 6 bis 11: jedes Feld endet über der haftenden Leiste; Eingabe, Escape: Zeile «Änderungen verwerfen?» mit Fokus auf «Weiter bearbeiten», «Verwerfen» schliesst, Fokus zurück auf «Bearbeiten», sichtbar. 1000 × 800: Seite im Fluss mit Verlaufseintrag, Editor verborgen, Schliessen gibt den Fokus an «Bearbeiten».
 
 **Nicht geprüft:** der echte Editor mit API und Datenbank (lokal nicht gestartet, die Attrappe ersetzt ihn), der Feldeditor des Bausteins «Formular» in der neuen Breite, Bildschirmleser, Safari und Firefox, erzwungene Farben, dunkles Schema im Browser (nur Tokens).
+
+## 109. Verwaltung: Lädeli mit Bemerkung zur Bestellung und Ort und Zeit der Übergabe (#915)
+
+Die Bestellkarten (Lädeli → Bestellungen) zeigen unter der Übergabe die Bemerkung der Person. In den Einstellungen (Lädeli → Einstellungen, Abschnitt «Übergabe») steht unter den Übergabearten je Art eine Feldgruppe mit «Ort (optional)» und «Zeit (optional)».
+
+### Prüfpunkte
+
+- [ ] **109.1** Die Bemerkung beginnt mit dem Wort «Bemerkung:», steht in normaler Textfarbe (nicht nur leise), bricht lange Wörter um und behält Zeilenumbrüche. Ohne Bemerkung fehlt die Zeile.
+- [ ] **109.2** Je Übergabeart ein `fieldset` mit dem Namen der Art als `legend`; die Felder haben sichtbare Beschriftung über dem Feld und eine Hilfe mit Beispiel.
+- [ ] **109.3** Tippen im Feld «Übergabearten» baut die Gruppen darunter neu, ohne den Fokus zu verschieben; beim Umbenennen einer Zeile bleiben Ort und Zeit stehen.
+- [ ] **109.4** Änderungen an Ort oder Zeit zeigen die Speicherleiste; «Verwerfen» stellt den gespeicherten Stand her; die Vorschau nennt Ort und Zeit der ersten Art.
+- [ ] **109.5** Breite wie die Nachbarfelder, bei 320 px und 200 % ohne Querrollen, Farben aus den Tokens, hell und dunkel.
+
+### Stand der Prüfung (#915)
+
+Geprüft: Typecheck, Lint und die Tests der API in der CI.
+
+**Nicht geprüft:** im Browser (die API braucht die Datenbank, lokal nicht gestartet), Bildschirmleser, Tastatur, Zoom 200 % und 400 %, Handy, dunkles Schema.

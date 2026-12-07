@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Db } from "../../db/client.js";
+import type { Fcm } from "../../push.js";
 import type { Person } from "../../rechte.js";
 import { erstelleAdminLadenRouten } from "./admin.js";
 import { erstelleBestellRouten } from "./bestellungen.js";
@@ -8,8 +9,8 @@ import { erstelleBestellRouten } from "./bestellungen.js";
 // Website und Apps nutzen dieselben Routen: /laden (lesen), /laden/bestellungen (bestellen, eigene ansehen, stornieren), /admin/laden/* (Verwaltung).
 export type LadenEnv = { Variables: { person: Person } };
 
-export function erstelleLadenRouten({ db }: { db: Db }) {
+export function erstelleLadenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
   return new Hono<LadenEnv>()
     .route("/", erstelleBestellRouten({ db }))
-    .route("/", erstelleAdminLadenRouten({ db }));
+    .route("/", erstelleAdminLadenRouten({ db, fcm }));
 }

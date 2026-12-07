@@ -17,6 +17,7 @@ describe("Vorgaben im Browser und im Server sind dieselben", () => {
       ...EINSTELLUNG_VORGABE,
     };
     delete server.uebergabearten;
+    delete server.uebergabeDetails;
     expect(laden.EINSTELLUNG).toEqual(server);
   });
 });

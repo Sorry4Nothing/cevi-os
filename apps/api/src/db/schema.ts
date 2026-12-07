@@ -115,6 +115,10 @@ export const user = pgTable(
       .notNull()
       .default(true),
     pushRaumEntscheid: boolean("push_raum_entscheid").notNull().default(true),
+    pushRaumAnfrage: boolean("push_raum_anfrage").notNull().default(true),
+    pushLadenBestellung: boolean("push_laden_bestellung")
+      .notNull()
+      .default(true),
     datenschutzGelesenAm: zeitpunkt("datenschutz_gelesen_am"),
   },
   (t) => [

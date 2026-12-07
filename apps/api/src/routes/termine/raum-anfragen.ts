@@ -7,6 +7,7 @@ import { auditLog, raum, raumBuchung, user } from "../../db/schema.js";
 import { eingabe } from "../../eingabe.js";
 import { idempotenzSchluessel } from "../../idempotenz.js";
 import type { Fcm } from "../../push.js";
+import type { Person } from "../../rechte.js";
 import { ladeRaum } from "../../termine/raum.js";
 import {
   anfrageSchema,
@@ -63,6 +64,19 @@ const ansicht = (z: Zeile, raumName: string) => ({
   entschiedenAm: z.entschiedenAm,
   erstelltAm: z.erstelltAm,
 });
+
+// Die offenen Anfragen, über die die Person entscheidet, ohne ihre eigenen; auch für die Zahl in GET /neuigkeiten. Braucht raum im FROM
+export const offeneZumEntscheid = (
+  person: Person,
+  sicht: Awaited<ReturnType<typeof raeumeMit>>,
+) =>
+  and(
+    eq(raum.abteilungId, person.abteilungId),
+    eq(raumBuchung.status, "angefragt"),
+    gt(raumBuchung.ende, sql`now()`),
+    sql`${raumBuchung.userId} <> ${person.id}`,
+    raumBedingung(sicht),
+  );
 
 export function erstelleRaumAnfragenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
   // shortcut: Zähler im Arbeitsspeicher, ein Neustart setzt ihn zurück und mehrere Instanzen zählen getrennt; in die Datenbank, sobald die API auf mehr als einer Instanz läuft
@@ -131,11 +145,7 @@ export function erstelleRaumAnfragenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
             .innerJoin(user, eq(user.id, raumBuchung.userId))
             .where(
               and(
-                eq(raum.abteilungId, person.abteilungId),
-                eq(raumBuchung.status, "angefragt"),
-                gt(raumBuchung.ende, sql`now()`),
-                sql`${raumBuchung.userId} <> ${person.id}`,
-                raumBedingung(sicht),
+                offeneZumEntscheid(person, sicht),
                 nach ? gt(raumBuchung.id, nach) : undefined,
               ),
             )

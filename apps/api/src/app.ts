@@ -82,6 +82,7 @@ import type { OrtssucheHolen } from "./ortssuche/index.js";
 import { erstelleLagerRouten } from "./routes/lager/index.js";
 import { erstelleIcalRoute } from "./routes/termine/ical.js";
 import { erstelleLadenRouten } from "./routes/laden/index.js";
+import { erstelleNeuigkeitenRouten } from "./routes/neuigkeiten.js";
 import { erstelleFotoRouten } from "./routes/fotos/index.js";
 import type { FotoQuelle } from "./fotos/quelle.js";
 import { erstelleTermineRouten } from "./routes/termine/index.js";
@@ -382,7 +383,8 @@ export function erstelleApp({
       // Termine (Epic #430): Einstieg bei /api/v1, die Module tragen den vollen Pfad (routes/termine/index.ts)
       .route("/api/v1", erstelleTermineRouten({ db, fcm, ceviDb, outlook }))
       // Lädeli (#566): Laden, Bestellungen und ihre Verwaltung
-      .route("/api/v1", erstelleLadenRouten({ db }))
+      .route("/api/v1", erstelleLadenRouten({ db, fcm }))
+      .route("/api/v1/neuigkeiten", erstelleNeuigkeitenRouten({ db, schalter }))
       // Fotos aus Flickr (#690): nur angemeldet; die Verwaltung erbt den zweiten Faktor
       .route("/api/v1/fotos", fotoRouten.oeffentlich)
       .route("/api/v1/admin/fotos", fotoRouten.verwaltung)

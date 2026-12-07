@@ -12,6 +12,7 @@ export type Push = {
     | "programm"
     | "mitteilung"
     | "plattform"
+    | "laden_bestellung"
     | LagerPushTyp
     | TerminePushTyp;
   id: string;
@@ -62,6 +63,8 @@ export const PUSH_KANAL: Record<Push["typ"], string> = {
   mitteilung: "mitteilungen",
   // Informationssperre (#425) an die Entwickler: data.id ist die ID des Schalters; der Text nennt nur den Bereich
   plattform: "mitteilungen",
+  // Bestellung im Lädeli bereit zur Übergabe (laden/push.ts): data.id ist die ID der Bestellung
+  laden_bestellung: "laden",
   lager_aufgabe: "lager_aufgaben",
   lager_erwaehnung: "lager_mitteilungen",
   lager_pinnwand: "lager_mitteilungen",

@@ -529,6 +529,24 @@ describe("Ablauf: anfragen, entscheiden, Push", () => {
     expect(fcmAttrappe.nachrichten).toEqual([]);
   });
 
+  test("Schalter pushRaumAnfrage aus (#915): diese Person bekommt keinen Push, das übrige Team schon", async () => {
+    const raum = await neuerRaum();
+    const tokenA = await token(leitungA);
+    const tokenB = await token(leitungB);
+    const setze = (an: boolean) =>
+      aufruf(leitungA, "PATCH", "/api/v1/ich", { pushRaumAnfrage: an });
+    expect((await setze(false)).status).toBe(204);
+    try {
+      fcmAttrappe.zuruecksetzen();
+      expect((await anfragen(eltern, raum)).status).toBe(201);
+      const gesendet = JSON.stringify(fcmAttrappe.nachrichten);
+      expect(gesendet).toContain(tokenB);
+      expect(gesendet).not.toContain(tokenA);
+    } finally {
+      await setze(true);
+    }
+  });
+
   test("ein Ausfall von FCM ändert den Entscheid nicht", async () => {
     const raum = await neuerRaum();
     await token(eltern);

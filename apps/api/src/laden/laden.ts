@@ -22,8 +22,10 @@ export const OBERGRENZE = { menge: 99, positionen: 50, offene: 20 } as const;
 export const MAX_MINDESTBESTELLUNG_RAPPEN = 1_000_000;
 
 // Die Einstellungen der Abteilung (#642). Alles, was eine Abteilung am Lädeli selbst bestimmen will und sonst im Code stünde. Texte mit der Vorgabe «» sind optional; die übrigen Vorgaben sind die Texte und Regeln, die das Lädeli vor #642 fest hatte
+export type UebergabeDetail = { art: string; ort: string; zeit: string };
 export type LadenEinstellung = {
   uebergabearten: string[];
+  uebergabeDetails: UebergabeDetail[];
   bestellenOffen: boolean;
   schnellDazu: boolean;
   preiseOeffentlich: boolean;
@@ -40,6 +42,7 @@ export type LadenEinstellung = {
 };
 export const EINSTELLUNG_VORGABE: LadenEinstellung = {
   uebergabearten: UEBERGABE_VORGABE,
+  uebergabeDetails: [],
   bestellenOffen: true,
   schnellDazu: true,
   preiseOeffentlich: true,
@@ -212,6 +215,22 @@ const freierText = (max: number) =>
     .trim()
     .max(max)
     .refine((s) => !/\p{Cc}/u.test(s.replace(/\n/g, "")));
+// Eine Zeile, auch leer
+const zeile = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((s) => !/\p{Cc}/u.test(s));
+// Je Übergabeart höchstens ein Eintrag, in der Reihenfolge der Arten; ohne Ort und Zeit keiner
+export const passendeDetails = (
+  arten: string[],
+  details: UebergabeDetail[],
+): UebergabeDetail[] =>
+  arten.flatMap((art) => {
+    const d = details.find((e) => e.art === art);
+    return d && (d.ort || d.zeit) ? [{ art, ort: d.ort, zeit: d.zeit }] : [];
+  });
 // Ohne Schlüssel bleibt der Wert, wie er ist
 export const einstellungSchema = z.strictObject({
   uebergabearten: z
@@ -219,6 +238,17 @@ export const einstellungSchema = z.strictObject({
     .min(1)
     .max(MAX_UEBERGABEARTEN)
     .refine(eindeutig)
+    .optional(),
+  // Ersetzt die Angaben ganz; Einträge ohne passende Übergabeart fallen beim Speichern weg
+  uebergabeDetails: z
+    .array(
+      z.strictObject({
+        art: text(80),
+        ort: zeile(80),
+        zeit: zeile(80),
+      }),
+    )
+    .max(MAX_UEBERGABEARTEN)
     .optional(),
   bestellenOffen: z.boolean().optional(),
   schnellDazu: z.boolean().optional(),
@@ -254,6 +284,8 @@ export const bestellenSchema = z.strictObject({
     .min(1)
     .max(OBERGRENZE.positionen),
   uebergabe: text(80),
+  // Freiwillig, nur für die Abteilung; leer gilt als keine
+  bemerkung: freierText(200).optional(),
   // Die Summe, die die Person gesehen hat: Weicht sie ab (ein Preis hat sich geändert), entsteht keine Bestellung
   erwarteteSummeRappen: z.number().int().min(0).optional(),
 });
@@ -312,6 +344,7 @@ export async function ladeEinstellung(
   const v = EINSTELLUNG_VORGABE;
   return {
     uebergabearten: z.uebergabearten,
+    uebergabeDetails: passendeDetails(z.uebergabearten, z.uebergabeDetails),
     bestellenOffen: z.bestellenOffen,
     schnellDazu: z.schnellDazu,
     preiseOeffentlich: z.preiseOeffentlich,
@@ -341,6 +374,7 @@ export function einstellungZeile(e: LadenEinstellung) {
     e[feld] === EINSTELLUNG_VORGABE[feld] ? null : e[feld];
   return {
     uebergabearten: e.uebergabearten,
+    uebergabeDetails: passendeDetails(e.uebergabearten, e.uebergabeDetails),
     bestellenOffen: e.bestellenOffen,
     schnellDazu: e.schnellDazu,
     preiseOeffentlich: e.preiseOeffentlich,
@@ -357,11 +391,12 @@ export function einstellungZeile(e: LadenEinstellung) {
   };
 }
 
-// Was die Website und die Apps von den Einstellungen sehen: alles; die Übergabearten stehen schon eigens in der Antwort
+// Was die Website und die Apps von den Einstellungen sehen: alles; die Übergabearten und ihre Angaben stehen eigens in der Antwort
 export const oeffentlicheEinstellung = (e: LadenEinstellung) => {
   const rest: Partial<LadenEinstellung> = { ...e };
   delete rest.uebergabearten;
-  return rest as Omit<LadenEinstellung, "uebergabearten">;
+  delete rest.uebergabeDetails;
+  return rest as Omit<LadenEinstellung, "uebergabearten" | "uebergabeDetails">;
 };
 
 // Die Meldung bei zu kleiner Bestellung; «CHF 20.–»
