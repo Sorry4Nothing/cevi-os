@@ -138,6 +138,21 @@ export const IN_WARTUNG = {
     "Dieser Bereich ist in Wartung. Ansehen geht, Ändern ist vorübergehend nicht möglich.",
 } as const;
 
+// `bereich` ist der des Schalters, der traf: der Bereich selbst oder «alles» (BE-04)
+export const gesperrt = (bereich: SchalterBereich) => ({
+  ...GESPERRT,
+  bereich,
+});
+
+export const inWartung = (
+  wartung: Pick<Schalter, "bereich" | "hinweis" | "ende">,
+) => ({
+  ...IN_WARTUNG,
+  bereich: wartung.bereich,
+  hinweis: wartung.hinweis,
+  ende: wartung.ende?.toISOString() ?? null,
+});
+
 // Hinter personAusSitzung. Ohne aktiven Schalter kostet sie nichts
 export function erstelleSchalterPruefung({
   zustand,
@@ -150,8 +165,9 @@ export function erstelleSchalterPruefung({
       const person = c.get("person");
       const bereich = bereichVon(c.req.path);
       // Die Sperre gilt für jede Anfrage des Bereichs, auch für die Abteilungsleitung und für lesende; nur /api/v1/plattform (oben) bleibt offen
-      if (zustand.trifft(person.abteilungId, bereich, "sperre")) {
-        return c.json(GESPERRT, 423);
+      const sperre = zustand.trifft(person.abteilungId, bereich, "sperre");
+      if (sperre) {
+        return c.json(gesperrt(sperre.bereich), 423);
       }
       const wartung = zustand.trifft(person.abteilungId, bereich, "wartung");
       if (
@@ -160,14 +176,13 @@ export function erstelleSchalterPruefung({
         // Abteilungsleitung und Entwickler arbeiten weiter (die Verwaltung bleibt erreichbar)
         !siehtAlles(person)
       ) {
-        return c.json(
-          {
-            ...IN_WARTUNG,
-            hinweis: wartung.hinweis,
-            ende: wartung.ende?.toISOString() ?? null,
-          },
-          503,
+        // Die übrigen Bereiche mit Wartung oder Sperre: Fehlt einer, geht er normal
+        const betroffen = zustand.vonAbteilung(person.abteilungId);
+        const weitereBereiche = BEREICHE.filter(
+          (b) =>
+            b !== wartung.bereich && betroffen.some((e) => e.bereich === b),
         );
+        return c.json({ ...inWartung(wartung), weitereBereiche }, 503);
       }
       await next();
     },
@@ -178,7 +193,8 @@ export function erstelleSchalterPruefung({
 export function erstelleSperrePruefungOhnePerson(zustand: SchalterZustand) {
   return createMiddleware(async (c, next) => {
     if (zustand.gesperrtIrgendwo(["website", "alles"])) {
-      return c.json(GESPERRT, 423);
+      // Ohne Person bleibt offen, welcher Schalter traf: Die Antwort nennt nur den Bereich der Route
+      return c.json(gesperrt("website"), 423);
     }
     await next();
   });

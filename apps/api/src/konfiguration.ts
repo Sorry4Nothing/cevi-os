@@ -104,6 +104,9 @@ const ceviDbUrl = (nurHttps: boolean) =>
 const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   APP_MIN_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/),
+  // Freiwillig: Adresse der App im Store, steht im 426 für den Weg zum Update
+  STORE_URL_ANDROID: freiwillig(z.url({ protocol: /^https$/ })),
+  STORE_URL_IOS: freiwillig(z.url({ protocol: /^https$/ })),
   PORT: z.coerce.number().int().min(1).max(65535),
   // Beide liest better-auth selbst aus der Umgebung; hier nur geprüft, damit der Start ohne sie scheitert
   BETTER_AUTH_SECRET: z.string().min(32),
