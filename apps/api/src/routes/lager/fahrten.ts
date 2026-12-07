@@ -1,9 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { fahrt, fahrtMitfahrer, teilnehmer } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   bestehendeFahrt,
@@ -11,7 +12,6 @@ import {
   fahrtAnlegen,
   fahrtAnsicht,
   type FahrtFehler,
-  istAktivesMitglied,
   ladeFahrten,
   ladeOhneFahrt,
   listeAbfrage,
@@ -20,6 +20,7 @@ import {
   ohneFahrtAbfrage,
   pruefeFahrt,
   siehtAlleFahrten,
+  sindAktiveMitglieder,
   versionAbfrage,
 } from "../../lager/fahrten.js";
 import { lagerZugriff, type LagerEnv } from "../../lager/policy.js";
@@ -27,7 +28,9 @@ import { sperreLager } from "../../lager/ressorts.js";
 import {
   aendereZeile,
   legeZeileAn,
+  legeZeilenAn,
   loescheZeile,
+  loescheZeilen,
   type Tx,
 } from "../../lager/sync.js";
 
@@ -81,7 +84,7 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
     richtung: "hin" | "rueck",
     personId: string,
   ): Promise<Ablehnung | undefined> {
-    if (!(await istAktivesMitglied(tx, lagerId, abteilungId, personId))) {
+    if (!(await sindAktiveMitglieder(tx, lagerId, abteilungId, [personId]))) {
       return { fehler: "KEIN_MITGLIED" };
     }
     const da = await bestehendeFahrt(tx, lagerId, richtung, { personId });
@@ -114,6 +117,7 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
       .post(
         "/:id/fahrten",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", fahrtAnlegen),
         async (c) => {
@@ -286,16 +290,22 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
           return c.body(null, 204);
         },
       )
+      // Eine Person (personId oder teilnehmerId) oder mehrere (personIds, teilnehmerIds) in einer Transaktion: alle oder keine. Mit «verschieben» wechselt, wer in dieser Richtung anderswo mitfährt; wer dort fährt, bleibt (409), denn den Fahrer ändert nur die Fahrt selbst
       .post(
         "/:id/fahrten/:fahrtId/mitfahrer",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", fahrtPfad),
         eingabe("json", mitfahrerAnlegen),
         async (c) => {
           const lagerId = c.get("lager").lager.id;
           const person = c.get("person");
           const fahrtId = c.req.valid("param").fahrtId;
-          const { personId, teilnehmerId } = c.req.valid("json");
+          const b = c.req.valid("json");
+          const liste = !!(b.personIds ?? b.teilnehmerIds);
+          const personIds = b.personIds ?? (b.personId ? [b.personId] : []);
+          const teilnehmerIds =
+            b.teilnehmerIds ?? (b.teilnehmerId ? [b.teilnehmerId] : []);
           try {
             const ergebnis = await db.transaction(async (tx) => {
               await sperreLager(tx, lagerId);
@@ -304,47 +314,93 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
                 .from(fahrt)
                 .where(and(eq(fahrt.id, fahrtId), eq(fahrt.lagerId, lagerId)));
               if (!f) throw new HTTPException(404);
-              if (personId) {
-                if (
-                  !(await istAktivesMitglied(
-                    tx,
-                    lagerId,
-                    person.abteilungId,
-                    personId,
-                  ))
-                ) {
-                  return { fehler: "KEIN_MITGLIED" } as const;
-                }
-              } else {
-                const [t] = await tx
+              if (
+                !(await sindAktiveMitglieder(
+                  tx,
+                  lagerId,
+                  person.abteilungId,
+                  personIds,
+                ))
+              ) {
+                return { fehler: "KEIN_MITGLIED" } as const;
+              }
+              if (teilnehmerIds.length > 0) {
+                const da = await tx
                   .select({ id: teilnehmer.id })
                   .from(teilnehmer)
                   .where(
                     and(
                       eq(teilnehmer.lagerId, lagerId),
-                      eq(teilnehmer.id, teilnehmerId!),
+                      inArray(teilnehmer.id, teilnehmerIds),
                     ),
                   );
-                if (!t) return { fehler: "TEILNEHMER_UNBEKANNT" } as const;
+                if (da.length !== teilnehmerIds.length) {
+                  return { fehler: "TEILNEHMER_UNBEKANNT" } as const;
+                }
               }
-              const da = await bestehendeFahrt(
-                tx,
-                lagerId,
-                f.richtung,
-                personId ? { personId } : { teilnehmerId: teilnehmerId! },
+              if (personIds.length > 0) {
+                const [faehrt] = await tx
+                  .select({ id: fahrt.id })
+                  .from(fahrt)
+                  .where(
+                    and(
+                      eq(fahrt.lagerId, lagerId),
+                      eq(fahrt.richtung, f.richtung),
+                      inArray(fahrt.fahrerPersonId, personIds),
+                    ),
+                  )
+                  .limit(1);
+                if (faehrt) return { bereitsIn: faehrt.id };
+              }
+              const sitzen = await tx
+                .select()
+                .from(fahrtMitfahrer)
+                .where(
+                  and(
+                    eq(fahrtMitfahrer.lagerId, lagerId),
+                    eq(fahrtMitfahrer.richtung, f.richtung),
+                    or(
+                      personIds.length > 0
+                        ? inArray(fahrtMitfahrer.personId, personIds)
+                        : undefined,
+                      teilnehmerIds.length > 0
+                        ? inArray(fahrtMitfahrer.teilnehmerId, teilnehmerIds)
+                        : undefined,
+                    ),
+                  ),
+                );
+              const woanders = sitzen.filter((m) => m.fahrtId !== fahrtId);
+              // Die einzelne Zuteilung meldet auch «sitzt schon in dieser Fahrt»; die Liste übergeht das (wie beim Zimmer)
+              const sperrt =
+                (b.verschieben ? undefined : woanders[0]) ??
+                (liste ? undefined : sitzen.find((m) => m.fahrtId === fahrtId));
+              if (sperrt) return { bereitsIn: sperrt.fahrtId };
+              const k = { lagerId, personId: person.id };
+              await loescheZeilen(tx, fahrtMitfahrer, k, {
+                ids: woanders.map((m) => m.id),
+              });
+              const bleibt = new Set(
+                sitzen
+                  .filter((m) => m.fahrtId === fahrtId)
+                  .map((m) => m.teilnehmerId ?? m.personId),
               );
-              if (da) return { bereitsIn: da };
-              const neu = await legeZeileAn(
-                tx,
-                fahrtMitfahrer,
-                { lagerId, personId: person.id },
-                {
-                  fahrtId,
-                  richtung: f.richtung,
-                  personId: personId ?? null,
-                  teilnehmerId: teilnehmerId ?? null,
-                },
-              );
+              const werte = { fahrtId, richtung: f.richtung };
+              const neu = await legeZeilenAn(tx, fahrtMitfahrer, k, [
+                ...personIds
+                  .filter((id) => !bleibt.has(id))
+                  .map((personId) => ({
+                    ...werte,
+                    personId,
+                    teilnehmerId: null,
+                  })),
+                ...teilnehmerIds
+                  .filter((id) => !bleibt.has(id))
+                  .map((teilnehmerId) => ({
+                    ...werte,
+                    personId: null,
+                    teilnehmerId,
+                  })),
+              ]);
               // Belegung nach dem Eintragen: eine Zählung
               const [n] = await tx
                 .select({ n: sql<number>`count(*)::int` })
@@ -361,16 +417,19 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
               const [body, status] = antwortFuer(ergebnis as Ablehnung);
               return c.json(body, status);
             }
+            const belegung = {
+              belegt: ergebnis.belegt,
+              plaetze: ergebnis.plaetze,
+              // Nur eine Warnung: Mehr Mitfahrende als Plätze lässt der Server zu
+              ueberbelegt:
+                ergebnis.plaetze !== null && ergebnis.belegt > ergebnis.plaetze,
+            };
+            // Die Liste antwortet wie das Zimmer nur mit Zahlen (die Antwort bleibt klein genug für den Idempotency-Key)
+            if (liste) {
+              return c.json({ eingeteilt: ergebnis.neu.length, ...belegung });
+            }
             return c.json(
-              {
-                ...mitfahrerAnsicht(ergebnis.neu),
-                belegt: ergebnis.belegt,
-                plaetze: ergebnis.plaetze,
-                // Nur eine Warnung: Mehr Mitfahrende als Plätze lässt der Server zu
-                ueberbelegt:
-                  ergebnis.plaetze !== null &&
-                  ergebnis.belegt > ergebnis.plaetze,
-              },
+              { ...mitfahrerAnsicht(ergebnis.neu[0]!), ...belegung },
               201,
             );
           } catch (e) {

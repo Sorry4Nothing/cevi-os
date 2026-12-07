@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { meldeAenderung } from "../../aktivitaet-middleware.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   MAX_VERSCHIEBUNG,
@@ -100,6 +101,7 @@ export function erstelleZeitplanRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       .post(
         "/:id/zeitplan/meilensteine",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", meilensteinAnlegen),
         async (c) => {
@@ -247,6 +249,7 @@ export function erstelleZeitplanRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       .post(
         "/:id/zeitplan/lagertage",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", lagertagAnlegen),
         async (c) => {
@@ -312,6 +315,7 @@ export function erstelleZeitplanRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       .post(
         "/:id/zeitplan/tagesabschnitte",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", abschnittAnlegen),
         async (c) => {

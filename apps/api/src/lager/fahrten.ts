@@ -188,13 +188,29 @@ export const fahrtAnlegen = z.strictObject({ richtung, art, ...optional });
 export const fahrtAendern = z
   .strictObject({ version, ...optional })
   .refine((b) => Object.keys(b).length > 1);
+// Höchstens so viele Mitfahrende je Anfrage (SR-71)
+const MAX_MITFAHRER = 200;
+const ids = z
+  .array(z.uuid())
+  .max(MAX_MITFAHRER)
+  .refine((l) => new Set(l).size === l.length)
+  .optional();
 export const mitfahrerAnlegen = z
   .strictObject({
     personId: z.uuid().optional(),
     teilnehmerId: z.uuid().optional(),
+    personIds: ids,
+    teilnehmerIds: ids,
+    // Wer in dieser Richtung in einer anderen Fahrt mitfährt, wechselt hierher
+    verschieben: z.boolean().default(false),
   })
-  // Genau eines von beiden
-  .refine((b) => (b.personId === undefined) !== (b.teilnehmerId === undefined));
+  // Entweder genau eine Person (personId oder teilnehmerId) oder Listen
+  .refine((b) => {
+    const einzeln = [b.personId, b.teilnehmerId].filter(Boolean).length;
+    if (!b.personIds && !b.teilnehmerIds) return einzeln === 1;
+    const n = (b.personIds?.length ?? 0) + (b.teilnehmerIds?.length ?? 0);
+    return einzeln === 0 && n >= 1 && n <= MAX_MITFAHRER;
+  });
 export const versionAbfrage = z.strictObject({
   version: z.coerce.number().int().min(1),
 });
@@ -421,27 +437,28 @@ export async function ladeOhneFahrt(
   };
 }
 
-// Ist die Person aktives Mitglied dieses Lagers (Konto der Abteilung, nicht deaktiviert, nicht gesperrt)? Unbekannte, fremde und gesperrte Konten sind für die Route dasselbe
-export async function istAktivesMitglied(
+// Sind alle genannten Personen aktive Mitglieder dieses Lagers (Konto der Abteilung, nicht deaktiviert, nicht gesperrt)? Unbekannte, fremde und gesperrte Konten sind für die Route dasselbe
+export async function sindAktiveMitglieder(
   tx: Pick<Tx, "select">,
   lagerId: string,
   abteilungId: string,
-  personId: string,
+  personIds: string[],
 ) {
-  const [zeile] = await tx
+  if (personIds.length === 0) return true;
+  const zeilen = await tx
     .select({ id: lagerMitglied.personId })
     .from(lagerMitglied)
     .innerJoin(user, eq(user.id, lagerMitglied.personId))
     .where(
       and(
         eq(lagerMitglied.lagerId, lagerId),
-        eq(lagerMitglied.personId, personId),
+        inArray(lagerMitglied.personId, personIds),
         eq(user.abteilungId, abteilungId),
         isNull(user.deaktiviertAm),
         sql`coalesce(${user.banned}, false) = false`,
       ),
     );
-  return zeile !== undefined;
+  return zeilen.length === personIds.length;
 }
 
 // Die Fahrt dieser Richtung, in der die Person oder der Teilnehmende schon fährt oder mitfährt; höchstens eine, sonst undefined. Eine Abfrage

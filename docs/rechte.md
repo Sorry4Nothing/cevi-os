@@ -306,6 +306,10 @@ Im Lager entscheidet die Lager-Rolle (`lager_mitglied`), nicht die Stufenrolle. 
 
 Die Standardwerte können abweichen, sobald die Lagerleitung sie ändert; die Tabelle zeigt den Auslieferungszustand. Welches Recht genau gilt, steht in Anhang A.
 
+Einteilen in einem Aufruf (#917): `POST …/zimmer/{zimmerId}/zuordnung` und `POST …/fahrten/{fahrtId}/mitfahrer` (auch als Liste) brauchen `einteilung.bearbeiten`. `verschieben` nimmt dasselbe Recht: Es entfernt die Person aus ihrem bisherigen Zimmer oder ihrer Mitfahrt derselben Richtung, nie den Fahrer.
+
+`Idempotency-Key` (#873, #917): Die Rechte der Route werden vor der Wiederholung geprüft; prüft eine Route ihr Recht erst in der Route selbst (Raumanfragen, Chat), gibt die Wiederholung 24 Stunden lang nur die eigene erste Antwort zurück. Anonyme Meldungen nehmen den Schlüssel nicht.
+
 Widget-Stand (`GET /api/v1/lager/{id}/widget`, #848, #871): jedes Mitglied bekommt 200 mit den Tagen bis Beginn und Ende und den eigenen ungelesenen Benachrichtigungen. Die übrigen Felder folgen dem Recht ihrer Quelle und sind sonst `null`: eigene Dienste heute (Zahl und Dienst, Tagesabschnitt, Zeit) mit `einteilung.lesen`, «Wichtig heute» (Zahl und höchstens zwei Titel) mit `tagesseiten.lesen`, eigene offene Aufgaben (Zahlen und die nächsten drei mit ID, Titel, Frist) mit `aufgaben.eigene`, `aufgaben.lesen_alle` oder `aufgaben.bearbeiten`, auch dann nur die eigenen. Namen von Personen stehen nie darin.
 
 Zusatzangaben ohne eigenes Recht (#921): `wochenOhneErledigt` am Ressort braucht `ressorts.lesen` und zusätzlich das Recht auf alle Aufgaben (`aufgaben.lesen_alle` oder `aufgaben.bearbeiten`), sonst `null`. `frist` und `version` der offenen Aufgaben in der Ressort-Runde folgen dem Filter der Aufgaben selbst. Die Konfliktantwort (409 `VERSION_KONFLIKT`, nur für wer die Zeile ändern darf) nennt den Anzeigenamen des Mitglieds, das zuletzt geändert hat, nie den von Teilnehmenden. `meintest` der Suche stammt nur aus den Treffern der Person.

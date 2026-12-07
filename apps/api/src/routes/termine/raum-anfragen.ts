@@ -283,6 +283,7 @@ export function erstelleRaumAnfragenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       // Anfragen: Der Raum muss aktiv sein und zur Abteilung gehören (sonst 404). Je Person eine Sperre, damit gleichzeitige Anfragen die Obergrenze nicht überspringen; der Raum ist gesperrt, damit ihn niemand gleichzeitig löscht. Ein Zeitraum, der sich mit einer bestätigten Buchung überschneidet, ist sofort 409 RAUM_BELEGT
       .post(
         "/raeume/:id/anfragen",
+        idempotenzSchluessel(db),
         eingabe("param", pfad),
         eingabe("json", anfrageSchema),
         async (c) => {
