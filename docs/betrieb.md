@@ -115,7 +115,7 @@ Vor dem Store-Release einer App läuft die «Release-Checkliste» unten.
 
 Ein Tag, dessen Lauf ein Image gebaut hat, wird nie verschoben, gelöscht oder neu vergeben. Hat der Lauf keines gebaut, weil die Tag-Prüfung oder der Build rot war: den Tag löschen (`git push origin --delete vX.Y.Z` und `git tag -d vX.Y.Z`), die Ursache per PR beheben und neu taggen.
 
-`APP_MIN_VERSION` in `deploy/.env` auf dem Server steigt nur, um eine alte App auszusperren, und erst, wenn die neue Version in beiden Stores ist.
+`APP_MIN_VERSION` in `deploy/.env` auf dem Server steigt nur, um eine alte App auszusperren, und erst, wenn die neue Version in beiden Stores ist. `STORE_URL_ANDROID` und `STORE_URL_IOS` (freiwillig, https) stehen im 426-Body, damit die App zum Update führen kann; ohne Eintrag fehlt die Adresse.
 
 ## Release-Checkliste
 

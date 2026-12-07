@@ -232,11 +232,11 @@ describe("Standardwerte beim Anlegen", () => {
         standardErlaubt(z.rolle, z.recht as LagerRecht),
       );
     }
-    // Standardmatrix des Plans: 36 Rechte Leitung, 17 Team, 20 Lesen (Katalog und Plan prüft rechte-katalog.test.ts)
+    // Standardmatrix des Plans: 37 Rechte Leitung, 18 Team, 21 Lesen (Katalog und Plan prüft rechte-katalog.test.ts)
     for (const [rolle, anzahl] of [
-      ["leitung", 36],
-      ["team", 17],
-      ["lesen", 20],
+      ["leitung", 37],
+      ["team", 18],
+      ["lesen", 21],
     ] as const) {
       expect(
         alle.filter((z) => z.rolle === rolle && z.erlaubt),

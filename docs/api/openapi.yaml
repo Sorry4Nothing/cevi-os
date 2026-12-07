@@ -50,6 +50,10 @@ paths:
         erhalten 308 auf `/datenschutz-website`. Das ist die Seite `datenschutz-website` des Seiteneditors und
         damit die Datenschutzerklärung der Abteilung. Die alte Adresse bleibt, damit Einträge in den App-Stores,
         Apps und Mails gültig bleiben; `datenschutz` selbst ist eine reservierte Adresse der obersten Ebene.
+
+        Die Datenschutzerklärung zu Cevi OS (App, Verwaltung und Website) liegt unter `/datenschutz-cevi-os`. Sie ist
+        wie `/datenschutz-website` eine erzeugte Datei der Website und keine Route der API, darum steht sie nicht unter
+        `paths`. Unter einer Informationssperre mit «Website vom Netz nehmen» fehlt sie.
       responses:
         "308":
           description: Weiterleitung auf `/datenschutz-website`.
@@ -3589,7 +3593,9 @@ paths:
 
         **Verlängerung.** Diese Route verlängert die Sitzung um 90 Tage, sobald seit der letzten Verlängerung
         mehr als 1 Tag vergangen ist, und schickt dann ein neues `Set-Cookie`. Das Cookie ersetzt das alte.
-        Die Routen unter `/api/v1` verlängern nicht.
+        Die Routen unter `/api/v1` verlängern absichtlich nicht (sie lesen die Sitzung nur und setzen kein Cookie):
+        Wer länger als 90 Tage nur diese Routen aufruft, wird abgemeldet. Eine App ruft diese Route darum beim Start
+        auf und auch dann, wenn sie nach mehr als einem Tag wieder in den Vordergrund kommt.
 
         **Rollen.** Alle, auch ohne Sitzung. Statuscodes: 200, 426, 429.
       responses:
@@ -4432,6 +4438,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "500":
@@ -4565,6 +4573,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -4632,6 +4642,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnwesenheitGeschlossen409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -4691,6 +4703,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnwesenheitGeschlossen409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -4898,6 +4912,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -4947,6 +4963,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -4999,6 +5017,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5049,6 +5069,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5113,6 +5135,8 @@ paths:
               example:
                 code: PROGRAMM_GESCHLOSSEN
                 message: Das Programm ist abgesagt oder hat schon begonnen. Die Teilnahme lässt sich nicht mehr ändern.
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5170,6 +5194,8 @@ paths:
               example:
                 code: PROGRAMM_BEGONNEN
                 message: Das Programm hat schon begonnen.
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5213,6 +5239,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/chats/ungelesen:
@@ -5263,6 +5291,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/chats/direkt:
@@ -5305,6 +5335,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/chats/{id}/nachrichten:
@@ -5342,6 +5374,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     post:
@@ -5392,6 +5426,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5422,6 +5458,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/admin/personen:
@@ -5448,6 +5486,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5490,6 +5530,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5532,6 +5574,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5571,6 +5615,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5611,6 +5657,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5645,6 +5693,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5685,6 +5735,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5719,6 +5771,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5747,6 +5801,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5862,6 +5918,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -5965,6 +6023,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6061,6 +6121,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6098,6 +6160,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6127,6 +6191,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6156,6 +6222,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6183,6 +6251,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6210,6 +6280,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6260,6 +6332,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6301,6 +6375,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6344,6 +6420,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/admin/stufen:
@@ -6383,6 +6461,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6423,6 +6503,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6458,6 +6540,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6508,6 +6592,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6572,6 +6658,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6599,6 +6687,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6630,6 +6720,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     post:
@@ -6721,6 +6813,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6781,6 +6875,8 @@ paths:
                   seiten:
                     type: integer
                     minimum: 1
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "501":
@@ -6808,6 +6904,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6842,6 +6940,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6879,6 +6979,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6924,6 +7026,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6960,6 +7064,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -6987,6 +7093,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7014,6 +7122,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7044,6 +7154,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7090,6 +7202,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7123,6 +7237,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7150,6 +7266,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7182,6 +7300,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7210,6 +7330,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7242,6 +7364,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7269,6 +7393,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7303,6 +7429,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7339,6 +7467,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7366,6 +7496,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7393,6 +7525,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7433,6 +7567,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7467,6 +7603,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7506,6 +7644,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7539,6 +7679,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminTagBelegt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7576,6 +7718,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7604,6 +7748,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7633,6 +7779,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7677,6 +7825,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7707,6 +7857,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7736,6 +7888,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7765,6 +7919,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7792,6 +7948,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7828,6 +7986,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7873,6 +8033,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7920,6 +8082,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7955,6 +8119,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -7993,6 +8159,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8028,6 +8196,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8055,6 +8225,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8095,6 +8267,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8139,6 +8313,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8173,6 +8349,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8216,6 +8394,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RechteKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8250,6 +8430,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8281,6 +8463,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8310,6 +8494,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8352,6 +8538,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8396,6 +8584,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8431,6 +8621,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8462,6 +8654,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8492,6 +8686,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8521,6 +8717,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8563,6 +8761,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RedaktionSeite409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8599,6 +8799,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8638,6 +8840,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RedaktionSeite409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8669,6 +8873,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RedaktionSeite409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8718,6 +8924,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8776,6 +8984,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8810,6 +9020,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8869,6 +9081,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/RedaktionVerweis422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8921,6 +9135,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/RedaktionVerweis422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8957,6 +9173,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -8997,6 +9215,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9038,6 +9258,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9071,6 +9293,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9098,6 +9322,8 @@ paths:
                 $ref: "#/components/schemas/LagerListe"
         "401":
           $ref: "#/components/responses/NichtAngemeldet401"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9134,6 +9360,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9168,6 +9396,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9202,6 +9432,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9240,6 +9472,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9281,6 +9515,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9322,6 +9558,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9370,6 +9608,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9415,6 +9655,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9470,6 +9712,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9512,6 +9756,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9550,6 +9796,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9591,6 +9839,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9627,6 +9877,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9665,6 +9917,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9706,6 +9960,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9742,6 +9998,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9795,6 +10053,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9831,6 +10091,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9869,6 +10131,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9914,6 +10178,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9940,6 +10206,8 @@ paths:
                 $ref: "#/components/schemas/LagerBenachrichtigungEinstellungen"
         "401":
           $ref: "#/components/responses/NichtAngemeldet401"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9969,6 +10237,8 @@ paths:
           $ref: "#/components/responses/UngueltigeEingabe400"
         "401":
           $ref: "#/components/responses/NichtAngemeldet401"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -9996,6 +10266,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10027,6 +10299,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     post:
@@ -10101,6 +10375,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10151,6 +10427,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     delete:
@@ -10200,6 +10478,8 @@ paths:
                   seiten:
                     type: integer
                     minimum: 1
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "501":
@@ -10227,6 +10507,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/redaktion/baustein-auswahl:
@@ -10252,6 +10534,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/redaktion/personen:
@@ -10292,6 +10576,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/redaktion/personen/{id}/bild:
@@ -10337,6 +10623,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/redaktion/leitungsteam:
@@ -10375,6 +10663,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/redaktion/vorlagen:
@@ -10400,6 +10690,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10443,6 +10735,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RedaktionSeite409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10471,6 +10765,8 @@ paths:
                 $ref: "#/components/schemas/LagerNeuigkeiten"
         "401":
           $ref: "#/components/responses/NichtAngemeldet401"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10513,6 +10809,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10579,6 +10877,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LagerFeedNeuLaden"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10676,6 +10976,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10748,6 +11050,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10812,6 +11116,8 @@ paths:
           $ref: "#/components/responses/LagerKonflikt409"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10855,6 +11161,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10910,6 +11218,8 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/LagerKonflikt"
                   - $ref: "#/components/schemas/LagerVersionKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10937,6 +11247,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -10967,6 +11279,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11026,6 +11340,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11080,6 +11396,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11126,6 +11444,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11173,6 +11493,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11234,6 +11556,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11292,6 +11616,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11357,6 +11683,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11413,6 +11741,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11477,6 +11807,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11537,6 +11869,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11602,6 +11936,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11658,6 +11994,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11722,6 +12060,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11782,6 +12122,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11896,6 +12238,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -11953,6 +12297,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12004,6 +12350,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12051,6 +12399,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12112,6 +12462,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12170,6 +12522,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12232,6 +12586,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12292,6 +12648,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12341,6 +12699,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12406,6 +12766,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12469,6 +12831,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12525,6 +12889,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12594,6 +12960,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12657,6 +13025,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12720,6 +13090,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12787,6 +13159,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12850,6 +13224,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12910,6 +13286,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -12972,6 +13350,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13013,6 +13393,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13053,6 +13435,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13108,6 +13492,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13166,6 +13552,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13223,6 +13611,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13276,6 +13666,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13340,6 +13732,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13398,6 +13792,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13460,6 +13856,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13513,6 +13911,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13571,6 +13971,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13631,6 +14033,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13684,6 +14088,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13747,6 +14153,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13786,6 +14194,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13839,6 +14249,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13892,6 +14304,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13934,6 +14348,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -13975,6 +14391,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14052,6 +14470,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14097,6 +14517,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14137,6 +14559,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14175,6 +14599,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14224,6 +14650,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14257,6 +14685,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14302,6 +14732,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14342,6 +14774,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14399,6 +14833,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14456,6 +14892,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14509,6 +14947,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -14582,6 +15022,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404": &a7
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": &a8
           $ref: "#/components/responses/AppVeraltet426"
         "429": &a9
@@ -14628,6 +15070,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/hoecks/{hoeckId}:
@@ -14666,6 +15110,8 @@ paths:
         "401": *a5
         "403": *a6
         "404": *a7
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
     patch:
@@ -14707,6 +15153,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
     delete:
@@ -14746,6 +15194,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/hoecks/{hoeckId}.ics:
@@ -14796,6 +15246,8 @@ paths:
         "401": *a5
         "403": *a6
         "404": *a7
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/hoecks/{hoeckId}/modus:
@@ -14827,6 +15279,8 @@ paths:
         "401": *a5
         "403": *a6
         "404": *a7
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/hoecks/{hoeckId}/anwesende/{personId}:
@@ -14863,6 +15317,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
     delete:
@@ -14893,6 +15349,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/hoecks/{hoeckId}/traktanden/uebernehmen:
@@ -14942,6 +15400,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/traktanden/naechster:
@@ -14972,6 +15432,8 @@ paths:
         "401": *a5
         "403": *a6
         "404": *a7
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/traktanden/reihenfolge:
@@ -15009,6 +15471,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/traktanden:
@@ -15050,6 +15514,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/traktanden/{traktandumId}:
@@ -15097,6 +15563,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
     delete:
@@ -15127,6 +15595,8 @@ paths:
           content:
             application/json:
               schema: *a11
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   /api/v1/lager/{id}/entscheide:
@@ -15171,6 +15641,8 @@ paths:
         "401": *a5
         "403": *a6
         "404": *a7
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426": *a8
         "429": *a9
   # lager-pfade: protokolle (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
@@ -15254,6 +15726,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15311,6 +15785,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15360,6 +15836,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15421,6 +15899,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15479,6 +15959,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15553,6 +16035,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15607,6 +16091,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15654,6 +16140,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15715,6 +16203,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15773,6 +16263,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15839,6 +16331,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15913,6 +16407,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -15972,6 +16468,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16035,6 +16533,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16087,6 +16587,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16130,6 +16632,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16173,6 +16677,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16241,6 +16747,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16295,6 +16803,8 @@ paths:
           $ref: "#/components/responses/LagerVersionKonflikt409"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16342,6 +16852,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16398,6 +16910,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16449,6 +16963,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16514,6 +17030,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16568,6 +17086,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16619,6 +17139,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16686,6 +17208,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16734,6 +17258,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16803,6 +17329,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16859,6 +17387,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16934,6 +17464,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -16987,6 +17519,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17043,6 +17577,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17091,6 +17627,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17138,6 +17676,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17194,6 +17734,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17245,6 +17787,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17300,6 +17844,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17355,6 +17901,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17422,6 +17970,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17479,6 +18029,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17541,6 +18093,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17590,6 +18144,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17651,6 +18207,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17709,6 +18267,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17792,6 +18352,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17846,6 +18408,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17901,6 +18465,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -17944,6 +18510,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18001,6 +18569,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18069,6 +18639,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18129,6 +18701,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18185,6 +18759,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18247,6 +18823,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18309,6 +18887,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18375,6 +18955,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18432,6 +19014,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18497,6 +19081,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18544,6 +19130,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18600,6 +19188,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18653,6 +19243,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18724,6 +19316,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18785,6 +19379,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18828,6 +19424,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18885,6 +19483,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18944,6 +19544,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -18999,6 +19601,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19054,6 +19658,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19116,6 +19722,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19174,6 +19782,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19217,6 +19827,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19275,6 +19887,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19337,6 +19951,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19395,6 +20011,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19452,6 +20070,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19511,6 +20131,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19577,6 +20199,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19636,6 +20260,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19676,6 +20302,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19740,6 +20368,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19802,6 +20432,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19862,6 +20494,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19927,6 +20561,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -19983,6 +20619,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20029,6 +20667,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20085,6 +20725,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LagerAnwesenheitAnfrageNoetig"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20125,6 +20767,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20178,6 +20822,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20244,6 +20890,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20300,6 +20948,8 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/Fehler"
                   - $ref: "#/components/schemas/LagerAnwesenheitFeldKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20357,6 +21007,8 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/Fehler"
                   - $ref: "#/components/schemas/LagerAnwesenheitEntscheidKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20398,6 +21050,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20447,6 +21101,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20511,6 +21167,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20572,6 +21230,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20637,6 +21297,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20706,6 +21368,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20766,6 +21430,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/LagerVersionKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20842,6 +21508,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20904,6 +21572,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -20981,6 +21651,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21039,6 +21711,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21086,6 +21760,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21151,6 +21827,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21209,6 +21887,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21252,6 +21932,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21310,6 +21992,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21372,6 +22056,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21430,6 +22116,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21492,6 +22180,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21550,6 +22240,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21612,6 +22304,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21663,6 +22357,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21705,6 +22401,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21760,6 +22458,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21818,6 +22518,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21880,6 +22582,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21938,6 +22642,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -21996,6 +22702,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22053,6 +22761,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22104,6 +22814,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22153,6 +22865,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22214,6 +22928,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22272,6 +22988,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22319,6 +23037,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22366,6 +23086,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22410,6 +23132,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22450,6 +23174,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22492,6 +23218,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22577,6 +23305,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22634,6 +23364,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22683,6 +23415,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22744,6 +23478,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22802,6 +23538,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22873,6 +23611,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22930,6 +23670,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -22977,6 +23719,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23038,6 +23782,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23096,6 +23842,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23180,6 +23928,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23262,6 +24012,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23317,6 +24069,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23345,6 +24099,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23393,6 +24149,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23425,6 +24183,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23471,6 +24231,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23508,6 +24270,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23526,7 +24290,8 @@ paths:
 
         Sichtbar ist ein Termin, wenn er mindestens einen Tag der Person trägt:
         - Tags der Person sind ihre eigenen Tags (auch die Stufenrolle der Leitung) und, für Eltern, die Stufe jedes ihrer aktiven Kinder.
-        - Ein Termin ohne Tag ist keiner Gruppe zugewiesen und steht hier nie, auch nicht für die Abteilungsleitung (er erscheint nur in `GET /api/v1/termine/alle`). Wer keinen Tag hat, bekommt eine leere Liste.
+        - Ein Termin ohne Tag ist keiner Gruppe zugewiesen und steht hier nie, auch nicht für die Abteilungsleitung (er erscheint nur in `GET /api/v1/termine/alle`, für Abteilungsleitung und Entwickler). Wer keinen Tag hat, bekommt eine leere Liste.
+        - Ein Tag ohne Stufe (Funktion, Team, Lager) macht den Termin für die Personen mit diesem Tag sichtbar, aber ohne Zusage: `kinder` ist leer und `eigeneAnmeldung` fehlt. `PUT /api/v1/programme/{id}/teilnahmen/{kindId}` und die Anmeldung der Leitung antworten dann 403, ohne Sicht auf das Programm 404. Trägt der Termin zusätzlich Stufen-Tags, gilt die Zusage für diese Stufen.
         - Mit mehreren passenden Tags erscheint der Termin trotzdem einmal.
         - Allein die Tags entscheiden: der eigene Tag der Person, bei Eltern der Stufen-Tag der Stufe eines aktiven Kindes. Eine Sichtbarkeit je Termin gibt es seit #807 nicht mehr.
         - Abgesagte Termine bleiben sichtbar (`status` «abgesagt»).
@@ -23604,6 +24369,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23655,6 +24422,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/termine/{id}:
@@ -23722,6 +24491,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23742,9 +24513,9 @@ paths:
         Ein Termin erscheint je Person einmal.
 
         Was die Person sieht:
-        - Abteilungsleitung: jeden Termin der eigenen Abteilung, auch einen ohne Tag (`meine` falsch, `tags` leer), mit allen seinen Tags.
+        - Abteilungsleitung und Entwickler: jeden Termin der eigenen Abteilung, auch einen ohne Tag (`meine` falsch, `tags` leer), mit allen seinen Tags.
         - Alle anderen: die Termine aus «Mein Kalender» (`meine` ist wahr), mit den eigenen Tags. Dazu kommen die Termine von Anlässen mit Sichtbarkeit «angemeldet» oder «oeffentlich» (`meine` falsch, wenn kein eigener Tag passt); `anlass` trägt dann den Verweis auf die Anmeldung wie in «Mein Kalender».
-        - Ein Termin ohne Tag nur für die Abteilungsleitung, für alle anderen nie. Fremde Abteilungen nie.
+        - Ein Termin ohne Tag nur für Abteilungsleitung und Entwickler, für alle anderen nie. Fremde Abteilungen nie.
 
         Statuscodes: 200 Erfolg; 304 unverändert; 400 `von` oder `bis` fehlt oder ist kein Datum, `von` nach `bis`, mehr als 400 Tage, `limit` ausserhalb 1 bis 100, ungültiges `nach` oder unbekannte Query-Parameter;
         401 keine gültige Sitzung; 403 das Konto muss zuerst das Passwort ändern; 404 die Anfrage trägt `X-App-Version`; 429 zu viele Anfragen.
@@ -23813,6 +24584,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "429":
           $ref: "#/components/responses/ZuVieleAnfragen429"
   # termine-pfade: kalender-link (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
@@ -23841,6 +24614,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     post:
@@ -23871,6 +24646,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23896,6 +24673,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -23993,6 +24772,8 @@ paths:
                 $ref: "#/components/schemas/TerminVorschlagOptionen"
         "401":
           $ref: "#/components/responses/NichtAngemeldet401"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24035,6 +24816,8 @@ paths:
           $ref: "#/components/responses/UngueltigeEingabe400"
         "401":
           $ref: "#/components/responses/NichtAngemeldet401"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24081,6 +24864,8 @@ paths:
                 $ref: "#/components/schemas/Fehler"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24117,6 +24902,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24156,6 +24943,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24210,6 +24999,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24242,6 +25033,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24284,6 +25077,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/TerminVorschlagStatus409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24318,6 +25113,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/TerminVorschlagStatus409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24364,6 +25161,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24404,6 +25203,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnlassKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24431,6 +25232,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24461,6 +25264,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24496,6 +25301,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnlassKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24523,6 +25330,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnlassKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24563,6 +25372,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnlassKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24598,6 +25409,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24646,6 +25459,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnlassAnmeldung409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24680,6 +25495,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/AnlassAnmeldung409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24743,6 +25560,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24802,6 +25621,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24849,6 +25670,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -24911,6 +25734,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25005,6 +25830,8 @@ paths:
           $ref: "#/components/responses/RaumAnfrageKonflikt409"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25050,6 +25877,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25095,6 +25924,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25123,6 +25954,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RaumAnfrageKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25166,6 +25999,8 @@ paths:
           $ref: "#/components/responses/RaumAnfrageKonflikt409"
         "422":
           $ref: "#/components/responses/IdempotenzKonflikt422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25220,6 +26055,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25256,6 +26093,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "409":
           $ref: "#/components/responses/RaumKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25292,6 +26131,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RaumKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25319,6 +26160,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RaumKonflikt409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25368,6 +26211,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25405,6 +26250,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25444,6 +26291,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25471,6 +26320,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25513,6 +26364,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25542,6 +26395,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25580,6 +26435,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25620,6 +26477,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RedaktionWeiterleitung409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25647,6 +26506,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25681,6 +26542,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25714,6 +26577,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25752,6 +26617,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "409":
           $ref: "#/components/responses/RedaktionEckdaten409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25780,6 +26647,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25811,6 +26680,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25847,6 +26718,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25890,6 +26763,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25929,6 +26804,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -25962,6 +26839,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26000,6 +26879,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26033,6 +26914,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26064,6 +26947,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26097,6 +26982,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26153,6 +27040,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LadenGroesseNichtVerfuegbar"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26189,6 +27078,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LadenKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26225,6 +27116,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26279,6 +27172,8 @@ paths:
                 $ref: "#/components/schemas/LadenKonflikt"
         "422":
           $ref: "#/components/responses/LadenGroesse422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26328,6 +27223,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26372,6 +27269,8 @@ paths:
           $ref: "#/components/responses/NichtGefunden404"
         "422":
           $ref: "#/components/responses/LadenGroesse422"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26401,6 +27300,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26440,6 +27341,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26503,6 +27406,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LadenKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26532,6 +27437,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26564,6 +27471,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26595,6 +27504,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26645,6 +27556,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26699,6 +27612,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26772,6 +27687,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26813,6 +27730,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26856,6 +27775,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FotoKonflikt"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26899,6 +27820,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26932,6 +27855,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -26977,6 +27902,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27031,6 +27958,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27190,6 +28119,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27217,6 +28148,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27247,6 +28180,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27276,6 +28211,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27330,11 +28267,7 @@ paths:
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
         "423":
-          description: Die Website ist gesperrt (`GESPERRT`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Fehler"
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/formulare/{id}:
@@ -27379,11 +28312,7 @@ paths:
         "404":
           $ref: "#/components/responses/NichtGefunden404"
         "423":
-          description: Die Website ist gesperrt (`GESPERRT`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Fehler"
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27463,21 +28392,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/FormularAntwortFehler"
         "423":
-          description: Die Website ist gesperrt (`GESPERRT`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Fehler"
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
           $ref: "#/components/responses/ZuVieleAnfragen429"
         "503":
-          description: Die Website ist in Wartung (`IN_WARTUNG`).
+          description: Die Website ist in Wartung (`IN_WARTUNG`); `bereich` ist `website`, `weitereBereiche` fehlt.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Fehler"
+                $ref: "#/components/schemas/InWartung"
   /api/v1/admin/formulare:
     get:
       operationId: listeAdminFormulare
@@ -27510,6 +28435,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/admin/formulare/{id}:
@@ -27546,6 +28473,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/admin/formulare/{id}/antworten:
@@ -27601,6 +28530,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     delete:
@@ -27641,6 +28572,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /api/v1/admin/formulare/{id}/antworten.csv:
@@ -27677,6 +28610,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
@@ -27744,6 +28679,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
     delete:
@@ -27781,6 +28718,8 @@ paths:
           $ref: "#/components/responses/KeineBerechtigung403"
         "404":
           $ref: "#/components/responses/NichtGefunden404"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
   /admin/website-formulare.js:
@@ -28182,6 +29121,33 @@ components:
           type: string
           examples:
             - Nicht angemeldet
+    AppVeraltet:
+      type: object
+      required:
+        - code
+        - message
+        - mindestversion
+      properties:
+        code:
+          type: string
+          enum:
+            - APP_VERALTET
+        message:
+          type: string
+        mindestversion:
+          type: string
+          pattern: ^\d+\.\d+\.\d+$
+          description: Älteste App-Version, die der Server annimmt.
+        storeUrl:
+          type: object
+          description: Adressen der App in den Stores. Das Feld und jeder Eintrag fehlen, solange der Betreiber keine Adresse eingetragen hat.
+          properties:
+            android:
+              type: string
+              format: uri
+            ios:
+              type: string
+              format: uri
     AuthAnmeldungAnfrage:
       type: object
       description: Zugangsdaten. Weitere Felder von better-auth (`rememberMe`, `callbackURL`) verwendet die App nicht.
@@ -32838,7 +33804,7 @@ components:
         - `pinnwand_wichtig`: `lager_pinnwand`
         - `eingang_antwort`: `lager_eingang`
         - `diensttausch_anfrage`, `diensttausch_entscheid`: `lager_einteilung`
-        - `anwesenheit_anfrage`: `lager_anwesenheit`
+        - `anwesenheit_anfrage`, `anwesenheit_entscheid`: `lager_anwesenheit`
         - `adressbuch_aufraeumen`: `lager_pinnwand` (Erinnerung der Lagerleitung 14 Tage vor dem Aufräumen des Adressbuchs; das Ziel ist das Lager, `objektTyp` ist `adressbuch`)
       enum:
         - aufgabe_zugeteilt
@@ -32850,6 +33816,7 @@ components:
         - diensttausch_anfrage
         - diensttausch_entscheid
         - anwesenheit_anfrage
+        - anwesenheit_entscheid
         - adressbuch_aufraeumen
     PushNachricht:
       type: object
@@ -43478,6 +44445,7 @@ components:
       required:
         - code
         - message
+        - bereich
       properties:
         code:
           type: string
@@ -43485,6 +44453,9 @@ components:
             - GESPERRT
         message:
           type: string
+        bereich:
+          $ref: "#/components/schemas/PlattformBereich"
+          description: Bereich des Schalters, der traf (der Bereich der Route oder `alles`). Bei den Routen ohne Anmeldung (Medien, Formulare) immer `website`.
     PlattformSchalterListe:
       type: object
       required:
@@ -43549,6 +44520,7 @@ components:
       required:
         - code
         - message
+        - bereich
         - hinweis
         - ende
       properties:
@@ -43558,6 +44530,16 @@ components:
             - IN_WARTUNG
         message:
           type: string
+        bereich:
+          $ref: "#/components/schemas/PlattformBereich"
+          description: Bereich des Schalters, der traf (der Bereich der Route oder `alles`).
+        weitereBereiche:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlattformBereich"
+          description: |
+            Die übrigen Bereiche der Abteilung, die gerade in Wartung oder gesperrt sind, ohne `bereich`. Was hier fehlt,
+            geht normal; steht `alles` darin, geht nichts normal. Das Feld fehlt bei `POST /api/v1/formulare/{id}/antworten`.
         hinweis:
           type: string
           nullable: true
@@ -46630,7 +47612,15 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Fehler"
+            $ref: "#/components/schemas/AppVeraltet"
+    Gesperrt423:
+      description: |
+        Informationssperre (code `GESPERRT`): Der Bereich der Route oder `alles` ist gesperrt. Lesende und ändernde Anfragen,
+        für jede Rolle. Auch die Routen ohne Bereich (zum Beispiel `/api/v1/ich`) antworten so, solange `alles` gesperrt ist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Gesperrt"
     RedaktionSeite400:
       description: |
         Ungültige Eingabe (code UNGUELTIGE_EINGABE) oder eine Regel des Seitenbaums: `ADRESSE_RESERVIERT` (Adresse auf der obersten Ebene reserviert), `SEITE_ZYKLUS` (Seite unter sich selbst oder einer Unterseite), `SEITE_ZU_TIEF` (mehr als 5 Ebenen).

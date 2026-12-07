@@ -216,6 +216,13 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 const app = erstelleApp({
   aktivitaet,
   appMinVersion: konfiguration.APP_MIN_VERSION,
+  storeUrl:
+    konfiguration.STORE_URL_ANDROID || konfiguration.STORE_URL_IOS
+      ? {
+          android: konfiguration.STORE_URL_ANDROID,
+          ios: konfiguration.STORE_URL_IOS,
+        }
+      : undefined,
   sql,
   db,
   auth,
