@@ -22,6 +22,7 @@ import {
   erstelleAnmeldungGesperrt,
   erstelleSchalterZustand,
   GESPERRT,
+  IN_WARTUNG,
   type SchalterZustand,
 } from "../src/bereichsschalter.js";
 import { erstelleDb } from "../src/db/client.js";
@@ -211,7 +212,7 @@ describe("Informationssperre: Wirkung", () => {
         const gesperrt = await anfrage(konto, "GET", LESEN[bereich]);
         expect(gesperrt.status, bereich).toBe(423);
         // Neutral: weder der Hinweis noch ein Anlass
-        expect(await gesperrt.json()).toEqual(GESPERRT);
+        expect(await gesperrt.json()).toEqual({ ...GESPERRT, bereich });
       }
       // Auch schreibend
       expect(
@@ -254,6 +255,21 @@ describe("Informationssperre: Wirkung", () => {
     }
   });
 
+  test("die Wartung nennt die übrigen betroffenen Bereiche, ohne Hinweis und Ende", async () => {
+    await wartung(entwickler, "chat");
+    await wartung(entwickler, "programme");
+    await sperre(admin, "lager", { hinweis: "Intern" });
+    const antwort = await anfrage(eltern, "POST", "/api/v1/chats/direkt", {});
+    expect(antwort.status).toBe(503);
+    expect(await antwort.json()).toEqual({
+      ...IN_WARTUNG,
+      bereich: "chat",
+      weitereBereiche: ["lager", "programme"],
+      hinweis: null,
+      ende: null,
+    });
+  });
+
   test("die Sperre geht der Wartung vor", async () => {
     await wartung(entwickler, "chat");
     await sperre(admin, "chat");
@@ -286,10 +302,12 @@ describe("Informationssperre: Wirkung", () => {
     await sperre(admin, "website");
     const gesperrt = await app.request(pfad);
     expect(gesperrt.status).toBe(423);
-    expect(await gesperrt.json()).toEqual(GESPERRT);
+    const inhalt = { ...GESPERRT, bereich: "website" };
+    expect(await gesperrt.json()).toEqual(inhalt);
     await hebeAuf(admin, "website");
     await sperre(admin, "alles");
-    expect((await app.request(pfad)).status).toBe(423);
+    // Ohne Sitzung verrät die Antwort nicht, dass «alles» gesperrt ist
+    expect(await (await app.request(pfad)).json()).toEqual(inhalt);
   });
 
   test("der Zustand überlebt einen Neustart", async () => {

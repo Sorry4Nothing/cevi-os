@@ -132,6 +132,7 @@ function istVeraltet(version: string, minimum: string) {
 // Auch in den Importen ohne node:* und process: Die App prüft diese Datei über AppType ohne die Typen von Node, die Konfiguration kommt als Parameter
 export function erstelleApp({
   appMinVersion,
+  storeUrl,
   sql,
   db,
   auth,
@@ -155,6 +156,8 @@ export function erstelleApp({
   appNachweis,
 }: {
   appMinVersion: string;
+  // Adressen der App in den Stores für den 426-Body (BE-11); ohne Angabe fehlt das Feld
+  storeUrl?: { android?: string; ios?: string };
   sql: Sql;
   db: Db;
   auth: ReturnType<typeof erstelleAuth>;
@@ -301,7 +304,10 @@ export function erstelleApp({
         const version = c.req.header("X-App-Version");
         // Ohne Header weiter: 426 nur für eine ältere Version; den Header setzt der Client selbst, aussperren kann die Prüfung also niemanden
         if (version !== undefined && istVeraltet(version, appMinVersion)) {
-          throw new HTTPException(426);
+          return c.json(
+            { ...FEHLER[426], mindestversion: appMinVersion, storeUrl },
+            426,
+          );
         }
         await next();
       })

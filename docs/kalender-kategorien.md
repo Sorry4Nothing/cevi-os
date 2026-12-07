@@ -28,8 +28,9 @@ Ohne Anbindung an Microsoft Graph (Standard, `OUTLOOK_GRAPH` aus) liest der Serv
 
 - Eine Person sieht einen Termin, wenn sie **einen** der Tags des Termins trägt (ODER, nicht UND). Das gilt für Tags jedes Typs.
 - Eltern tragen keine Tags. Sie sehen Termine der Stufen-Tags ihrer aktiven Kinder.
-- **Ohne Tag:** Der Termin ist keiner Gruppe zugewiesen. Er steht im Alle-Kalender (`GET /api/v1/termine/alle`, nur für die Abteilungsleitung), nicht in «Mein Kalender» und nicht im Kalender-Link. Leitende und Eltern sehen ihn nicht. Er steht in der Warnliste (Verwaltung → Termine → Warnliste), bis er eine passende Kategorie hat.
+- **Ohne Tag:** Der Termin ist keiner Gruppe zugewiesen. Er steht im Alle-Kalender (`GET /api/v1/termine/alle`, nur für Abteilungsleitung und Entwickler), nicht in «Mein Kalender» und nicht im Kalender-Link. Leitende und Eltern sehen ihn nicht. Er steht in der Warnliste (Verwaltung → Termine → Warnliste), bis er eine passende Kategorie hat.
 - **Mit Tag:** Der Termin erscheint bei allen, die den Tag tragen (Eltern über die Stufe ihrer Kinder).
+- **Tag ohne Stufe** (Funktion, Team, Lager): Wer den Tag trägt, sieht den Termin. Ja/Nein-Antworten gibt es dafür nicht, weder für Kinder noch für Leitende; sie hängen an den Stufen-Tags.
 - Ein Termin mit mehreren Kategorien, zum Beispiel `<Stufenname A>` und `<Stufenname B>`, gehört zu beiden Stufen.
 - Es gibt **keine Sammelkategorie «alle Stufen»**. Gilt ein Termin für alle Stufen, setze alle Stufen-Kategorien. Die Zuordnung im Reiter «Kategorien» verbindet eine Kategorie mit genau einem Tag.
 
