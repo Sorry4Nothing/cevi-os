@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { lagerZugriff, type LagerEnv } from "../../lager/policy.js";
 import { versionAbfrage } from "../../lager/ressorts.js";
@@ -66,6 +67,7 @@ export function erstelleTagesseitenRouten({
     .post(
       "/:id/tagesseiten/:lagertagId",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", tagPfad),
       eingabe("json", seiteAnlegen),
       async (c) => {
@@ -108,6 +110,7 @@ export function erstelleTagesseitenRouten({
     .post(
       "/:id/tagesseiten/:lagertagId/bloecke",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", tagPfad),
       eingabe("json", blockAnlegen),
       async (c) => {

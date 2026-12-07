@@ -11,6 +11,7 @@ import {
   zimmer,
   zimmerZuordnung,
 } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { darf, lagerZugriff, type LagerEnv } from "../../lager/policy.js";
 import { sperreLager } from "../../lager/ressorts.js";
@@ -25,6 +26,7 @@ import {
 } from "../../lager/sync.js";
 import {
   anzeigeNamenUndBilder,
+  einteilung,
   ladeZimmer,
   nurEigenes,
   versionAbfrage,
@@ -195,6 +197,7 @@ export function erstelleZimmerRouten({ db }: { db: Db }) {
       .post(
         "/:id/zimmer",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", zimmerAnlegen),
         async (c) => {
@@ -337,19 +340,19 @@ export function erstelleZimmerRouten({ db }: { db: Db }) {
           return c.body(null, 204);
         },
       )
-      // Mehrere Personen in einer Anfrage ins Zimmer. Wer schon in diesem Zimmer liegt, bleibt unberührt; wer in einem anderen liegt, macht die ganze Anfrage zu 409 SCHON_EINGETEILT (nichts wird geschrieben, die Antwort nennt die IDs): Erst entfernen, dann einteilen. Mehr als Plätze ist erlaubt (ueberbelegt)
+      // Mehrere Personen in einer Anfrage ins Zimmer. Wer schon in diesem Zimmer liegt, bleibt unberührt; wer in einem anderen liegt, macht die ganze Anfrage zu 409 SCHON_EINGETEILT (nichts wird geschrieben, die Antwort nennt die IDs), ausser mit «verschieben»: Dann geht er in derselben Transaktion dort heraus. Mehr als Plätze ist erlaubt (ueberbelegt)
       .post(
         "/:id/zimmer/:zimmerId/zuordnung",
         bearbeiten,
         eingabe("param", zimmerPfad),
-        eingabe("json", zuordnung),
+        eingabe("json", einteilung),
         async (c) => {
           const zugriff = c.get("lager");
           const lagerId = zugriff.lager.id;
           const abteilungId = zugriff.lager.abteilungId;
           const k = { lagerId, personId: c.get("person").id };
           const { zimmerId } = c.req.valid("param");
-          const { teilnehmerIds, personIds } = c.req.valid("json");
+          const { teilnehmerIds, personIds, verschieben } = c.req.valid("json");
           return c.json(
             await db.transaction(async (tx) => {
               await sperreLager(tx, lagerId);
@@ -359,7 +362,7 @@ export function erstelleZimmerRouten({ db }: { db: Db }) {
                 personIds,
               });
               const woanders = vorhanden.filter((z) => z.zimmerId !== zimmerId);
-              if (woanders.length > 0) {
+              if (woanders.length > 0 && !verschieben) {
                 throw new LagerAntwortFehler(409, {
                   code: "SCHON_EINGETEILT",
                   message:
@@ -368,8 +371,13 @@ export function erstelleZimmerRouten({ db }: { db: Db }) {
                   personIds: woanders.flatMap((z) => z.personId ?? []),
                 });
               }
+              await loescheZeilen(tx, zimmerZuordnung, k, {
+                ids: woanders.map((z) => z.id),
+              });
               const da = new Set(
-                vorhanden.map((z) => z.teilnehmerId ?? z.personId),
+                vorhanden
+                  .filter((z) => z.zimmerId === zimmerId)
+                  .map((z) => z.teilnehmerId ?? z.personId),
               );
               const neu = await legeZeilenAn(tx, zimmerZuordnung, k, [
                 ...teilnehmerIds

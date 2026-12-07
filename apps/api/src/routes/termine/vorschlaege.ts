@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Db } from "../../db/client.js";
 import { auditLog, tag } from "../../db/schema.js";
 import { terminVorschlag } from "../../db/schema-vorschlag.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { darf, verlange } from "../../rechtemodell/darf.js";
 import type { Fcm } from "../../push.js";
@@ -65,6 +66,7 @@ export function erstelleVorschlaegeRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       .post(
         "/termin-vorschlaege",
         einreichen,
+        idempotenzSchluessel(db),
         eingabe("json", vorschlagSchema),
         async (c) => {
           const person = c.get("person");

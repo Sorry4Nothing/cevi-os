@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { lagerDatei } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   DATEI_RECHTE,
@@ -43,6 +44,7 @@ export function erstelleLagerDateiRouten({ db }: { db: Db }) {
       .post(
         "/:id/dateien",
         lagerZugriff(db, { einesDerRechte: DATEI_RECHTE }),
+        idempotenzSchluessel(db),
         eingabe("json", dateiSchema),
         async (c) => {
           const zugriff = c.get("lager");

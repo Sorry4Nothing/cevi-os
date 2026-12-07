@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { ladeAufgabe } from "../../lager/aufgaben.js";
 import {
@@ -116,6 +117,7 @@ export function erstelleAufgabenDetailsRouten({ db }: { db: Db }) {
       .post(
         "/:id/aufgaben/:aufgabeId/checkliste",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", aufgabePfad),
         eingabe("json", checkpunktAnlegen),
         async (c) => {
@@ -203,6 +205,7 @@ export function erstelleAufgabenDetailsRouten({ db }: { db: Db }) {
       .post(
         "/:id/aufgaben/:aufgabeId/links",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", aufgabePfad),
         eingabe("json", linkAnlegen),
         async (c) => {

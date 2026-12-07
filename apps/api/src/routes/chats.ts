@@ -31,6 +31,7 @@ import {
   user,
 } from "../db/schema.js";
 import { programmStufen } from "../termine/stufen-sicht.js";
+import { idempotenzSchluessel } from "../idempotenz.js";
 import { eingabe } from "../eingabe.js";
 import { ladeKindKontoEinstellung } from "../kind-konto.js";
 import {
@@ -358,6 +359,7 @@ export function erstelleChatRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       })
       .post(
         "/:id/nachrichten",
+        idempotenzSchluessel(db),
         eingabe("param", pfadSchema),
         eingabe("json", sendenSchema),
         async (c) => {
