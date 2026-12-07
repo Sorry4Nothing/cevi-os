@@ -7,7 +7,12 @@ import { bildUrlImLager } from "../../bild.js";
 import type { Db } from "../../db/client.js";
 import { ressort, ressortLink, ressortNotiz, user } from "../../db/schema.js";
 import { eingabe } from "../../eingabe.js";
-import { lagerZugriff, type LagerEnv } from "../../lager/policy.js";
+import { leseUmfang } from "../../lager/aufgaben.js";
+import {
+  lagerZugriff,
+  type LagerEnv,
+  type LagerZugriff,
+} from "../../lager/policy.js";
 import {
   linkAendern,
   linkAnlegen,
@@ -77,15 +82,24 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
 
   // Eine Abfrage für die ganze Seite: Ressorts mit den Namen von Leitung und Stellvertretung (Join statt je Zeile eine Abfrage)
   async function ladeRessorts(
-    lagerId: string,
+    zugriff: LagerZugriff,
     p: { id?: string; nach?: string; limit?: number },
   ) {
+    const lagerId = zugriff.lager.id;
+    // Wie die Zahlen der Ressort-Runde: Ohne das Recht auf alle Aufgaben verrät die Zahl fremde Aufgaben (null)
+    const mitAufgaben = leseUmfang(zugriff) === "alle";
     const leitung = alias(user, "leitung");
     const stv = alias(user, "stv");
     const limit = p.limit ?? SEITE;
     const zeilen = await db
       .select({
         zeile: ressort,
+        // Volle Wochen seit der letzten erledigten Aufgabe; null, solange keine erledigt ist
+        wochenOhneErledigt: mitAufgaben
+          ? sql<
+              number | null
+            >`(select floor(extract(epoch from now() - max(a.erledigt_am)) / 604800)::int from aufgabe a where a.lager_id = ${lagerId} and a.ressort_id = ${ressort.id})`
+          : sql<null>`null::int`,
         leitungName: leitung.name,
         leitungCevi: leitung.ceviName,
         leitungBild: bildUrlImLager(sql`${leitung.id}`, lagerId),
@@ -110,6 +124,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
       .limit(limit + 1);
     const seite = zeilen.slice(0, limit).map((z) => ({
       ...ressortAnsicht(z.zeile),
+      wochenOhneErledigt: z.wochenOhneErledigt,
       leitung: z.zeile.leitungPersonId && {
         id: z.zeile.leitungPersonId,
         name: z.leitungName,
@@ -137,9 +152,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
         eingabe("param", lagerPfad),
         eingabe("query", seiteAbfrage),
         async (c) =>
-          c.json(
-            await ladeRessorts(c.get("lager").lager.id, c.req.valid("query")),
-          ),
+          c.json(await ladeRessorts(c.get("lager"), c.req.valid("query"))),
       )
       .post(
         "/:id/ressorts",
@@ -171,7 +184,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
             });
             if ("fehler" in ergebnis)
               return c.json(pruefungAntwort(ergebnis), 400);
-            const { ressorts } = await ladeRessorts(lagerId, {
+            const { ressorts } = await ladeRessorts(c.get("lager"), {
               id: ergebnis.id,
             });
             return c.json(ressorts[0], 201);
@@ -208,7 +221,7 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
         lesen,
         eingabe("param", ressortPfad),
         async (c) => {
-          const { ressorts } = await ladeRessorts(c.get("lager").lager.id, {
+          const { ressorts } = await ladeRessorts(c.get("lager"), {
             id: c.req.valid("param").ressortId,
           });
           if (!ressorts[0]) throw new HTTPException(404);
@@ -245,7 +258,9 @@ export function erstelleRessortRouten({ db }: { db: Db }) {
             });
             if ("fehler" in ergebnis)
               return c.json(pruefungAntwort(ergebnis), 400);
-            const { ressorts } = await ladeRessorts(lagerId, { id: ressortId });
+            const { ressorts } = await ladeRessorts(c.get("lager"), {
+              id: ressortId,
+            });
             return c.json(ressorts[0]);
           } catch (fehler) {
             if (pgFehler(fehler)?.code === "23505") {

@@ -1127,6 +1127,8 @@ describe("Höck-Modus", () => {
             id: expect.any(String),
             titel: "a",
             status: "offen",
+            frist: gestern,
+            version: 1,
             verantwortlich: {
               id: person,
               name: expect.any(String),
@@ -1137,6 +1139,8 @@ describe("Höck-Modus", () => {
             id: expect.any(String),
             titel: "b",
             status: "laeuft",
+            frist: morgen,
+            version: 1,
             verantwortlich: {
               id: person,
               name: expect.any(String),
@@ -1481,6 +1485,8 @@ describe("Höck-Modus: offene Aufgaben je Ressort (#520)", () => {
         id: expect.any(String),
         titel: "b1",
         status: "offen",
+        frist: null,
+        version: 1,
         verantwortlich: null,
       },
     ]);

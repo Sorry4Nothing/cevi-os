@@ -864,6 +864,8 @@ async function ladeOffeneAufgaben(
       id: aufgabe.id,
       titel: aufgabe.titel,
       status: aufgabe.status,
+      frist: aufgabe.frist,
+      version: aufgabe.version,
       ressortId: aufgabe.ressortId,
       personId: sql<
         string | null
@@ -907,6 +909,8 @@ async function ladeOffeneAufgaben(
       id: string;
       titel: string;
       status: string;
+      frist: string | null;
+      version: number;
       verantwortlich: {
         id: string;
         name: string;
@@ -921,6 +925,8 @@ async function ladeOffeneAufgaben(
       id: z.id,
       titel: z.titel,
       status: z.status,
+      frist: z.frist,
+      version: z.version,
       verantwortlich:
         z.personId && name ? { id: z.personId, name, bildUrl: z.bild } : null,
     });

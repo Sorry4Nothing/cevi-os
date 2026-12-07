@@ -5187,6 +5187,10 @@ paths:
         Die Abteilungsleitung und Leitende ohne SL-Rolle sind keine Mitglieder; für sie ist die Liste leer (200, `chats: []`).
         Wer in einer Stufe SL ist, nimmt dort nur als SL teil.
 
+        **Konten von Kindern.** Mitglied ist nur der Gruppenchat der eigenen Stufe und nur, wenn die Abteilung Konten erlaubt und den Chat für Kinder auf «lesen» oder «schreiben» stellt. Bei «aus» antwortet diese Route mit 200 und `{ "chats": [] }`, nie mit 403 oder 404 (`GET /api/v1/chats/ungelesen`: `anzahl` 0; die Routen eines Chats: 404). Bei «lesen» ist `darfSchreiben` `false`.
+
+        **Zusätze je Chat.** `darfSchreiben` steht bei jedem Chat. `familienZahl` steht nur beim Gruppenchat und nie für das Konto eines Kindes. `kinder` steht nur im Einzelchat und nur für die SL der Stufe. Die Zahl der Leitenden eines Gruppenchats ist die Länge von `stufenleitung`: Nur sie sind von der Leitung im Chat. `bildUrl` bei Personen folgt der Sichtregel von `GET /api/v1/personen/{id}/bild`.
+
         Sortierung: Gruppenchats («stufe») vor Einzelchats («direkt»), dann nach Name der Stufe, dann nach Name des Elternteils.
         Es gibt keine Paginierung; die Antwort enthält alle Chats.
 
@@ -23015,6 +23019,8 @@ paths:
 
         Was durchsucht wird: Titel, Namen und Texte, die in Cevi OS liegen (Aufgaben samt Checkliste und Stichworten, Ressorts, Höcks, Traktanden, Protokoll-Titel, Beschlüsse, Pinnwand, Eingang, Tagesseiten (Notiz und Blöcke), Teilnehmende nur mit Vor- und Nachname, Zimmer, Fahrten, Gruppen, Dienste, Einkauf, Packliste, Notfall nur Funktion und Name, Infos, Dokumente nur Titel und Stichworte, Adressbuch nur Name, Funktion und Gruppe, Meilensteine). Der Inhalt von Dateien im SharePoint ist nie durchsuchbar, ebenso wenig Telefonnummern, E-Mail-Adressen, Cevi-Namen, Notizen von Zimmern und Gesundheitsdaten. Die Suche versteht Wortstämme («Zelte» findet «Zelt»), Wortanfänge («Quark» findet «Quarkstrudel») und kleine Tippfehler; mehrere Wörter müssen alle vorkommen.
 
+        `meintest` (#921): Steht ein getipptes Wort in keinem Treffer, nennt die Antwort die Suche mit dem nächstliegenden Wort aus den Treffern, sonst `null`. Der Vorschlag stammt nur aus Treffern der Person; ohne Treffer gibt es keinen.
+
         Audit-Log: Treffer aus dem Adressbuch schreiben wie das Lesen der Liste `lager_adressbuch_gelesen` mit der Person, dem Lager und der Anzahl dieser Treffer, nie mit dem Suchtext.
 
         Datenbanklast: zusätzlich zu den zwei Abfragen der Policy eine Transaktion mit einer Abfrage für alle offenen Quellen (UNION ALL über GIN-Indizes, höchstens 50 Zeilen je Quelle), nie eine Abfrage je Treffer; bei Treffern aus dem Adressbuch ein Eintrag im Audit-Log. Je Konto höchstens 30 Suchen je Minute (429).
@@ -29250,11 +29256,12 @@ components:
         kuerzel: PF
     ChatPerson:
       type: object
-      description: Person mit ID, Anzeigename und Cevi-Name.
+      description: Person mit ID, Anzeigename, Cevi-Name und Profilbild.
       required:
         - id
         - name
         - ceviName
+        - bildUrl
       properties:
         id:
           type: string
@@ -29266,6 +29273,11 @@ components:
             - string
             - "null"
           description: Cevi-Name (Spitzname), `null` ohne Angabe.
+        bildUrl:
+          type:
+            - string
+            - "null"
+          description: Pfad zum Profilbild (`GET /api/v1/personen/{id}/bild`, mit Sitzung), `null` ohne Bild. Das Bild sieht, wer den Namen sieht.
     ChatListeLetzteNachricht:
       type: object
       description: Vorschau der neuesten sichtbaren Nachricht in der Chatliste.
@@ -29296,6 +29308,7 @@ components:
           id: 0190a1b2-1111-7e5f-8a9b-0c1d2e3f4a5b
           name: Beispiel Leitung
           ceviName: Wolke
+          bildUrl: null
     ChatListeneintrag:
       type: object
       required:
@@ -29306,10 +29319,28 @@ components:
         - stufenleitung
         - ungelesen
         - letzteNachricht
+        - darfSchreiben
       properties:
         id:
           type: string
           format: uuid
+        darfSchreiben:
+          type: boolean
+          description: Die Person darf in diesem Chat schreiben. `false` nur für das Konto eines Kindes, wenn die Abteilung den Chat auf «lesen» gestellt hat; die App zeigt dann kein Eingabefeld. Der Server prüft beim Senden unabhängig davon (403 `KIND_CHAT_NUR_LESEN`).
+        familienZahl:
+          type: integer
+          minimum: 0
+          description: Nur im Gruppenchat, nie für das Konto eines Kindes. Zahl der Familien mit einem Elternkonto im Chat. Kinder mit denselben Elternkonten zählen als eine Familie.
+        kinder:
+          type: array
+          description: Nur im Einzelchat und nur für die Stufenleitung der Stufe. Die aktiven Kinder dieses Elternteils in dieser Stufe, nach Vorname; leer, wenn das Elternteil dort keines mehr hat.
+          items:
+            type: object
+            required:
+              - vorname
+            properties:
+              vorname:
+                type: string
         letzteNachricht:
           description: Neueste für die Person sichtbare Nachricht des Chats; `null`, solange es keine gibt. Vor dem Beitritt geschriebene Nachrichten zählen nicht.
           oneOf:
@@ -32642,6 +32673,12 @@ components:
           description: Nur bei `konflikt`, die Felder der Operation, die jetzt anders stehen.
           items:
             type: string
+        geaendertVon:
+          $ref: "#/components/schemas/LagerKonfliktVon"
+        geaendertAm:
+          $ref: "#/components/schemas/LagerKonfliktAm"
+        anzeige:
+          $ref: "#/components/schemas/LagerKonfliktAnzeige"
     # lager-schemas: papierkorb (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     # lager-schemas: benachrichtigungen (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     LagerBenachrichtigungsArt:
@@ -32975,6 +33012,10 @@ components:
         ruhig:
           description: "Ruhiges Ressort: hat gerade nichts zu tun; die Apps blenden es aus oder zeigen es grau."
           type: boolean
+        wochenOhneErledigt:
+          description: "Volle Wochen (je 7 Tage) seit der letzten erledigten Aufgabe des Ressorts. `null`, solange keine Aufgabe erledigt ist, und für Rollen ohne das Recht auf alle Aufgaben (`aufgaben.lesen_alle` oder `aufgaben.bearbeiten`)."
+          type: [integer, "null"]
+          minimum: 0
         id:
           type: string
           format: uuid
@@ -35480,6 +35521,14 @@ components:
                     status:
                       type: string
                       enum: [offen, laeuft, wartet, naechster_hoeck]
+                    frist:
+                      description: "Frist der Aufgabe, `null` ohne Frist."
+                      type: [string, "null"]
+                      format: date
+                    version:
+                      description: "Zeilenversion der Aufgabe; mit ihr ändert die App die Aufgabe direkt aus der Runde."
+                      type: integer
+                      minimum: 1
                     verantwortlich:
                       description: "Die wirksame Verantwortliche (gesetzt, sonst die Leitung des Ressorts) mit dem Anzeigenamen des Lagers; `null` ohne Person."
                       oneOf:
@@ -40885,6 +40934,9 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/LagerSucheTreffer"
+        meintest:
+          description: "Vorschlag bei einem Tippfehler, nur aus Wörtern der Treffer; `null` ohne Vorschlag."
+          type: [string, "null"]
     LagerSucheTreffer:
       description: "Ein Treffer: der Typ und die ID des Objekts (die App öffnet es über die Route des Moduls), sein Titel und ein kurzer Ausschnitt um den Fund. Eine Aufgabe, die über ihre Checkliste oder ein Stichwort trifft, erscheint einmal mit ihrem Titel."
       type: object
@@ -43590,6 +43642,24 @@ components:
           type: array
           items:
             type: string
+        geaendertVon:
+          $ref: "#/components/schemas/LagerKonfliktVon"
+        geaendertAm:
+          $ref: "#/components/schemas/LagerKonfliktAm"
+        anzeige:
+          $ref: "#/components/schemas/LagerKonfliktAnzeige"
+    LagerKonfliktVon:
+      description: "Anzeigename im Lager der Person, die zuletzt geändert hat. `null`, wenn sie kein aktives Mitglied des Lagers ist oder die Zeile keine führt (Eingang)."
+      type: [string, "null"]
+    LagerKonfliktAm:
+      description: "Zeit der letzten Änderung, `null`, wenn die Zeile keine führt (Eingang)."
+      type: [string, "null"]
+      format: date-time
+    LagerKonfliktAnzeige:
+      description: "Anzeigewerte zu Feldern von `aktuell`, Schlüssel wie dort: Personenfelder (zum Beispiel `verantwortlichPersonId`) als Anzeigename im Lager, `status` als Wort. Ein Feld ohne Anzeigewert fehlt."
+      type: object
+      additionalProperties:
+        type: string
     # lager-schemas: ereignisse (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     # lager-schemas: papierkorb (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     # lager-schemas: benachrichtigungen (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
