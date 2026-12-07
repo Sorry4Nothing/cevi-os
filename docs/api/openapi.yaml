@@ -25786,6 +25786,8 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
         "426":
           $ref: "#/components/responses/AppVeraltet426"
         "429":
