@@ -848,6 +848,70 @@ describe("Mitfahrende", () => {
     expect(zeilen).toHaveLength(1);
   });
 
+  test("Liste: mehrere in einem Aufruf, alle oder keine, «verschieben» wechselt die Fahrt", async () => {
+    const id = await frischesLager();
+    const a = await neueFahrt({}, id);
+    const b = await neueFahrt({}, id);
+    const t = await kind(id, "Anna");
+    const u = await kind(id, "Ben");
+    expect((await mitfahrt(a.id, { teilnehmerId: t }, id)).status).toBe(201);
+    const wer = { teilnehmerIds: [t, u], personIds: [konten.team.id] };
+    const nein = await mitfahrt(b.id, wer, id);
+    expect(nein.status).toBe(409);
+    expect(nein.body).toMatchObject({
+      code: "BEREITS_IN_FAHRT",
+      fahrtId: a.id,
+    });
+    const sitze = async () =>
+      (await liste(leiter(), id)).map((f) => f.mitfahrer.length);
+    expect(await sitze()).toEqual([1, 0]);
+    const ja = await mitfahrt(b.id, { ...wer, verschieben: true }, id);
+    expect(ja.status).toBe(200);
+    expect(ja.body).toEqual({
+      eingeteilt: 3,
+      belegt: 3,
+      plaetze: null,
+      ueberbelegt: false,
+    });
+    expect(await sitze()).toEqual([0, 3]);
+    // Wiederholt: nichts Neues
+    expect((await mitfahrt(b.id, wer, id)).body.eingeteilt).toBe(0);
+    // Auch die einzelne Zuteilung verschiebt
+    const einzeln = await mitfahrt(
+      a.id,
+      { teilnehmerId: u, verschieben: true },
+      id,
+    );
+    expect([einzeln.status, einzeln.body.belegt]).toEqual([201, 1]);
+    expect(await sitze()).toEqual([1, 2]);
+  });
+
+  test("«verschieben» nimmt den Fahrer nicht aus seiner Fahrt; fremde IDs und gemischte Formen gelten nicht", async () => {
+    const id = await frischesLager();
+    const a = await auto({ fahrerPersonId: konten.leitung.id }, id);
+    const b = await neueFahrt({}, id);
+    const r = await mitfahrt(
+      b.id,
+      { personIds: [konten.leitung.id], verschieben: true },
+      id,
+    );
+    expect(r.status).toBe(409);
+    expect(r.body.fahrtId).toBe(a.id);
+    const fremd = await mitfahrt(
+      b.id,
+      { personIds: [konten.team.id, konten.fremdeAbteilung.id] },
+      id,
+    );
+    expect([fremd.status, fremd.body.code]).toEqual([400, "KEIN_MITGLIED"]);
+    for (const body of [
+      { personIds: [] },
+      { personId: konten.team.id, personIds: [konten.team.id] },
+      { personIds: [konten.team.id, konten.team.id] },
+    ]) {
+      expect((await mitfahrt(b.id, body, id)).status).toBe(400);
+    }
+  });
+
   test("nur Mitglieder und Teilnehmende dieses Lagers; genau eines von beiden", async () => {
     const id = await frischesLager();
     const f = await neueFahrt({}, id);

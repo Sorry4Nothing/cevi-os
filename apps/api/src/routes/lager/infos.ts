@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { infoAbschnitt, infoAbschnittDatei } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   infoAendern,
@@ -76,6 +77,7 @@ export function erstelleInfosRouten({ db }: { db: Db }) {
       .post(
         "/:id/infos",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", infoAnlegen),
         async (c) => {

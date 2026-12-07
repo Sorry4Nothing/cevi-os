@@ -136,18 +136,20 @@ export const versionAbfrage = z.strictObject({
 
 // Höchstens so viele Personen je Anfrage (SR-71)
 export const MAX_ZUORDNUNG = 200;
-export const zuordnung = z
-  .strictObject({
-    teilnehmerIds: z.array(z.uuid()).max(MAX_ZUORDNUNG).default([]),
-    personIds: z.array(z.uuid()).max(MAX_ZUORDNUNG).default([]),
-  })
-  .refine(
-    (b) =>
-      b.teilnehmerIds.length + b.personIds.length >= 1 &&
-      b.teilnehmerIds.length + b.personIds.length <= MAX_ZUORDNUNG &&
-      new Set(b.teilnehmerIds).size === b.teilnehmerIds.length &&
-      new Set(b.personIds).size === b.personIds.length,
-  );
+const ziele = z.strictObject({
+  teilnehmerIds: z.array(z.uuid()).max(MAX_ZUORDNUNG).default([]),
+  personIds: z.array(z.uuid()).max(MAX_ZUORDNUNG).default([]),
+});
+const gueltigeZiele = (b: z.output<typeof ziele>) =>
+  b.teilnehmerIds.length + b.personIds.length >= 1 &&
+  b.teilnehmerIds.length + b.personIds.length <= MAX_ZUORDNUNG &&
+  new Set(b.teilnehmerIds).size === b.teilnehmerIds.length &&
+  new Set(b.personIds).size === b.personIds.length;
+export const zuordnung = ziele.refine(gueltigeZiele);
+// Beim Einteilen: «verschieben» nimmt mit, wer in einem anderen Zimmer liegt
+export const einteilung = ziele
+  .extend({ verschieben: z.boolean().default(false) })
+  .refine(gueltigeZiele);
 
 export type Anzeigeperson = {
   id: string;

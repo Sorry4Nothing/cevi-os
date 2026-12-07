@@ -575,7 +575,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   chat_status: { chat: ["chat_id", "user_id", "gelesen_bis"] },
-  // Idempotenz-Schlüssel (#873): die erste Antwort einer Direktanlage, damit eine Wiederholung nichts doppelt anlegt. Sie kann den angelegten Inhalt tragen (Text eines Beitrags oder To-dos), grössere Antworten nur ihre ID; nach 24 Stunden gelöscht, mit dem Konto sofort
+  // Idempotenz-Schlüssel (#873): die erste Antwort einer Direktanlage, damit eine Wiederholung nichts doppelt anlegt. Sie kann den angelegten Inhalt tragen (Text eines Beitrags oder To-dos, Name und Telefon eines Kontakts oder Teilnehmenden), grössere Antworten nur ihre ID, der Import nur die Anzahl; nach 24 Stunden gelöscht, mit dem Konto oder dem Lager sofort
   idempotenz: {
     technik: [
       "person_id",

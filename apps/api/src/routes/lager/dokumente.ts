@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { dokument } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import { ladeSichtbareDatei } from "../../lager/datei.js";
 import {
@@ -73,6 +74,7 @@ export function erstelleDokumentRouten({ db }: { db: Db }) {
     .post(
       "/:id/dokumente",
       bearbeiten,
+      idempotenzSchluessel(db),
       eingabe("param", lagerPfad),
       eingabe("json", dokumentAnlegen),
       async (c) => {
