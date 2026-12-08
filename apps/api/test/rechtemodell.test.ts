@@ -810,6 +810,7 @@ describe("alter und neuer Weg über alle Personen", () => {
     "raum.belegung",
     "raum.anfrage_entscheiden",
     "plattform.sperren",
+    "koffer.verwalten",
     "protokoll.lesen",
   ];
 

@@ -2188,3 +2188,15 @@ Die Liste der Mitglieder hat neben «Rolle» die Spalte «Sanität» mit einem K
 - Auf schmalen Bildschirmen trägt die Zelle die Beschriftung «Sanität» (1.4.10).
 
 Nicht geprüft: Durchlauf mit Screenreader und im Browser.
+
+## 112. Verwaltung: Koffer-Schlüssel verlängern und widerrufen (#937)
+
+Unter «System → Outpost-Koffer» steht je Schlüssel eine Zeile mit Bezeichnung, «Gültig bis», Zustand und den Aktionen. Die Übersicht verlinkt aus «Jetzt zu tun» dorthin.
+
+- Tabelle mit Beschriftung, Spaltenköpfen und der Bezeichnung als Zeilenkopf; auf schmalen Bildschirmen scrollt nur der Rahmen (1.3.1, 1.4.10).
+- Der Zustand steht als Wort («Gültig», «Läuft bald ab», «Abgelaufen», «Widerrufen»), nie nur als Farbe (1.4.1).
+- Beide Knöpfe nennen dem Screenreader die Bezeichnung des Schlüssels; der sichtbare Text steht am Anfang des Namens (2.4.6, 2.5.3).
+- Widerrufen fragt am Ort nach und nennt die Folge; Fokus auf «Abbrechen», Escape bricht ab (3.3.4, 2.1.1).
+- «Verlängern» ist während der Anfrage gesperrt und beschäftigt; Erfolg und Fehler stehen als Meldung. Danach geht der Fokus zur Überschrift (4.1.3, 2.4.3).
+
+Nicht geprüft: Durchlauf mit Screenreader und im Browser.

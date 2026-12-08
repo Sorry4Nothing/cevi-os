@@ -3,13 +3,15 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/client.js";
 import { abteilung, auditLog, kofferSchluessel } from "./db/schema.js";
 
-// Geräteschlüssel der Outpost-Koffer (#932): ein Gerät, nie eine Person und nie eine Sitzung. Nur die Kommandozeile (cli/koffer-schluessel.ts) erzeugt und widerruft; es gibt dafür keine Route.
+// Geräteschlüssel der Outpost-Koffer (#932): ein Gerät, nie eine Person und nie eine Sitzung. Erzeugen kann nur die Kommandozeile (cli/koffer-schluessel.ts); verlängern und widerrufen auch die Abteilungsleitung in der Verwaltung (routes/admin/koffer.ts, #937).
 // Wie beim Kalender-Token (termine/ical-token.ts): 256 Bit Zufall, in der Datenbank nur der SHA-256-Hash. Dieses Modul loggt nichts; den Klartext gibt nur erzeugeKofferSchluessel() zurück.
 // Das API-Key-Plugin von better-auth (@better-auth/api-key) bindet Schlüssel an ein Konto oder eine Organisation seines Plugins; eine Abteilung ist beides nicht.
 
 // Das Präfix macht einen versehentlich eingecheckten Schlüssel für Suchläufe erkennbar
 export const KOFFER_SCHLUESSEL_FORMAT = /^cvk_[A-Za-z0-9_-]{43}$/;
 export const KOFFER_TAGE_MAX = 730;
+// So viele Tage vor dem Ablauf gilt ein Schlüssel als «läuft bald ab» (Verwaltung und «Jetzt zu tun»)
+export const KOFFER_WARN_TAGE = 30;
 
 const hashVon = (schluessel: string) =>
   createHash("sha256").update(schluessel).digest("hex");
@@ -51,7 +53,11 @@ export async function erzeugeKofferSchluessel(
 }
 
 // false: unbekannt oder schon widerrufen
-export async function widerrufeKofferSchluessel(db: Db, id: string) {
+export async function widerrufeKofferSchluessel(
+  db: Db,
+  id: string,
+  akteurId = "cli",
+) {
   return db.transaction(async (tx) => {
     const [weg] = await tx
       .update(kofferSchluessel)
@@ -63,13 +69,64 @@ export async function widerrufeKofferSchluessel(db: Db, id: string) {
     if (!weg) return false;
     await tx.insert(auditLog).values({
       abteilungId: weg.abteilungId,
-      akteurId: "cli",
+      akteurId,
       aktion: "koffer_schluessel_widerrufen",
       zielTyp: "koffer_schluessel",
       zielId: id,
     });
     return true;
   });
+}
+
+// Derselbe Schlüssel, neues Ablaufdatum ab jetzt: Auf dem Koffer ist nichts zu tun. null: widerrufen (oder unbekannt), das bleibt so
+export async function verlaengereKofferSchluessel(
+  db: Db,
+  id: string,
+  akteurId: string,
+) {
+  return db.transaction(async (tx) => {
+    const [neu] = await tx
+      .update(kofferSchluessel)
+      .set({ ablaufAm: sql`now() + make_interval(days => ${KOFFER_TAGE_MAX})` })
+      .where(
+        and(eq(kofferSchluessel.id, id), isNull(kofferSchluessel.widerrufenAm)),
+      )
+      .returning({
+        abteilungId: kofferSchluessel.abteilungId,
+        ablaufAm: kofferSchluessel.ablaufAm,
+      });
+    if (!neu) return null;
+    await tx.insert(auditLog).values({
+      abteilungId: neu.abteilungId,
+      akteurId,
+      aktion: "koffer_schluessel_verlaengert",
+      zielTyp: "koffer_schluessel",
+      zielId: id,
+    });
+    return { ablaufAm: neu.ablaufAm };
+  });
+}
+
+// Für die Verwaltung: nur die eigene Abteilung, feste Felder, nie der Hash. Widerrufene stehen am Ende
+export function kofferSchluesselDerAbteilung(db: Db, abteilungId: string) {
+  return db
+    .select({
+      id: kofferSchluessel.id,
+      name: kofferSchluessel.name,
+      ablaufAm: kofferSchluessel.ablaufAm,
+      zustand: sql<"gueltig" | "laeuft_ab" | "abgelaufen" | "widerrufen">`case
+        when ${kofferSchluessel.widerrufenAm} is not null then 'widerrufen'
+        when ${kofferSchluessel.ablaufAm} <= now() then 'abgelaufen'
+        when ${kofferSchluessel.ablaufAm} <= now() + make_interval(days => ${KOFFER_WARN_TAGE}) then 'laeuft_ab'
+        else 'gueltig' end`,
+    })
+    .from(kofferSchluessel)
+    .where(eq(kofferSchluessel.abteilungId, abteilungId))
+    .orderBy(
+      sql`${kofferSchluessel.widerrufenAm} is not null`,
+      kofferSchluessel.ablaufAm,
+      kofferSchluessel.id,
+    );
 }
 
 // Für die Kommandozeile; ohne Hash

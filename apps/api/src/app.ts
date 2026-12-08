@@ -54,6 +54,7 @@ import { erstellePlattformRollenRouten } from "./routes/admin/plattform-rollen.j
 import { erstelleRechteRouten } from "./routes/admin/rechte.js";
 import { erstelleRechteMatrixRouten } from "./routes/admin/rechte-matrix.js";
 import { erstelleImportRouten } from "./routes/admin/import.js";
+import { erstelleAdminKofferRouten } from "./routes/admin/koffer.js";
 import { erstelleKinderRouten } from "./routes/admin/kinder.js";
 import { erstelleMitteilungenRouten } from "./routes/admin/mitteilungen.js";
 import { erstelleProtokollRouten } from "./routes/admin/protokoll.js";
@@ -405,6 +406,7 @@ export function erstelleApp({
       .route("/api/v1/admin/stufen", erstelleAdminStufenRouten({ db }))
       .route("/api/v1/admin/kinder", erstelleKinderRouten({ db, auth }))
       .route("/api/v1/admin/import", erstelleImportRouten({ db }))
+      .route("/api/v1/admin/koffer", erstelleAdminKofferRouten({ db }))
       .route(
         "/api/v1/admin/tags",
         erstelleTagRouten({ db, outlook: outlook !== undefined }),

@@ -153,6 +153,7 @@ export function sicherAngaben(
 const AUDIT_KLARTEXT: Record<string, string> = {
   koffer_schluessel_erzeugt: "Geräteschlüssel für einen Koffer erzeugt",
   koffer_schluessel_widerrufen: "Geräteschlüssel eines Koffers widerrufen",
+  koffer_schluessel_verlaengert: "Geräteschlüssel eines Koffers verlängert",
   person_angelegt: "Person angelegt",
   entwickler_vergeben: "Entwickler-Recht vergeben",
   entwickler_entzogen: "Entwickler-Recht entzogen",

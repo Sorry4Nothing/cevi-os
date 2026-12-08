@@ -32,6 +32,7 @@ const VERBEN = {
   anlegen: ["angelegt", "angelegt"],
   erstellen: ["erstellt", "angelegt"],
   erzeugen: ["erzeugt", "angelegt"],
+  verlängern: ["verlängert", "geaendert"],
   hinzufügen: ["hinzugefügt", "angelegt"],
   hochladen: ["hochgeladen", "angelegt"],
   erfassen: ["erfasst", "angelegt"],

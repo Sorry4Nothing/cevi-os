@@ -914,6 +914,18 @@ export const AKTIVITAET_KATALOG: Record<string, AktivitaetKatalogEintrag> = {
     aktion: "erneuert",
     gruppe: "geaendert",
   },
+  "POST /api/v1/admin/koffer/:p/verlaengern": {
+    titel: "Koffer-Schlüssel verlängern",
+    objekt: "Koffer-Schlüssel",
+    aktion: "verlängert",
+    gruppe: "geaendert",
+  },
+  "POST /api/v1/admin/koffer/:p/widerrufen": {
+    titel: "Koffer-Schlüssel widerrufen",
+    objekt: "Koffer-Schlüssel",
+    aktion: "widerrufen",
+    gruppe: "geloescht",
+  },
   "POST /api/v1/admin/laden/artikel": {
     titel: "Artikel anlegen",
     objekt: "Artikel",

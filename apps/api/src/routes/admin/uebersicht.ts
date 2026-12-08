@@ -5,6 +5,7 @@ import { bearbeitbar } from "../../bearbeiten.js";
 import type { SchalterZustand } from "../../bereichsschalter.js";
 import type { Db } from "../../db/client.js";
 import { seite } from "../../db/schema.js";
+import { KOFFER_WARN_TAGE } from "../../koffer.js";
 import type { Metriken } from "../../metriken.js";
 import { siehtAlles, zweiterFaktorFehlt, type Person } from "../../rechte.js";
 import { entscheidetUeberRaum } from "../../termine/raum-buchung.js";
@@ -114,6 +115,9 @@ export function erstelleUebersichtRouten({
     const fristenBald = sql`from anlass x
       where x.abteilung_id = ${a} and x.art = 'anlass' and x.anmeldung_offen and x.frist > now() and x.frist <= now() + interval '7 days'`;
 
+    // Koffer-Schlüssel (#937): widerrufene zählen nie; null ohne Schlüssel, dann fehlt die Zeile ganz
+    const kofferFaellig = sql`from koffer_schluessel x where x.abteilung_id = ${a} and x.widerrufen_am is null`;
+
     const [
       zaehler,
       reihen,
@@ -141,6 +145,7 @@ export function erstelleUebersichtRouten({
               eingerichtet: boolean;
               ok_am: string | null;
               fehler: string | null;
+              koffer: number | null;
               letzte_bestellung: string | null;
               letzter_vorschlag: string | null;
               vorschlag_id: string | null;
@@ -158,6 +163,7 @@ export function erstelleUebersichtRouten({
                 (select ${EINZIGE} ${ohneFaktor}) as ohne_faktor_id,
                 (select count(*) ${fristenBald})::int as fristen,
                 (select ${EINZIGE} ${fristenBald}) as fristen_id,
+                (select case when count(*) > 0 then (count(*) filter (where x.ablauf_am <= now() + make_interval(days => ${KOFFER_WARN_TAGE})))::int end ${kofferFaellig}) as koffer,
                 (select count(*) from "user" where abteilung_id = ${a} and banned is not true and deaktiviert_am is null)::int as personen,
                 (select count(*) from kind where abteilung_id = ${a} and inaktiv_seit is null)::int as kinder,
                 (select count(*) from anlass_anmeldung am join anlass an on an.id = am.anlass_id
@@ -353,6 +359,7 @@ export function erstelleUebersichtRouten({
       aufgaben.kontenOhneZweitenFaktor = zaehler.ohne_faktor;
       aufgaben.anmeldefristen = zaehler.fristen;
       aufgaben.kalenderFehler = zaehler.fehler !== null;
+      if (zaehler.koffer !== null) aufgaben.kofferSchluessel = zaehler.koffer;
     }
     if (raum && (rechte.siehtAlles || raum.entscheidet)) {
       aufgaben.raumanfragen = raum.n;

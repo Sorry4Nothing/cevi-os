@@ -613,6 +613,150 @@ describe("Lagersanität in der Verwaltung", () => {
   });
 });
 
+describe("Koffer-Schlüssel in der Verwaltung (#937)", () => {
+  const BASIS = "/api/v1/admin/koffer";
+  const sende = (wer: PersonaKonto, id: string, aktion: string) =>
+    app.request(`${BASIS}/${id}/${aktion}`, {
+      method: "POST",
+      headers: wer.headers,
+    });
+  const lege = (name: string, abteilungId = welt.testabteilungId) =>
+    erzeugeKofferSchluessel(db, { abteilungId, name, tage: 365 });
+  const laeuftAbIn = (id: string, tage: number) =>
+    db
+      .update(schema.kofferSchluessel)
+      .set({ ablaufAm: new Date(Date.now() + tage * 86_400_000) })
+      .where(eq(schema.kofferSchluessel.id, id));
+  const zeile = async (id: string) =>
+    (
+      await db
+        .select()
+        .from(schema.kofferSchluessel)
+        .where(eq(schema.kofferSchluessel.id, id))
+    )[0]!;
+  const audit = async (id: string) =>
+    (
+      await db
+        .select()
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.zielId, id))
+    ).map((a) => [a.aktion, a.akteurId]);
+  const liste = async (wer: PersonaKonto) => {
+    const antwort = await app.request(BASIS, { headers: wer.headers });
+    expect(antwort.status).toBe(200);
+    const text = await antwort.text();
+    expect(text).not.toMatch(/cvk_|hash/i);
+    return (
+      JSON.parse(text) as {
+        schluessel: { id: string; zustand: string; name: string }[];
+      }
+    ).schluessel;
+  };
+
+  test("die Liste zeigt nur die eigene Abteilung, mit Zustand und ohne Schlüssel oder Hash", async () => {
+    const [gut, bald, alt, weg] = await Promise.all(
+      ["gut", "bald", "alt", "weg"].map((name) => lege(name)),
+    );
+    await laeuftAbIn(bald!.id, 29);
+    await laeuftAbIn(alt!.id, -1);
+    await widerrufeKofferSchluessel(db, weg!.id);
+    const alle = await liste(admin);
+    const zustandVon = (id: string) => alle.find((k) => k.id === id)?.zustand;
+    expect([gut, bald, alt, weg].map((k) => zustandVon(k!.id))).toEqual([
+      "gueltig",
+      "laeuft_ab",
+      "abgelaufen",
+      "widerrufen",
+    ]);
+    expect(alle.map((k) => k.id)).not.toContain(demoKoffer.id);
+    expect(Object.keys(alle[0]!).sort()).toEqual([
+      "ablaufAm",
+      "id",
+      "name",
+      "zustand",
+    ]);
+  });
+
+  test("verlängern belebt denselben abgelaufenen Schlüssel für 730 Tage", async () => {
+    const k = await lege("abgelaufen");
+    await laeuftAbIn(k.id, -5);
+    expect((await hole(PERSONEN, k.schluessel)).status).toBe(401);
+    const antwort = await sende(admin, k.id, "verlaengern");
+    expect(antwort.status).toBe(200);
+    const { ablaufAm } = await json<{ ablaufAm: string }>(antwort);
+    const tage = (Date.parse(ablaufAm) - Date.now()) / 86_400_000;
+    expect(tage).toBeGreaterThan(729.9);
+    expect(tage).toBeLessThan(730.1);
+    expect((await hole(PERSONEN, k.schluessel)).status).toBe(200);
+    expect(await audit(k.id)).toContainEqual([
+      "koffer_schluessel_verlaengert",
+      admin.id,
+    ]);
+  });
+
+  test("widerrufen bleibt widerrufen", async () => {
+    const k = await lege("verloren");
+    expect((await sende(admin, k.id, "widerrufen")).status).toBe(204);
+    expect((await hole(PERSONEN, k.schluessel)).status).toBe(401);
+    const vorher = await zeile(k.id);
+    const antwort = await sende(admin, k.id, "verlaengern");
+    expect(antwort.status).toBe(409);
+    expect((await json<{ code: string }>(antwort)).code).toBe(
+      "KOFFER_SCHLUESSEL_WIDERRUFEN",
+    );
+    expect((await sende(admin, k.id, "widerrufen")).status).toBe(204);
+    expect(await zeile(k.id)).toEqual(vorher);
+    expect(
+      (await audit(k.id)).filter(
+        ([aktion]) => aktion === "koffer_schluessel_widerrufen",
+      ),
+    ).toEqual([["koffer_schluessel_widerrufen", admin.id]]);
+  });
+
+  test("fremde Abteilung 404, andere Rollen und ohne zweiten Faktor 403", async () => {
+    const k = await lege("bleibt");
+    const vorher = await zeile(k.id);
+    const [ohneFaktor, demoAdmin] = await Promise.all([
+      legePersonaAn(welt, "adminOhneZweitenFaktor"),
+      legePersonaAn(welt, "demoAdmin"),
+    ]);
+    for (const aktion of ["verlaengern", "widerrufen"]) {
+      expect((await sende(admin, demoKoffer.id, aktion)).status).toBe(404);
+      expect((await sende(admin, randomUUID(), aktion)).status).toBe(404);
+      expect((await sende(demoAdmin, k.id, aktion)).status).toBe(404);
+      expect((await sende(leitende, k.id, aktion)).status).toBe(403);
+      expect((await sende(ohneFaktor, k.id, aktion)).status).toBe(403);
+    }
+    for (const wer of [leitende, ohneFaktor]) {
+      const antwort = await app.request(BASIS, { headers: wer.headers });
+      expect(antwort.status).toBe(403);
+    }
+    expect(await zeile(k.id)).toEqual(vorher);
+  });
+
+  test("«Jetzt zu tun» zählt ab 30 Tagen vor Ablauf, nie widerrufene", async () => {
+    // Jedes Mal eine neue App: Die Übersicht hat sonst ihren Zwischenspeicher
+    const zahl = async () =>
+      (
+        await json<{ aufgaben: { kofferSchluessel: number } }>(
+          await neueApp().request("/api/v1/admin/uebersicht", {
+            headers: admin.headers,
+          }),
+        )
+      ).aufgaben.kofferSchluessel;
+    const k = await lege("Übersicht");
+    const vorher = await zahl();
+    await laeuftAbIn(k.id, 31);
+    expect(await zahl()).toBe(vorher);
+    await laeuftAbIn(k.id, 29);
+    expect(await zahl()).toBe(vorher + 1);
+    await laeuftAbIn(k.id, -100);
+    expect(await zahl()).toBe(vorher + 1);
+    await widerrufeKofferSchluessel(db, k.id);
+    expect(await zahl()).toBe(vorher);
+  });
+});
+
 describe("Kommandozeile", () => {
   const starte = (...argumente: string[]) =>
     spawnSync(
