@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -28,7 +26,6 @@ const lesenErlaubt = {
   abteilungsleitung: 200,
   lagerleitung: 200,
   leitung: 200,
-  lesen: 200,
 };
 const lesen = {
   aktiv: status({ ...nichtMitglied, ...lesenErlaubt }, 403),

@@ -14,8 +14,6 @@ export const ID =
 export const ROLLEN = [
   ["lagerleitung", "Lagerleitung"],
   ["leitung", "Leitung"],
-  ["team", "Team"],
-  ["lesen", "Lesen"],
 ];
 export const ROLLENNAME = Object.fromEntries(ROLLEN);
 

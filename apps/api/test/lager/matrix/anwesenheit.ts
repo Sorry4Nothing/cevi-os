@@ -18,8 +18,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -29,12 +27,12 @@ const nichtMitglied = { ohneMitgliedschaft: 404, fremdeAbteilung: 404 };
 
 // lesen_alle
 const lesenAlle = (erfolg: number) => {
-  const e = status({ ...nichtMitglied, team: 403 }, erfolg);
+  const e = status({ ...nichtMitglied }, erfolg);
   return { aktiv: e, abgeschlossen: e };
 };
 // anwesenheit.eigene lesen
 const lesenEigene = (erfolg: number) => {
-  const e = status({ ...nichtMitglied, lesen: 403 }, erfolg);
+  const e = status({ ...nichtMitglied }, erfolg);
   return { aktiv: e, abgeschlossen: e };
 };
 // Nur bearbeiten (Lagerleitung, Abteilungsleitung)
@@ -69,7 +67,6 @@ const eigeneSchreiben = (erfolg: number) => ({
       abteilungsleitung: 403,
       lagerleitung: erfolg,
       leitung: erfolg,
-      team: erfolg,
     },
     403,
   ),
@@ -79,7 +76,6 @@ const eigeneSchreiben = (erfolg: number) => ({
       abteilungsleitung: 409,
       lagerleitung: 409,
       leitung: 409,
-      team: 409,
     },
     403,
   ),

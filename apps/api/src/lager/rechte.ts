@@ -12,9 +12,9 @@ import {
 } from "./rechte-katalog.js";
 
 // Einstellbare Rechte je Lager (#365): Lesen und Schreiben der Tabelle lager_rolle_recht. Die Policy (policy.ts) liest sie bei jeder Anfrage; die Routen (routes/lager/rechte.ts und routes/admin/lager-rechte.ts) lesen und ändern sie für die Lagerleitung und die Abteilungsleitung.
-// Eingestellt werden nur Leitung, Team und Lesen; die Lagerleitung hat immer alles und keine Zeilen
+// Eingestellt wird nur die Leitung; die Lagerleitung hat immer alles und keine Zeilen
 
-export const EINSTELLBARE_ROLLEN = ["leitung", "team", "lesen"] as const;
+export const EINSTELLBARE_ROLLEN = ["leitung"] as const;
 export type EinstellbareRolle = (typeof EINSTELLBARE_ROLLEN)[number];
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -25,7 +25,7 @@ export type RechtEintrag = {
   erlaubt: boolean;
 };
 
-// Allowlist aus dem Katalog: Eine Einstellung setzt nur Rechte des Katalogs für die drei Rollen. «lagerleitung» und jedes andere Recht sind 400. Jedes Paar höchstens einmal, damit die Reihenfolge nichts entscheidet
+// Allowlist aus dem Katalog: Eine Einstellung setzt nur Rechte des Katalogs für die Leitung. «lagerleitung» und jedes andere Recht sind 400. Jedes Paar höchstens einmal, damit die Reihenfolge nichts entscheidet
 export const rechteSchema = z
   .strictObject({
     rechte: z
@@ -102,11 +102,12 @@ const wert = (
 // Der Katalog mit Standard und aktuellem Wert je Rolle
 export async function leseRechte(d: Db | Tx, lagerId: string) {
   const eingestellt = await ladeAlle(d, lagerId);
-  const je = (f: (rolle: EinstellbareRolle) => boolean) =>
-    Object.fromEntries(EINSTELLBARE_ROLLEN.map((r) => [r, f(r)])) as Record<
-      EinstellbareRolle,
-      boolean
-    >;
+  // team und lesen gibt es nicht mehr (#942); die Felder bleiben immer false, weil ältere Apps sie verlangen
+  const je = (f: (rolle: EinstellbareRolle) => boolean) => ({
+    leitung: f("leitung"),
+    team: false,
+    lesen: false,
+  });
   return {
     rechte: LAGER_RECHTE.map((recht) => ({
       recht,

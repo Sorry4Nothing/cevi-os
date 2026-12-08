@@ -381,17 +381,11 @@ export async function ladeMeineWoche(
   };
 }
 
-// Start des Lagers (start.lesen): Abfragen: Zahlen der Aufgaben (1), überfällige (höchstens 2) und eigene Aufgaben (höchstens 2), der Zeitplan (1), dazu Mein Bereich (höchstens 5), der nächste Dienst (1), die Umfrage und der Lager-Check, alles parallel. Zahlen und Überfälliges brauchen das Recht auf alle Aufgaben; Lagerleitung und Leitung behalten ohne es die Sicht auf die eigenen (wie vor #919)
+// Start des Lagers (start.lesen): Abfragen: Zahlen der Aufgaben (1), überfällige (höchstens 2) und eigene Aufgaben (höchstens 2), der Zeitplan (1), dazu Mein Bereich (höchstens 5), der nächste Dienst (1), die Umfrage und der Lager-Check, alles parallel. Ohne das Recht auf alle Aufgaben gelten Zahlen und Überfälliges für die eigenen
 export async function ladeStart(db: Leser, zugriff: LagerZugriff, jetzt: Date) {
   const lagerId = zugriff.lager.id;
   const heute = datumInZuerich(jetzt);
   const umfang = leseUmfang(zugriff);
-  const zahlenUmfang =
-    umfang === "alle" ||
-    zugriff.rolle === "lagerleitung" ||
-    zugriff.rolle === "leitung"
-      ? umfang
-      : undefined;
   const nurEigene = umfang === "eigene" ? zugriff.personId : undefined;
 
   const [
@@ -404,7 +398,7 @@ export async function ladeStart(db: Leser, zugriff: LagerZugriff, jetzt: Date) {
     umfrage,
     check,
   ] = await Promise.all([
-    zahlenUmfang
+    umfang
       ? db
           .select({
             gesamt: sql<number>`count(*)`.mapWith(Number),
@@ -427,7 +421,7 @@ export async function ladeStart(db: Leser, zugriff: LagerZugriff, jetzt: Date) {
           )
           .then((z) => z[0]!)
       : undefined,
-    zahlenUmfang
+    umfang
       ? ladeAufgaben(db, lagerId, {
           fristBis: addiereTage(heute, -1),
           offen: true,

@@ -9,8 +9,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -55,7 +53,7 @@ export const ZEILEN: LagerMatrix = {
       `/api/v1/lager/${w.lagerId(z)}/dateien/${randomUUID()}?version=1`,
     erwartet: {
       // Das Recht (403) kommt vor dem Eintrag (404)
-      aktiv: status({ team: 403, lesen: 403 }, 404),
+      aktiv: status({}, 404),
       abgeschlossen: verwaltenZu,
     },
   },

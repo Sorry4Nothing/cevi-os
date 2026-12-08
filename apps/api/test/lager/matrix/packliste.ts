@@ -17,8 +17,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -48,8 +46,8 @@ const nurBearbeiten = (erfolg: number, abgeschlossen = 409) => ({
 });
 // packliste.abhaken: alle ausser Lesen
 const abhaken = (erfolg: number) => ({
-  aktiv: status({ ...nichtMitglied, lesen: 403 }, erfolg),
-  abgeschlossen: status({ ...nichtMitglied, lesen: 403 }, 409),
+  aktiv: status({ ...nichtMitglied }, erfolg),
+  abgeschlossen: status({ ...nichtMitglied }, 409),
 });
 
 const pfad = (w: LagerWelt, z: LagerZustand) =>

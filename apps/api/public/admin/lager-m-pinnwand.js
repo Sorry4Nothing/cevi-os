@@ -49,11 +49,7 @@ const REAKTIONEN = [
   ["staunen", "Staunen"],
   ["danke", "Danke"],
 ];
-const ROLLEN = [
-  ["leitung", "Leitung"],
-  ["team", "Team"],
-  ["lesen", "Lesen"],
-];
+const ROLLEN = [["leitung", "Leitung"]];
 
 export function zeige(bereich, ctx, lagerId, lagerRoh) {
   if (restPfad(ctx, lagerId).length > 0)

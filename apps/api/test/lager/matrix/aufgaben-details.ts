@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -30,33 +28,24 @@ const fuerVerwalter = (erfolg: number) =>
 
 // Wie lesen der Aufgabe: die Aufgabe gehört niemandem, das Team sieht sie nicht
 const lesenEinzeln = {
-  aktiv: status({ ...nichtMitglied, team: 404 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 404 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const nurBearbeiter = {
-  aktiv: status({ ...nichtMitglied, team: 403, lesen: 403 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 403, lesen: 403 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const verlauf = {
-  aktiv: status({ ...nichtMitglied, team: 403 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 403 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const schreiben = (erfolg: number) => ({
-  aktiv: status(
-    { ...nichtMitglied, ...fuerVerwalter(erfolg), team: 403, lesen: 403 },
-    403,
-  ),
-  abgeschlossen: status(
-    { ...nichtMitglied, ...fuerVerwalter(409), team: 403, lesen: 403 },
-    403,
-  ),
+  aktiv: status({ ...nichtMitglied, ...fuerVerwalter(erfolg) }, 403),
+  abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),
 });
 // Wie schreiben, aber ein unbekanntes Ziel: Wer schreiben darf, bekommt 404 (der Erfolg steht in aufgaben-details.test.ts)
 const schreibenUnbekannt = {
-  aktiv: status(
-    { ...nichtMitglied, ...fuerVerwalter(404), team: 403, lesen: 403 },
-    403,
-  ),
+  aktiv: status({ ...nichtMitglied, ...fuerVerwalter(404) }, 403),
   abgeschlossen: schreiben(204).abgeschlossen,
 };
 
@@ -133,14 +122,8 @@ export const ZEILEN: LagerMatrix = {
     body: () => ({ version: 1, erledigt: true }),
     // Wie der Status der Aufgabe: Das Team hat das Recht (eigene), die Aufgabe ist aber nicht seine: 404; im abgeschlossenen Lager zuerst 409. Lesen hat weder bearbeiten noch eigene: 403
     erwartet: {
-      aktiv: status(
-        { ...nichtMitglied, ...fuerVerwalter(200), team: 404, lesen: 403 },
-        403,
-      ),
-      abgeschlossen: status(
-        { ...nichtMitglied, ...fuerVerwalter(409), team: 409, lesen: 403 },
-        403,
-      ),
+      aktiv: status({ ...nichtMitglied, ...fuerVerwalter(200) }, 403),
+      abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),
     },
   },
   "DELETE /api/v1/lager/:id/aufgaben/:aufgabeId/checkliste/:checkpunktId": {
