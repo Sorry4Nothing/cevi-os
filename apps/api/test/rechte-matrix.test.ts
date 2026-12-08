@@ -3290,6 +3290,8 @@ const MIDDLEWARE = new Set([
   "ALL /api/v1/*",
   "ALL /api/v1/admin/*",
   "ALL /api/v1/app/nachweis/*",
+  // Der Zugang mit Geräteschlüssel und das 404 für unbekannte Pfade (#932)
+  "ALL /api/v1/koffer/*",
   "ALL /api/v1/medien/*",
   "ALL /api/v1/redaktion/*",
 ]);

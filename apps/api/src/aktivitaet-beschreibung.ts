@@ -151,6 +151,8 @@ export function sicherAngaben(
 
 // Für die Audit-Aktionen ohne Anfrage (Kommandozeile, Systemzuordnung); alle anderen Namen werden lesbar gemacht
 const AUDIT_KLARTEXT: Record<string, string> = {
+  koffer_schluessel_erzeugt: "Geräteschlüssel für einen Koffer erzeugt",
+  koffer_schluessel_widerrufen: "Geräteschlüssel eines Koffers widerrufen",
   person_angelegt: "Person angelegt",
   entwickler_vergeben: "Entwickler-Recht vergeben",
   entwickler_entzogen: "Entwickler-Recht entzogen",

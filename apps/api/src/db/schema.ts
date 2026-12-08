@@ -995,7 +995,7 @@ export const kofferSchluessel = pgTable(
     id: id(),
     abteilungId: uuid("abteilung_id")
       .notNull()
-      .references(() => abteilung.id, { onDelete: "cascade" }),
+      .references(() => abteilung.id, { onDelete: "restrict" }),
     // Bezeichnung des Geräts
     name: text("name").notNull(),
     schluesselHash: text("schluessel_hash").notNull().unique(),

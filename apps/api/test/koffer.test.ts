@@ -531,6 +531,8 @@ describe("Middlewares", () => {
     expect(
       eintraege.map((e) => [e.art, e.aktion, e.status, e.fehlerCode]).sort(),
     ).toEqual([
+      ["audit", "koffer_schluessel_erzeugt", null, null],
+      ["audit", "koffer_schluessel_widerrufen", null, null],
       ["sicherheit", "(koffer abgewiesen)", 401, "KOFFER_WIDERRUFEN"],
       ["system", "koffer_abfrage", 200, null],
     ]);
