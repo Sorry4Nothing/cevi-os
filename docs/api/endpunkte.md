@@ -364,6 +364,14 @@ Von Hand ergänzt (#785); die Matrix läuft mit `APP_NACHWEIS=aus`, dort gibt es
 | `GET /api/v1/formulare`                | Offene Formulare, die die angemeldete Person sieht       | **200** admin, adminOhneZweitenFaktor, slA, slB, leitendeA, leitendeB, leitendeAElternB, elternA, elternB, demoAdmin, demoEltern<br>**401** deaktiviert, ohneLogin<br>**403** mussPasswortAendern |
 | `GET /api/v1/formulare/:id`            | Veröffentlichte Definition eines Formulars zum Ausfüllen | **200** admin, adminOhneZweitenFaktor, slA, slB, leitendeA, leitendeB, leitendeAElternB, elternA, elternB, deaktiviert, ohneLogin, demoAdmin, demoEltern<br>**403** mussPasswortAendern           |
 
+## App: koffer
+
+| Route                                     | Zweck                                          | Status je Persona |
+| ----------------------------------------- | ---------------------------------------------- | ----------------- |
+| `GET /api/v1/koffer/personen`             | Konten für den Outpost-Koffer                  | **401** alle      |
+| `GET /api/v1/koffer/lager`                | Lager für den Outpost-Koffer                   | **401** alle      |
+| `GET /api/v1/koffer/lager/:id/mitglieder` | Mitglieder eines Lagers für den Outpost-Koffer | **401** alle      |
+
 ## Lager: adressbuch
 
 | Route                                            | Zweck                           | Status je Persona                                                                                                                                                                                                                                                                                               |

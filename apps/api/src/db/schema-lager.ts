@@ -129,6 +129,8 @@ export const lagerMitglied = pgTable(
     }).notNull(),
     // Das Ressort der Person (#371); die API setzt es noch nicht (offen). Der Fremdschlüssel nimmt das Lager mit, damit es kein Ressort eines anderen Lagers sein kann
     ressortId: uuid("ressort_id"),
+    // Lagersanität (#932): zusätzlich zur Rolle, nur in diesem Lager. In Cevi OS gibt sie kein Recht; der Koffer liest sie
+    sanitaet: boolean("sanitaet").notNull().default(false),
     erstelltAm: timestamp("erstellt_am", { withTimezone: true })
       .notNull()
       .defaultNow(),

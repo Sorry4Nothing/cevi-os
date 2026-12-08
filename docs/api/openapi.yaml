@@ -9666,7 +9666,7 @@ paths:
       operationId: listeAdminLagerMitglieder
       summary: Mitglieder eines Lagers
       description: |
-        Nur die Abteilungsleitung, nur Lager der eigenen Abteilung. Liefert die Mitglieder mit Name, Cevi-Name, Profilbild-Pfad (`bildUrl`, `null` ohne Bild; das Bild selbst liefert `GET /api/v1/personen/{id}/bild` nach dessen Regeln) und Rolle, nach Name sortiert. Nie Zugangsdaten.
+        Nur die Abteilungsleitung, nur Lager der eigenen Abteilung. Liefert die Mitglieder mit Name, Cevi-Name, Profilbild-Pfad (`bildUrl`, `null` ohne Bild; das Bild selbst liefert `GET /api/v1/personen/{id}/bild` nach dessen Regeln), Rolle und Lagersanität (`sanitaet`), nach Name sortiert. Nie Zugangsdaten.
 
         Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 403 für alle anderen. 404, wenn das Lager unbekannt ist oder zu einer anderen Abteilung gehört.
       tags:
@@ -9713,7 +9713,7 @@ paths:
       operationId: setzeAdminLagerMitglied
       summary: Mitglied setzen oder Rolle ändern
       description: |
-        Nur die Abteilungsleitung. Macht ein aktives Konto der Abteilung zum Mitglied oder ändert die Rolle (`lagerleitung`, `leitung`, `team`, `lesen`); ohne Konto gibt es kein Mitglied. Ein unbekanntes, deaktiviertes oder fremdes Konto ist 404. Die Änderung gilt ab der nächsten Anfrage der Person. Ein aktives Lager behält mindestens eine Lagerleitung (409 `LAGERLEITUNG_FEHLT`); in einem abgeschlossenen oder archivierten Lager gibt es keine Änderung (409 `LAGER_GESCHLOSSEN`). Audit-Log: `mitglied_gesetzt` (Person, neue und alte Rolle).
+        Nur die Abteilungsleitung. Macht ein aktives Konto der Abteilung zum Mitglied oder ändert die Rolle (`lagerleitung`, `leitung`, `team`, `lesen`); ohne Konto gibt es kein Mitglied. Ein unbekanntes, deaktiviertes oder fremdes Konto ist 404. Die Änderung gilt ab der nächsten Anfrage der Person. Ein aktives Lager behält mindestens eine Lagerleitung (409 `LAGERLEITUNG_FEHLT`); in einem abgeschlossenen oder archivierten Lager gibt es keine Änderung (409 `LAGER_GESCHLOSSEN`). `sanitaet` setzt die Lagersanität dieses Lagers, zusätzlich zur Rolle; sie gibt in Cevi OS kein Recht. Der Body braucht mindestens eines der beiden Felder, ein neues Mitglied braucht `rolle`; ohne Feld bleibt der gespeicherte Wert. Audit-Log: `mitglied_gesetzt` (Person, neue und alte Rolle, `sanitaet` nur bei einer Änderung).
 
         Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe. 403 für alle anderen. 404, wenn Lager oder Person unbekannt sind. 409 bei `LAGER_GESCHLOSSEN` und `LAGERLEITUNG_FEHLT`.
       tags:
@@ -9741,11 +9741,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required:
-                - rolle
+              minProperties: 1
               properties:
                 rolle:
                   $ref: "#/components/schemas/LagerRolle"
+                sanitaet:
+                  type: boolean
       responses:
         "204":
           description: Mitglied gesetzt.
@@ -28834,6 +28835,174 @@ paths:
             text/javascript:
               schema:
                 type: string
+  /api/v1/koffer/personen:
+    get:
+      operationId: listeKofferPersonen
+      summary: Konten für den Outpost-Koffer
+      description: |
+        Nur mit dem Geräteschlüssel eines Koffers (Schema `kofferSchluessel`), nur über HTTPS (#932). Eine Sitzung zählt hier nicht.
+
+        Alle Konten der Abteilung des Schlüssels ohne Konten von Kindern, gesperrte und deaktivierte, dazu alle Entwickler jeder Abteilung (ebenfalls nie gesperrt, deaktiviert oder Kind). Immer die ganze Liste, nach Name sortiert, genau diese Felder: Fehlt eine Person, ist sie weggefallen. Höchstens 5000 Personen; darüber 409 `LISTE_ZU_GROSS`, nie eine gekürzte Liste.
+
+        Antworten tragen `Cache-Control: no-store`. Höchstens 120 Anfragen je 15 Minuten, je Adresse (auch Fehlversuche) und je Schlüssel. Eine Informationssperre über `alles` antwortet 423; die Wartung lässt Lesen zu. Ein Gerät sendet keinen `X-App-Version`-Header.
+      tags:
+        - Koffer
+      security:
+        - kofferSchluessel: []
+      responses:
+        "200":
+          description: Die vollständige Liste.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - stand
+                  - personen
+                properties:
+                  stand:
+                    type: string
+                    format: date-time
+                    description: Zeitpunkt der Abfrage.
+                  personen:
+                    type: array
+                    maxItems: 5000
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - id
+                        - name
+                        - ceviName
+                        - entwickler
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        ceviName:
+                          type:
+                            - string
+                            - "null"
+                        entwickler:
+                          type: boolean
+        "401":
+          $ref: "#/components/responses/KofferSchluessel401"
+        "409":
+          $ref: "#/components/responses/KofferListeZuGross409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/KofferZuVieleAnfragen429"
+  /api/v1/koffer/lager:
+    get:
+      operationId: listeKofferLager
+      summary: Lager für den Outpost-Koffer
+      description: |
+        Nur mit dem Geräteschlüssel eines Koffers. Die Lager der Abteilung des Schlüssels im Status `entwurf` oder `aktiv`, nach Beginn sortiert, als Liste ohne Hülle. Höchstens 200; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung und Protokoll wie bei `GET /api/v1/koffer/personen`. Eine Informationssperre über `lager` oder `alles` antwortet 423.
+      tags:
+        - Koffer
+      security:
+        - kofferSchluessel: []
+      responses:
+        "200":
+          description: Die Lager.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 200
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - id
+                    - titel
+                    - von
+                    - bis
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    titel:
+                      type: string
+                    von:
+                      type: string
+                      format: date
+                    bis:
+                      type: string
+                      format: date
+        "401":
+          $ref: "#/components/responses/KofferSchluessel401"
+        "409":
+          $ref: "#/components/responses/KofferListeZuGross409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/KofferZuVieleAnfragen429"
+  /api/v1/koffer/lager/{id}/mitglieder:
+    get:
+      operationId: listeKofferLagerMitglieder
+      summary: Mitglieder eines Lagers für den Outpost-Koffer
+      description: |
+        Nur mit dem Geräteschlüssel eines Koffers. Genau die Zeilen der Mitglieder dieses Lagers, nach `personId` sortiert, als Liste ohne Hülle. `rolle` ist die gespeicherte Rolle im Lager: Die Abteilungsleitung und Entwickler haben am Koffer keinen Sonderzugang. Wer keinen Eintrag hat, fehlt; Entwickler erkennt der Koffer an `entwickler` aus `GET /api/v1/koffer/personen`. `sanitaet` markiert die Lagersanität. Konten, die in der Personenliste fehlen (gesperrt, deaktiviert, Kind), fehlen auch hier.
+
+        404 für ein unbekanntes Lager, ein Lager einer anderen Abteilung und ein abgeschlossenes oder archiviertes Lager. Höchstens 500 Mitglieder; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung, Protokoll und Informationssperre wie bei `GET /api/v1/koffer/lager`.
+      tags:
+        - Koffer
+      security:
+        - kofferSchluessel: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID des Lagers (UUID).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Die Mitglieder.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 500
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - personId
+                    - rolle
+                    - sanitaet
+                  properties:
+                    personId:
+                      type: string
+                      format: uuid
+                    rolle:
+                      $ref: "#/components/schemas/LagerRolle"
+                    sanitaet:
+                      type: boolean
+        "400":
+          $ref: "#/components/responses/UngueltigeEingabe400"
+        "401":
+          $ref: "#/components/responses/KofferSchluessel401"
+        "404":
+          $ref: "#/components/responses/NichtGefunden404"
+        "409":
+          $ref: "#/components/responses/KofferListeZuGross409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/KofferZuVieleAnfragen429"
 components:
   schemas:
     FormularAntwortEingabe:
@@ -33618,6 +33787,7 @@ components:
         - ceviName
         - bildUrl
         - rolle
+        - sanitaet
       properties:
         personId:
           type: string
@@ -33635,6 +33805,9 @@ components:
           description: Pfad zum Profilbild (`GET /api/v1/personen/{id}/bild`, mit Sitzung), `null` ohne Bild.
         rolle:
           $ref: "#/components/schemas/LagerRolle"
+        sanitaet:
+          type: boolean
+          description: Lagersanität in diesem Lager.
     LagerKonflikt:
       type: object
       description: Fehler mit Statuscode 409. Gleiche Form wie `Fehler`, mit eigenen Codes.
@@ -47751,8 +47924,8 @@ components:
       name: __Secure-better-auth.session_token
       description: |
         Die Sitzung hängt an einem signierten Cookie, das `POST /api/auth/sign-in/username` (oder der Abschluss des
-        zweiten Faktors) per `Set-Cookie` setzt. Es gibt weder Bearer-Token noch API-Schlüssel: Ein `Authorization`-Header
-        wird nicht ausgewertet, und das Feld `token` in Antworten ist nicht als Bearer-Token verwendbar.
+        zweiten Faktors) per `Set-Cookie` setzt. Für Personen gibt es weder Bearer-Token noch API-Schlüssel: Ein `Authorization`-Header
+        wird nicht ausgewertet (ausser beim Geräteschlüssel auf `/api/v1/koffer/*`, Schema `kofferSchluessel`), und das Feld `token` in Antworten ist nicht als Bearer-Token verwendbar.
 
         **Name.** Unter HTTPS (Betrieb) heisst das Cookie `__Secure-better-auth.session_token`; ohne HTTPS
         `better-auth.session_token`. Der Name enthält immer `session_token`.
@@ -47777,7 +47950,32 @@ components:
         `POST /api/auth/two-factor/verify-backup-code`. Gespeichert und gesendet wird es wie das Session-Cookie.
         Unter HTTPS trägt es den Präfix `__Secure-`, ohne HTTPS heisst es `better-auth.two_factor`; der Name endet
         immer auf `two_factor`.
+    kofferSchluessel:
+      type: http
+      scheme: bearer
+      description: |
+        Geräteschlüssel eines Outpost-Koffers (`Authorization: Bearer cvk_…`, #932): ein Gerät, keine Person und keine
+        Sitzung, an eine Abteilung gebunden, mit Ablaufdatum und widerrufbar. Erzeugen und widerrufen nur auf dem Server
+        ([Betrieb](../betrieb.md)). Er gilt nur für `/api/v1/koffer/*` und nur über HTTPS.
   responses:
+    KofferSchluessel401:
+      description: Kein, ein unbekannter, widerrufener oder abgelaufener Geräteschlüssel (code `KOFFER_SCHLUESSEL_UNGUELTIG`), immer dieselbe Antwort, mit `WWW-Authenticate` «Bearer».
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
+    KofferListeZuGross409:
+      description: Die Liste ist grösser als die Obergrenze (code `LISTE_ZU_GROSS`). Die Route kürzt nie.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
+    KofferZuVieleAnfragen429:
+      description: Mehr als 120 Anfragen in 15 Minuten je Adresse oder je Schlüssel (code `ZU_VIELE_ANFRAGEN`), mit `Retry-After` in Sekunden.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Fehler"
     LagerKonflikt409:
       description: |
         Das Lager ist abgeschlossen oder archiviert und lässt sich nicht ändern (`LAGER_GESCHLOSSEN`), oder ein aktives Lager würde seine letzte Lagerleitung verlieren (`LAGERLEITUNG_FEHLT`), oder das Lager lässt sich nicht löschen, weil es aktiv oder abgeschlossen ist (`LAGER_NICHT_LOESCHBAR`).

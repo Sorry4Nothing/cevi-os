@@ -932,6 +932,13 @@
       "when": 1794000000000,
       "tag": "0180_app_hinweise_laden",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1794100000000,
+      "tag": "0181_koffer",
+      "breakpoints": true
     }
   ]
 }

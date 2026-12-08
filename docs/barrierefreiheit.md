@@ -2175,3 +2175,16 @@ Der Dialog «Tagesabschnitt» hat neben «Beginn» ein zweites Zeitfeld «Ende»
 - Die Liste nennt die Zeit als Wort («von 07:30 bis 09:00», «ab 07:30», «bis 09:00»), nicht nur als Strich (1.4.1).
 
 Nicht geprüft: Durchlauf mit Screenreader und im Browser.
+
+## 111. Verwaltung: Lagersanität bei den Mitgliedern eines Lagers (#932)
+
+Die Liste der Mitglieder hat neben «Rolle» die Spalte «Sanität» mit einem Kästchen je Person.
+
+- Kästchen des Projekts mit sichtbarem Wort «Lagersanität»; der Name der Person steht für Screenreader dabei, damit die Kästchen unterscheidbar sind (1.3.1, 4.1.2, 2.4.6).
+- Tastatur: erreichbar in der Reihenfolge der Zeile, Leertaste schaltet (2.1.1, 2.4.3).
+- Der Zustand ist der Haken, nicht nur eine Farbe (1.4.1). Im geschlossenen Lager steht «Ja» oder «Nein» als Wort.
+- Ein Fehlklick lässt sich über «Rückgängig» zurücknehmen, wie beim Rollenwechsel (3.3.4).
+- Ein Absatz erklärt, was die Lagersanität bewirkt (3.3.2).
+- Auf schmalen Bildschirmen trägt die Zelle die Beschriftung «Sanität» (1.4.10).
+
+Nicht geprüft: Durchlauf mit Screenreader und im Browser.

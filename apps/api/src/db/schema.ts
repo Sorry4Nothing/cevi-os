@@ -987,3 +987,26 @@ export * from "./schema-aktivitaet.js";
 
 // Cevi-Datenbank (#691)
 export * from "./schema-cevi-db.js";
+
+// Geräteschlüssel der Outpost-Koffer (#932): an eine Abteilung gebunden, nur der SHA-256-Hash; erzeugt und widerrufen nur per Kommandozeile (cli/koffer-schluessel.ts)
+export const kofferSchluessel = pgTable(
+  "koffer_schluessel",
+  {
+    id: id(),
+    abteilungId: uuid("abteilung_id")
+      .notNull()
+      .references(() => abteilung.id, { onDelete: "restrict" }),
+    // Bezeichnung des Geräts
+    name: text("name").notNull(),
+    schluesselHash: text("schluessel_hash").notNull().unique(),
+    erstelltAm: zeitpunkt("erstellt_am").notNull().defaultNow(),
+    ablaufAm: zeitpunkt("ablauf_am").notNull(),
+    widerrufenAm: zeitpunkt("widerrufen_am"),
+  },
+  (t) => [
+    check(
+      "koffer_schluessel_name_check",
+      sql`char_length(${t.name}) between 1 and 60`,
+    ),
+  ],
+);
