@@ -164,6 +164,10 @@ function navigation(lager, gruppen, aktiv) {
           auf.toggleAttribute("data-offen", jetzt);
           if (jetzt) offeneGruppen.namen.add(g.name);
           else offeneGruppen.namen.delete(g.name);
+          // Zugeklappt steht die Überschrift für die Seite, auf der du bist (#944)
+          if (g !== gruppeAktiv) return;
+          if (jetzt) kopf.removeAttribute("aria-current");
+          else kopf.setAttribute("aria-current", "true");
         },
       },
       el("span", {}, g.name),
@@ -187,6 +191,15 @@ function navigation(lager, gruppen, aktiv) {
     { class: "lg-nav", "aria-label": `Bereiche von «${lager.titel}»` },
     knopf,
     liste,
+  );
+}
+
+// Ist der Eintrag ganz aufgeklappt? Eine zugeklappte Gruppe schneidet ihn nur ab (offsetHeight bleibt), die Marke stünde sonst hinter einem fremden Eintrag (#944)
+export function imBild(eintrag) {
+  const auf = eintrag.closest(".lg-nav-auf");
+  return (
+    auf.hasAttribute("data-offen") &&
+    eintrag.offsetTop + eintrag.offsetHeight <= auf.offsetTop + auf.offsetHeight
   );
 }
 
@@ -224,7 +237,7 @@ function setzeMarke(nav, lagerId) {
   if (!window.ResizeObserver) return;
   new window.ResizeObserver(() => {
     if (!nav.isConnected) return;
-    const sichtbar = aktiv.offsetParent !== null && aktiv.offsetHeight > 0;
+    const sichtbar = imBild(aktiv);
     marke.hidden = !sichtbar;
     if (!sichtbar) return;
     const jetzt = aktiv.offsetTop;

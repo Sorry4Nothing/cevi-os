@@ -3,6 +3,8 @@ import { ankreuzen, el, feld, icon, knopf } from "./dom.js";
 import { skeletonVon } from "./lager-skeleton.js";
 import { ansichtVon } from "./rueckgaengig.js";
 import { datumKurzTag, karte } from "./lager-start-teile.js";
+import { ADRESSE } from "./lager-gemeinsam.js";
+import { MODULE } from "./lager-module.js";
 import {
   istVersionKonflikt,
   konfliktHinweis,
@@ -29,7 +31,37 @@ const GESAMT = {
 const zustandChip = ([text, klasse, symbolName]) =>
   el("span", { class: klasse }, icon(symbolName), text);
 
-function hinweisZeile(h) {
+// Wohin ein Hinweis führt (#944): [Modul, Filter der Liste, haben die Beispiele eine eigene Adresse?]. Eigene Punkte haben keinen Bezug und bleiben ohne Link
+const ZIELE = {
+  AUFGABEN_UEBERFAELLIG: ["aufgaben", "ueberfaellig", true],
+  AUFGABEN_OHNE_VERANTWORTLICHE: ["aufgaben", "ohne-verantwortliche", true],
+  MEILENSTEINE_NAH: ["zeitplan", null, true],
+  MEILENSTEINE_UEBERFAELLIG: ["zeitplan", null, true],
+  PACKLISTE_LEER: ["packliste"],
+  NOTFALL_OHNE_KONTAKT: ["notfall"],
+  ADRESSBUCH_AUFRAEUMEN: ["adressbuch", "ohne-behalten"],
+};
+
+// Reine Funktion (Test): { liste, eintrag(beispiel) }; null, wenn es das Modul nicht gibt oder die Rolle es nicht sehen darf. Ein einziger Fall führt direkt zu ihm
+export function zieleVon(lager, h) {
+  const [modul, filter, einzeln] = ZIELE[h.code] ?? [];
+  const recht = MODULE.find((m) => m.schluessel === modul)?.recht;
+  if (!recht?.split("|").some((r) => lager.rechte.includes(r)))
+    return { liste: null, eintrag: () => null };
+  const basis = `${ADRESSE}/${lager.id}/${modul}`;
+  const eintrag = (b) => (einzeln ? `${basis}/${b.id}` : null);
+  const nur = h.anzahl === 1 && h.beispiele?.[0];
+  return {
+    liste: (nur && eintrag(nur)) || [basis, filter].filter(Boolean).join("/"),
+    eintrag,
+  };
+}
+
+const verweis = (ziel, text) =>
+  ziel ? el("a", { class: "lg-verweis", href: ziel }, text) : text;
+
+function hinweisZeile(lager, h) {
+  const ziele = zieleVon(lager, h);
   return el(
     "li",
     { class: "lg-zeile lg-zeile--hinweis" },
@@ -37,7 +69,7 @@ function hinweisZeile(h) {
     el(
       "div",
       { class: "lg-zeile-text" },
-      el("span", {}, h.text),
+      el("span", {}, verweis(ziele.liste, h.text)),
       h.beispiele?.length
         ? el(
             "ul",
@@ -46,14 +78,15 @@ function hinweisZeile(h) {
               el(
                 "li",
                 {},
+                verweis(ziele.eintrag(b), b.titel),
                 [
-                  b.titel,
+                  "",
                   b.datum ? datumKurzTag(b.datum) : null,
                   b.offeneAufgaben
                     ? `${b.offeneAufgaben} offene ${b.offeneAufgaben === 1 ? "Aufgabe" : "Aufgaben"}`
                     : null,
                 ]
-                  .filter(Boolean)
+                  .filter((t) => t !== null)
                   .join(" · "),
               ),
             ),
@@ -63,13 +96,17 @@ function hinweisZeile(h) {
   );
 }
 
-function prueferKarte(p) {
+function prueferKarte(lager, p) {
   return karte(
     p.titel,
     el("p", {}, zustandChip(STAND[p.stand])),
     p.hinweise.length === 0
       ? el("p", { class: "leise" }, "Hier gibt es nichts zu tun.")
-      : el("ul", { class: "lg-liste" }, p.hinweise.map(hinweisZeile)),
+      : el(
+          "ul",
+          { class: "lg-liste" },
+          p.hinweise.map((h) => hinweisZeile(lager, h)),
+        ),
   );
 }
 
@@ -222,7 +259,9 @@ export function zeige(bereich, ctx, id, lager) {
           el("p", { class: "lg-gesamt-text" }, GESAMT[check.stand]),
         ),
         el("div", { class: "lg-kacheln" }, [
-          ...check.pruefer.filter((p) => p.id !== "eigene").map(prueferKarte),
+          ...check.pruefer
+            .filter((p) => p.id !== "eigene")
+            .map((p) => prueferKarte(lager, p)),
           punkteKarte(ctx, lager, punkte, neu),
         ]),
       );

@@ -1,5 +1,6 @@
 import { anfrage } from "./api.js";
 import { el } from "./dom.js";
+import { ADRESSE } from "./lager-gemeinsam.js";
 import { skeletonVon } from "./lager-skeleton.js";
 import {
   aufgabenListe,
@@ -34,7 +35,13 @@ const grad = (t) =>
   t === null || t === undefined ? "–" : `${Math.round(t)} °C`;
 const tage = (n) => `${n} ${n === 1 ? "Tag" : "Tagen"}`;
 
-export function startKarte(start) {
+export function startKarte(start, lagerId) {
+  const verweis = (modul, text) =>
+    el(
+      "a",
+      { class: "lg-verweis", href: `${ADRESSE}/${lagerId}/${modul}` },
+      text,
+    );
   const { countdown, fortschritt } = start;
   const paare = [
     [
@@ -50,13 +57,30 @@ export function startKarte(start) {
   if (a)
     paare.push([
       "Aufgaben",
-      `${zahl(a.erledigt)} von ${zahl(a.gesamt)} erledigt${a.ueberfaellig > 0 ? `, ${zahl(a.ueberfaellig)} überfällig` : ""}`,
+      [
+        verweis(
+          "aufgaben",
+          `${zahl(a.erledigt)} von ${zahl(a.gesamt)} erledigt`,
+        ),
+        ...(a.ueberfaellig > 0
+          ? [
+              ", ",
+              verweis(
+                "aufgaben/ueberfaellig",
+                `${zahl(a.ueberfaellig)} überfällig`,
+              ),
+            ]
+          : []),
+      ],
     ]);
   const m = fortschritt.meilensteine;
   if (m)
     paare.push([
       "Meilensteine",
-      `${zahl(m.vergangen)} von ${zahl(m.gesamt)} vergangen`,
+      verweis(
+        "zeitplan",
+        `${zahl(m.vergangen)} von ${zahl(m.gesamt)} vergangen`,
+      ),
     ]);
   return karte("Lager im Überblick", werte(paare));
 }
@@ -208,7 +232,7 @@ export function zeige(bereich, ctx, id, lager) {
           .join(" · "),
       );
       const karten = [];
-      if (start) karten.push(startKarte(start));
+      if (start) karten.push(startKarte(start, id));
       if (!heute.lagertag)
         bereich.append(
           el(
