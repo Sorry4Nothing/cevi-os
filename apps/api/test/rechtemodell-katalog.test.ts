@@ -101,6 +101,7 @@ describe("Rechtekatalog", () => {
       "rechte.verwalten",
       "entwickler.vergeben",
       "plattform.sperren",
+      "koffer.verwalten",
       "protokoll.lesen",
     ] as const) {
       expect(RECHTE_KATALOG[id].art, id).toBe("fest");

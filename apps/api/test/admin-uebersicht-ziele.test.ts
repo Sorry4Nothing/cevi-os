@@ -51,6 +51,7 @@ describe("Adressen der Zeilen in «Jetzt zu tun»", () => {
     expect(ziel("raumanfragen", 2)).toBe("#raeume/anfragen");
     expect(ziel("termineOhneKategorie", 2)).toBe("#termine/warnliste");
     expect(ziel("kalenderFehler", 1)).toBe("#termine/outlook");
+    expect(ziel("kofferSchluessel", 1)).toBe("#system/koffer");
   });
 
   test("genau ein Fall mit Kennung: direkt zum Objekt", () => {

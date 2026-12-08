@@ -117,6 +117,19 @@ export const AUFGABEN = [
     einzeln: true,
   },
   {
+    schluessel: "kofferSchluessel",
+    gruppe: "dich",
+    art: "sicher",
+    titel: ["Koffer-Schlüssel", "Koffer-Schlüssel"],
+    satz: [
+      "läuft bald ab oder ist abgelaufen",
+      "laufen bald ab oder sind abgelaufen",
+    ],
+    kurz: "Koffer-Schlüssel",
+    aktion: "Verlängern",
+    ziel: ["system", "koffer"],
+  },
+  {
     schluessel: "terminVorschlaege",
     gruppe: "dich",
     titel: ["Terminvorschlag", "Terminvorschläge"],

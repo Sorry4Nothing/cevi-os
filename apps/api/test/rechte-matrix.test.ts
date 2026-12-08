@@ -14,6 +14,7 @@ import {
   vi,
   type MockInstance,
 } from "vitest";
+import { erzeugeKofferSchluessel } from "../src/koffer.js";
 import { erstelleApp } from "../src/app.js";
 import {
   kodiereMedienbild,
@@ -176,6 +177,7 @@ const MATRIX: Record<string, Zeile> = {
   "GET /admin/zuschneiden.css": { erwartet: alle(200) },
   "GET /admin/zeitregeln.js": { erwartet: alle(200) },
   "GET /admin/cevi-db.js": { erwartet: alle(200) },
+  "GET /admin/koffer.js": { erwartet: alle(200) },
   "GET /admin/laedeli.js": { erwartet: alle(200) },
   "GET /admin/mitglieder.js": { erwartet: alle(200) },
   "GET /admin/laedeli.css": { erwartet: alle(200) },
@@ -1209,6 +1211,41 @@ const MATRIX: Record<string, Zeile> = {
     // Jede Anfrage verbraucht das Konto
     urlJeAnfrage: async () =>
       `/api/v1/admin/kinder/${await wegwerfKindMitKontoId()}/konto`,
+    erwartet: {
+      ...alle(403),
+      admin: 204,
+      adminOhneZweitenFaktor: 403,
+      deaktiviert: 401,
+      ohneLogin: 401,
+      demoAdmin: 404,
+      demoEltern: 404,
+    },
+  },
+  // Koffer-Schlüssel (#937): festes Recht «koffer.verwalten»; fremde Abteilung 404. Wirkung in test/koffer.test.ts
+  "GET /api/v1/admin/koffer": {
+    erwartet: {
+      ...alle(403),
+      admin: 200,
+      adminOhneZweitenFaktor: 403,
+      demoAdmin: 200,
+      deaktiviert: 401,
+      ohneLogin: 401,
+    },
+  },
+  "POST /api/v1/admin/koffer/:id/verlaengern": {
+    url: () => `/api/v1/admin/koffer/${verlaengernKofferId}/verlaengern`,
+    erwartet: {
+      ...alle(403),
+      admin: 200,
+      adminOhneZweitenFaktor: 403,
+      deaktiviert: 401,
+      ohneLogin: 401,
+      demoAdmin: 404,
+      demoEltern: 404,
+    },
+  },
+  "POST /api/v1/admin/koffer/:id/widerrufen": {
+    url: () => `/api/v1/admin/koffer/${widerrufenKofferId}/widerrufen`,
     erwartet: {
       ...alle(403),
       admin: 204,
@@ -2837,6 +2874,8 @@ let kontoStartpasswortKindId: string;
 let kontoSperrenKindId: string;
 let kontoEntsperrenKindId: string;
 let patchRegelId: string;
+let verlaengernKofferId: string;
+let widerrufenKofferId: string;
 let patchTagId: string;
 let tagPersonId: string;
 let tagZaehler = 0;
@@ -3153,6 +3192,16 @@ beforeAll(async () => {
     wegwerfKindMitKontoId(),
   ]);
   patchRegelId = await wegwerfRegelId();
+  const kofferId = async (name: string) =>
+    (
+      await erzeugeKofferSchluessel(welt.db, {
+        abteilungId: welt.testabteilungId,
+        name,
+        tage: 1,
+      })
+    ).id;
+  verlaengernKofferId = await kofferId("Koffer verlängern");
+  widerrufenKofferId = await kofferId("Koffer widerrufen");
   patchTagId = await wegwerfTagId();
   tagPersonId = await wegwerfPersonId();
   plattformRolleId = await wegwerfPlattformRolleId();
@@ -3497,6 +3546,8 @@ describe.runIf(process.env.POSTMAN_EXPORT)("Postman-Export", () => {
       patchStufeId,
       patchKindId,
       patchRegelId,
+      verlaengernKofferId,
+      widerrufenKofferId,
       patchTagId,
       tagPersonId,
       bildZielId,
