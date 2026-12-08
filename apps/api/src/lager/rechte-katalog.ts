@@ -113,8 +113,6 @@ export const RECHTE_KATALOG = katalog({
   "anwesenheit.bearbeiten": e("Anwesenheit ändern, Anfragen entscheiden"),
   "tagesseiten.lesen": e("Tagesseiten lesen", "leitung", "lesen"),
   "tagesseiten.bearbeiten": e("Tagesseiten ändern", "leitung"),
-  "einkauf.lesen": e("Einkaufsliste lesen", "leitung", "lesen"),
-  "einkauf.bearbeiten": e("Einkaufsliste ändern", "leitung"),
   "packliste.lesen": e("Packliste lesen", "leitung", "team", "lesen"),
   "packliste.abhaken": e("Packliste abhaken", "leitung", "team"),
   "packliste.bearbeiten": e("Packliste ändern"),

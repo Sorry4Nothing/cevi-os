@@ -61,7 +61,6 @@ const BEREICHE = {
   diensttausch: "Diensttausch",
   anwesenheit: "Anwesenheit",
   tagesseiten: "Tagesseiten",
-  einkauf: "Einkauf",
   packliste: "Packliste",
   notfall: "Notfall-Kontakte",
   infos: "Infos",

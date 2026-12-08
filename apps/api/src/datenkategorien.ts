@@ -205,7 +205,7 @@ export const KATEGORIEN = {
   lager: {
     titel: "Lager und Lagermitglieder",
     zweck:
-      "Die Abteilungsleitung legt Lager an und legt fest, wer im Lager mitarbeitet und mit welcher Rolle (Lagerleitung, Leitung, Team oder Lesen). Die Rolle bestimmt, was eine Person im Lager sehen und ändern darf. Zusätzlich lässt sich eine Person als Lagersanität eines Lagers bezeichnen. Diese Angabe gibt in Cevi OS kein Recht; sie sagt dem Outpost-Koffer, dem Offline-Gerät der Abteilung fürs Lager, wer dort die Gesundheitsdaten sehen darf, die nur auf dem Koffer liegen. Der Koffer holt aus Cevi OS die Kennung, den Namen und den Cevi-Namen der Konten der Abteilung und der Entwickler (nie von Kindern, gesperrten oder deaktivierten Konten), dazu die Lager im Entwurf oder aktiv und deren Mitglieder mit Rolle. Die Lagerleitung und die Abteilungsleitung stellen ein, welche Rechte Leitung, Team und Lesen im Lager haben. Die Ressorts gliedern die Arbeit im Lager: Jedes hat eine Leitung und eine Stellvertretung, dazu Links und Notizen. Die Aufgaben halten fest, was im Lager zu tun ist, mit Status, Frist, Ressort, einer verantwortlichen Person und deren Unterstützung. Checkliste, Links und Stichworte halten Teilschritte, Unterlagen und Schlagwörter der Aufgabe fest; eine wiederkehrende Aufgabe legt beim Erledigen die nächste an. Die Einkaufsliste hält fest, was fürs Lager eingekauft wird und wer es einkauft.",
+      "Die Abteilungsleitung legt Lager an und legt fest, wer im Lager mitarbeitet und mit welcher Rolle (Lagerleitung, Leitung, Team oder Lesen). Die Rolle bestimmt, was eine Person im Lager sehen und ändern darf. Zusätzlich lässt sich eine Person als Lagersanität eines Lagers bezeichnen. Diese Angabe gibt in Cevi OS kein Recht; sie sagt dem Outpost-Koffer, dem Offline-Gerät der Abteilung fürs Lager, wer dort die Gesundheitsdaten sehen darf, die nur auf dem Koffer liegen. Der Koffer holt aus Cevi OS die Kennung, den Namen und den Cevi-Namen der Konten der Abteilung und der Entwickler (nie von Kindern, gesperrten oder deaktivierten Konten), dazu die Lager im Entwurf oder aktiv und deren Mitglieder mit Rolle. Die Lagerleitung und die Abteilungsleitung stellen ein, welche Rechte Leitung, Team und Lesen im Lager haben. Die Ressorts gliedern die Arbeit im Lager: Jedes hat eine Leitung und eine Stellvertretung, dazu Links und Notizen. Die Aufgaben halten fest, was im Lager zu tun ist, mit Status, Frist, Ressort, einer verantwortlichen Person und deren Unterstützung. Checkliste, Links und Stichworte halten Teilschritte, Unterlagen und Schlagwörter der Aufgabe fest; eine wiederkehrende Aufgabe legt beim Erledigen die nächste an.",
     frist: `Bis die Leitung die Mitgliedschaft entfernt oder das Konto gelöscht wird. ${AUF_ANFRAGE}`,
     apple: ["Other Data"],
     google: ["Personal info: Other info"],
@@ -312,7 +312,7 @@ export const KATEGORIEN = {
   lagerAnwesenheit: {
     titel: "Anwesenheit im Lager",
     zweck:
-      "Planen, wer an welchem Tag und zu welcher Tageszeit im Lager ist, zum Beispiel für den Schichtplan und die Einkaufsmenge. Die Lagerleitung trägt für alle ein, das Team seine eigene Anwesenheit; eine Änderung eines eingetragenen Feldes stellt das Team als Anfrage an die Lagerleitung, die sie annimmt oder ablehnt. Ein Push über eine Anfrage oder ihren Entscheid nennt nur den Lagertitel.",
+      "Planen, wer an welchem Tag und zu welcher Tageszeit im Lager ist, zum Beispiel für den Schichtplan. Die Lagerleitung trägt für alle ein, das Team seine eigene Anwesenheit; eine Änderung eines eingetragenen Feldes stellt das Team als Anfrage an die Lagerleitung, die sie annimmt oder ablehnt. Ein Push über eine Anfrage oder ihren Entscheid nennt nur den Lagertitel.",
     frist: `Bis die Leitung die Anwesenheit löscht, das Lager gelöscht wird oder das Konto gelöscht wird. Die Einträge der Teilnehmenden (nur Kennung und Wert, kein Name) bleiben auch nach dem Löschen der Teilnehmenden, sechs Monate nach dem Ende des Lagers, bis das Lager gelöscht wird. ${AUF_ANFRAGE}`,
     apple: ["Other Data"],
     google: ["Personal info: Other info"],
@@ -1075,23 +1075,6 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
   },
   ressort_notiz: {
     lager: [...LAGER_BASIS_SPALTEN, "ressort_id", "text"],
-  },
-  // Einkaufsliste (#392): wer einkauft, steht als Personen-ID (Mitglied des Lagers). Stamm und Vorschläge sind Daten je Artikelname, ohne Person
-  einkauf_artikel: {
-    lager: [
-      ...LAGER_BASIS_SPALTEN,
-      "name",
-      "name_norm",
-      "menge",
-      "einheit",
-      "warengruppe",
-      "einkaeufer_person_id",
-      "erledigt",
-    ],
-  },
-  einkauf_artikelstamm: { lager: ["lager_id", "name_norm", "warengruppe"] },
-  einkauf_vorschlag: {
-    lager: ["lager_id", "name_norm", "name", "haeufigkeit"],
   },
   // Aufgaben (#372): Verantwortliche und Unterstützung als Personen-IDs; erledigt_am setzt der Server mit dem Status
   aufgabe: {

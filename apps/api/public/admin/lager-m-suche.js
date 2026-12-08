@@ -14,7 +14,6 @@ const ARTEN = {
   dienst: ["Dienst", "schichtplan"],
   dokument: ["Dokument", "dokumente"],
   eingang: ["Eingang", "eingang"],
-  einkauf: ["Einkauf", "einkauf"],
   fahrt: ["Fahrt", "fahrten"],
   gruppe: ["Gruppe", "gruppen"],
   hoeck: ["Höck", "hoecks"],

@@ -340,7 +340,7 @@ async function seed() {
   // Eine Fahrt, in der das Team nie mitfährt (die Mitfahrt wäre gestrichen): sie bleibt dem Team verborgen
   await fahrt(`${M} Fahrt gestrichen`);
 
-  // Gruppe, Dienst, Einkauf, Meilenstein
+  // Gruppe, Dienst, Meilenstein
   await db.insert(schema.gruppe).values({ ...basis(), name: `${M} Gruppe` });
   const [abschnitt] = await db
     .insert(schema.tagesabschnitt)
@@ -350,12 +350,6 @@ async function seed() {
     ...basis(),
     name: `${M} Dienst`,
     tagesabschnittId: abschnitt!.id,
-  });
-  await db.insert(schema.einkaufArtikel).values({
-    ...basis(),
-    name: `${M} Einkauf`,
-    nameNorm: M.toLowerCase(),
-    warengruppe: "brot",
   });
   await db.insert(schema.meilenstein).values({
     ...basis(),
@@ -439,7 +433,6 @@ const LEITUNGSSICHT = [
   "dokument|Dokument Stichwort",
   `dokument|${M} Dokument intern`,
   `dokument|${M} Dokument team`,
-  `einkauf|${M} Einkauf`,
   `fahrt|${M} Fahrt Leitung`,
   `fahrt|${M} Fahrt Team`,
   `fahrt|${M} Fahrt gestrichen`,

@@ -67,7 +67,6 @@ const ERLAUBT: Record<string, [number, number, number, number, string]> = {
   "lager-m-check.js": [1, 1, 0, 1, "feld+dauerhaft"],
   "lager-m-diensttausch.js": [0, 1, 0, 0, "feld"],
   "lager-m-eingang.js": [1, 1, 0, 3, "absenden+zustand+dauerhaft"],
-  "lager-m-einkauf.js": [2, 2, 0, 1, "zustand+feld"],
   "lager-m-fahrten.js": [0, 1, 0, 0, "feld"],
   "lager-m-gruppen.js": [0, 1, 1, 1, "absenden+zustand"],
   "lager-m-heute.js": [1, 0, 0, 1, "dauerhaft"],

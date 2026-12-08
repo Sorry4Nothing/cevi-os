@@ -718,21 +718,6 @@ const AUSNAHMEN = {
     "angelegt",
     "angelegt",
   ],
-  "POST /api/v1/lager/:p/einkauf": [
-    "Artikel der Einkaufsliste",
-    "angelegt",
-    "angelegt",
-  ],
-  "PATCH /api/v1/lager/:p/einkauf/:p": [
-    "Artikel der Einkaufsliste",
-    "geändert",
-    "geaendert",
-  ],
-  "DELETE /api/v1/lager/:p/einkauf/:p": [
-    "Artikel der Einkaufsliste",
-    "entfernt",
-    "geloescht",
-  ],
   "PUT /api/v1/lager/:p/packliste/punkte/:p/zustand": [
     "Punkt der Packliste",
     "abgehakt",

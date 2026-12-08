@@ -37,8 +37,6 @@ const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
     "anwesenheit.eigene",
     "tagesseiten.lesen",
     "tagesseiten.bearbeiten",
-    "einkauf.lesen",
-    "einkauf.bearbeiten",
     "packliste.lesen",
     "packliste.abhaken",
     "notfall.lesen",
@@ -83,7 +81,6 @@ const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
     "einteilung.lesen",
     "anwesenheit.lesen_alle",
     "tagesseiten.lesen",
-    "einkauf.lesen",
     "packliste.lesen",
     "notfall.lesen",
     "infos.lesen",
@@ -95,8 +92,8 @@ const ERLAUBT: Record<Exclude<LagerRolle, "lagerleitung">, string[]> = {
 };
 
 describe("Rechtekatalog", () => {
-  test("50 Rechte im Schema <bereich>.<aktion>, jedes mit Bedeutung", () => {
-    expect(LAGER_RECHTE).toHaveLength(50);
+  test("48 Rechte im Schema <bereich>.<aktion>, jedes mit Bedeutung", () => {
+    expect(LAGER_RECHTE).toHaveLength(48);
     for (const recht of LAGER_RECHTE) {
       expect(recht).toMatch(/^[a-z]+\.[a-z_]+$/);
       expect(RECHTE_KATALOG[recht].bedeutung.length).toBeGreaterThan(5);

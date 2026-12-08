@@ -223,7 +223,7 @@ describe("Standardwerte beim Anlegen", () => {
     expect(antwort.status).toBe(201);
     const { id } = (await antwort.json()) as { id: string };
     const alle = await zeilen(id);
-    expect(alle).toHaveLength(3 * 50);
+    expect(alle).toHaveLength(3 * 48);
     expect(alle.some((z) => (z.rolle as string) === "lagerleitung")).toBe(
       false,
     );
@@ -232,11 +232,11 @@ describe("Standardwerte beim Anlegen", () => {
         standardErlaubt(z.rolle, z.recht as LagerRecht),
       );
     }
-    // Standardmatrix des Plans: 37 Rechte Leitung, 18 Team, 21 Lesen (Katalog und Plan prüft rechte-katalog.test.ts)
+    // Standardmatrix des Plans: 35 Rechte Leitung, 18 Team, 20 Lesen (Katalog und Plan prüft rechte-katalog.test.ts)
     for (const [rolle, anzahl] of [
-      ["leitung", 37],
+      ["leitung", 35],
       ["team", 18],
-      ["lesen", 21],
+      ["lesen", 20],
     ] as const) {
       expect(
         alle.filter((z) => z.rolle === rolle && z.erlaubt),
@@ -303,7 +303,7 @@ describe("Lesen der Rechtematrix", () => {
           aktuell: Record<string, boolean>;
         }[];
       };
-      expect(rechte).toHaveLength(50);
+      expect(rechte).toHaveLength(48);
       for (const eintrag of rechte) {
         expect(eintrag.bedeutung).toBe(RECHTE_KATALOG[eintrag.recht].bedeutung);
         expect(Object.keys(eintrag.aktuell)).toEqual([
@@ -425,7 +425,7 @@ describe("Ändern der Rechte", () => {
     });
     expect(await zeilen(id)).toHaveLength(1);
     await anfrage(lagerleitung, "POST", `${LAGER}/${id}/rechte/zuruecksetzen`);
-    expect(await zeilen(id)).toHaveLength(3 * 50);
+    expect(await zeilen(id)).toHaveLength(3 * 48);
   });
 
   test("Audit-Log je geänderten Wert mit Rolle, Recht und Wert, ohne Inhalte; ein unveränderter Wert schreibt nichts", async () => {
