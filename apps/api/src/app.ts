@@ -23,6 +23,7 @@ import {
 import { erstelleAuthRouten, type erstelleAuth } from "./auth.js";
 import type { AppNachweisDienst } from "./app-nachweis/dienst.js";
 import { erstelleAppNachweisRouten } from "./routes/app-nachweis.js";
+import { erstelleKofferRouten } from "./routes/koffer.js";
 import { erstelleAdminFormularRouten } from "./routes/formular/admin.js";
 import { erstelleFormularOeffentlichRoute } from "./routes/formular/oeffentlich.js";
 import type { CeviDbDienst } from "./cevi-db/dienst.js";
@@ -350,6 +351,11 @@ export function erstelleApp({
       .route(
         "/api/v1/app/nachweis",
         erstelleAppNachweisRouten({ dienst: appNachweis }),
+      )
+      // Outpost-Koffer (#932): Geräteschlüssel statt Sitzung, darum vor ihr; die Routen prüfen Sperre und Begrenzung selbst
+      .route(
+        "/api/v1/koffer",
+        erstelleKofferRouten({ db, schalter, aktivitaet }),
       )
       // Antworten auf Formulare der Website (#819): auch ohne Anmeldung; eine vorhandene Sitzung liest die Route mit. Sperre und Wartung prüft sie selbst, denn erst das Formular nennt die Abteilung
       .route(

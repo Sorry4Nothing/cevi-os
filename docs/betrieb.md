@@ -668,6 +668,26 @@ Die **Informationssperre** (#425) dämmt einen Vorfall ein, bevor die Ursache ge
 - **Anmelden und aufheben (#803):** Die Hinweisseite der Website (`/`, bei vom Netz genommener Website auch jede unbekannte Adresse) trägt unter «Nochmals versuchen» den stillen Link «Für Berechtigte: Anmelden». Er führt zur gemeinsamen Anmeldeseite `/anmelden?weiter=%2Fadmin%23system%2Fplattform` (seit #818 gibt es keine zweite Anmeldung in der Verwaltung; wer `/admin` ohne Sitzung öffnet, landet auf derselben Seite). Die Sperre lässt dafür `anmelden/index.html` und die Skripte und Stilvorlagen unter `website/` liegen (`.js` und `.css`), sonst nichts von der Website. Nach Benutzername, Passwort und Code des zweiten Faktors öffnet sich «System → Wartung und Sperre», oben steht das Band «Informationssperre», und «Aufheben» (mit Rückfrage) hebt die Sperre auf. Unter einer Sperre von `alles` antwortet auch `GET /api/v1/ich` mit 423; die Verwaltung fällt dann auf die Sitzung und `GET /api/v1/plattform/schalter` zurück und zeigt dem Berechtigten nur diese eine Seite (Bereich «System» mit «Wartung und Sperre»), mit dem Namen aus der Sitzung und ohne Rolle. Alle anderen Konten bekommen bei `alles` wie bisher 401 mit der Meldung «Anmeldung nicht möglich …»; weder die Hinweisseite noch die Anmeldung nennen den Anlass oder dass eine Sperre gilt. Der Edge-Caddy braucht dafür nichts: `/admin` geht schon an die API, die Hinweisseite liegt als `index.html` und `404.html` im Website-Verzeichnis (`wartung.html` und `500.html` löscht die Sperre mit; sie kämen nur bei einer ausgefallenen API zum Zug).
 - **Ohne Verwaltung:** Ist die Verwaltung selbst gesperrt, öffnet sich die Seite «Plattform» trotzdem (sie braucht nur `/api/v1/plattform` und die Anmeldung); andere Seiten der Verwaltung zeigen den Hinweis auf die Sperre. Als Notausgang bleibt die Datenbank: `delete from bereichsschalter where art = 'sperre'` und die API neu starten. Lag die Website vom Netz, erkennt der Abgleich beim nächsten Lauf die liegengebliebene Hinweisseite an `gesperrt.css`, schreibt die echten Seiten neu und löscht die Hinweisdateien; von Hand ist nichts im Website-Volume zu löschen (#803).
 
+## Outpost-Koffer
+
+Der Outpost-Koffer (#932) holt Personen, Lager und Lagerrollen seiner Abteilung unter `/api/v1/koffer/*`. Dafür braucht jeder Koffer einen eigenen Geräteschlüssel. Er entsteht und endet nur auf dem Server, es gibt keine Route und keine Seite in der Verwaltung.
+
+Auf dem Produktionsserver in `deploy/`, immer `exec`, nie `run` (die Ausgabe von `run` stünde 14 Tage im journald):
+
+```sh
+docker compose -f docker-compose.prod.yml exec api node --import tsx src/cli/koffer-schluessel.ts erzeugen --abteilung "<Name der Abteilung>" --name "<Bezeichnung des Koffers>" --tage 365
+docker compose -f docker-compose.prod.yml exec api node --import tsx src/cli/koffer-schluessel.ts liste
+docker compose -f docker-compose.prod.yml exec api node --import tsx src/cli/koffer-schluessel.ts widerrufen --id <ID>
+```
+
+- **Erzeugen:** `--tage` ist Pflicht, 1 bis 730. `--name` bezeichnet das Gerät, nie eine Person. Der Name der Abteilung muss genau einmal vorkommen.
+- **Der Schlüssel erscheint genau einmal.** Trag ihn direkt auf dem Koffer ein, zusammen mit der Adresse des Servers (`https://`, nie `http://`: Sonst ginge der Schlüssel vor der Weiterleitung unverschlüsselt über das Netz). Er gehört nicht in Chat, Mail, Notiz, Issue oder Repository. Die Datenbank kennt nur seinen Hash; ein verlorener Schlüssel wird widerrufen und neu erzeugt.
+- **Widerrufen:** wirkt mit der nächsten Anfrage. Sofort widerrufen, wenn ein Koffer verloren geht, ausgemustert wird oder jemand den Schlüssel gesehen haben könnte. `liste` zeigt ID, Stand (gültig, abgelaufen, widerrufen), Ablauf, Bezeichnung und Abteilung, nie den Schlüssel.
+- **Erneuern:** vor dem Ablauf einen zweiten Schlüssel erzeugen, auf dem Koffer eintragen, dann den alten widerrufen. Nach dem Ablauf antwortet der Server 401.
+- **Prüfen:** `docker compose -f docker-compose.prod.yml logs --since 24h --no-log-prefix api | grep '"ereignis":"koffer"'` zeigt jede Abfrage und jeden Fehlversuch mit Grund (`fehlt`, `unbekannt`, `widerrufen`, `abgelaufen`) und der ID des Schlüssels. Erzeugen und Widerrufen stehen im Audit-Log (`koffer_schluessel_erzeugt`, `koffer_schluessel_widerrufen`).
+- **Begrenzung:** 120 Anfragen je 15 Minuten, je Adresse und je Schlüssel; danach 429.
+- Lokal: `npm run koffer:schluessel -w apps/api -- liste`.
+
 ## Datenpanne
 
 Der Ablauf gilt, sobald Daten in falsche Hände geraten sein könnten, etwa durch ein gekapertes Konto, ein geleaktes Geheimnis oder eine kopierte Datenbank. Es handeln Rollen, keine bestimmten Personen: Wer den Server betreibt, führt die Befehle aus; der Vorstand entscheidet und meldet.

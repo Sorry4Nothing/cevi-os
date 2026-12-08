@@ -1,6 +1,14 @@
 import { anfrage } from "./api.js";
 import { filterleiste } from "./filterleiste.js";
-import { aktionenZelle, auswahl, avatar, el, knopf, tabelle } from "./dom.js";
+import {
+  aktionenZelle,
+  ankreuzen,
+  auswahl,
+  avatar,
+  el,
+  knopf,
+  tabelle,
+} from "./dom.js";
 import { skeletonTabelle } from "./lader.js";
 import { macheSortierbar, seitenleiste, sortiere } from "./liste-hilfen.js";
 import { ansichtVonKnopf } from "./rueckgaengig.js";
@@ -18,7 +26,7 @@ import {
 } from "./lager-gemeinsam.js";
 import { personenWahl } from "./lager-personenwahl.js";
 
-// Mitglieder und Rollen eines Lagers (#527, Board A23; #592): Personen hinzufügen (Suche mit Gesichtern, Rolle wählen, mehrere auf einmal), Mitgliederliste mit Rolle am Ort ändern und Entfernen, beides mit «Rückgängig». Zwei Abfragen (Lager, Mitglieder), die Personen erst beim Hinzufügen. Kein Polling. Die Rechte der Rollen stehen in lager-rechte.js.
+// Mitglieder und Rollen eines Lagers (#527, Board A23; #592): Personen hinzufügen (Suche mit Gesichtern, Rolle wählen, mehrere auf einmal), Mitgliederliste mit Rolle und Lagersanität (#932) am Ort ändern und Entfernen, alles mit «Rückgängig». Zwei Abfragen (Lager, Mitglieder), die Personen erst beim Hinzufügen. Kein Polling. Die Rechte der Rollen stehen in lager-rechte.js.
 
 export function zeige(bereich, ctx, id) {
   ctx.lade(
@@ -154,6 +162,11 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
       ),
       " ein.",
     ),
+    el(
+      "p",
+      { class: "leise lg-rechtehinweis" },
+      "Die Lagersanität gilt zusätzlich zur Rolle und nur in diesem Lager. In Cevi OS gibt sie kein Recht. Am Outpost-Koffer sieht die Person damit die Gesundheitsdaten.",
+    ),
   );
 
   const zustand = { schluessel: "name", richtung: "auf" };
@@ -179,7 +192,9 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
   const seiten = seitenleiste({ beiWechsel: () => zeichne() });
   const { wurzel: rahmen, koerper } = tabelle({
     beschriftung: "Mitglieder",
-    spalten: zu ? ["Name", "Rolle"] : ["Name", "Rolle", "Aktionen"],
+    spalten: zu
+      ? ["Name", "Rolle", "Sanität"]
+      : ["Name", "Rolle", "Sanität", "Aktionen"],
     zeilen: [],
   });
   kartenTabelle(rahmen);
@@ -225,6 +240,36 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
       });
     });
     return feld.wurzel;
+  }
+
+  // Wie die Rolle am Ort mit «Rückgängig»; die Anfrage trägt nur «sanitaet», damit sie eine noch wartende Änderung der Rolle nicht vorwegnimmt
+  function sanitaetFeld(m) {
+    const { wurzel, eingabe } = ankreuzen({
+      label: [
+        "Lagersanität",
+        el("span", { class: "nur-leser" }, ` für ${m.name}`),
+      ],
+      gewaehlt: m.sanitaet,
+    });
+    eingabe.addEventListener("change", () => {
+      const neuS = eingabe.checked;
+      const zeige = (wert) => {
+        m.sanitaet = wert;
+        eingabe.checked = wert;
+      };
+      ctx.mitRueckgaengig({
+        text: neuS
+          ? `${m.name} ist jetzt Lagersanität`
+          : `${m.name} ist nicht mehr Lagersanität`,
+        ansicht: { weg: () => zeige(neuS), zurueck: () => zeige(!neuS) },
+        ausfuehren: () =>
+          anfrage("PUT", `${BASIS}/${lager.id}/mitglieder/${m.personId}`, {
+            sanitaet: neuS,
+          }),
+        fehlertext: meldung,
+      });
+    });
+    return wurzel;
   }
 
   // Mit «Rückgängig» (#578): Die Person verliert den Zugriff erst nach der Frist, ihr Konto bleibt bestehen
@@ -282,6 +327,7 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
               ? el("span", { class: "chip" }, ROLLENNAME[m.rolle])
               : rollenFeld(m),
           ),
+          el("td", {}, zu ? (m.sanitaet ? "Ja" : "Nein") : sanitaetFeld(m)),
           !zu &&
             aktionenZelle(
               knopf("Entfernen", {
@@ -295,7 +341,7 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
         ),
       ),
     );
-    beschrifteZellen(koerper, ["", "Rolle", ""]);
+    beschrifteZellen(koerper, ["", "Rolle", "Sanität", ""]);
     rahmen.hidden = treffer.length === 0;
     leer.replaceChildren();
     if (treffer.length === 0)

@@ -205,7 +205,7 @@ export const KATEGORIEN = {
   lager: {
     titel: "Lager und Lagermitglieder",
     zweck:
-      "Die Abteilungsleitung legt Lager an und legt fest, wer im Lager mitarbeitet und mit welcher Rolle (Lagerleitung, Leitung, Team oder Lesen). Die Rolle bestimmt, was eine Person im Lager sehen und ändern darf. Die Lagerleitung und die Abteilungsleitung stellen ein, welche Rechte Leitung, Team und Lesen im Lager haben. Die Ressorts gliedern die Arbeit im Lager: Jedes hat eine Leitung und eine Stellvertretung, dazu Links und Notizen. Die Aufgaben halten fest, was im Lager zu tun ist, mit Status, Frist, Ressort, einer verantwortlichen Person und deren Unterstützung. Checkliste, Links und Stichworte halten Teilschritte, Unterlagen und Schlagwörter der Aufgabe fest; eine wiederkehrende Aufgabe legt beim Erledigen die nächste an. Die Einkaufsliste hält fest, was fürs Lager eingekauft wird und wer es einkauft.",
+      "Die Abteilungsleitung legt Lager an und legt fest, wer im Lager mitarbeitet und mit welcher Rolle (Lagerleitung, Leitung, Team oder Lesen). Die Rolle bestimmt, was eine Person im Lager sehen und ändern darf. Zusätzlich lässt sich eine Person als Lagersanität eines Lagers bezeichnen. Diese Angabe gibt in Cevi OS kein Recht; sie sagt dem Outpost-Koffer, dem Offline-Gerät der Abteilung fürs Lager, wer dort die Gesundheitsdaten sehen darf, die nur auf dem Koffer liegen. Der Koffer holt aus Cevi OS die Kennung, den Namen und den Cevi-Namen der Konten der Abteilung und der Entwickler (nie von Kindern, gesperrten oder deaktivierten Konten), dazu die Lager im Entwurf oder aktiv und deren Mitglieder mit Rolle. Die Lagerleitung und die Abteilungsleitung stellen ein, welche Rechte Leitung, Team und Lesen im Lager haben. Die Ressorts gliedern die Arbeit im Lager: Jedes hat eine Leitung und eine Stellvertretung, dazu Links und Notizen. Die Aufgaben halten fest, was im Lager zu tun ist, mit Status, Frist, Ressort, einer verantwortlichen Person und deren Unterstützung. Checkliste, Links und Stichworte halten Teilschritte, Unterlagen und Schlagwörter der Aufgabe fest; eine wiederkehrende Aufgabe legt beim Erledigen die nächste an. Die Einkaufsliste hält fest, was fürs Lager eingekauft wird und wer es einkauft.",
     frist: `Bis die Leitung die Mitgliedschaft entfernt oder das Konto gelöscht wird. ${AUF_ANFRAGE}`,
     apple: ["Other Data"],
     google: ["Personal info: Other info"],
@@ -917,6 +917,17 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   rate_limit: { technik: ["id", "key", "count", "last_request"] },
+  koffer_schluessel: {
+    technik: [
+      "id",
+      "abteilung_id",
+      "name",
+      "schluessel_hash",
+      "erstellt_am",
+      "ablauf_am",
+      "widerrufen_am",
+    ],
+  },
   // Seit Migration 0035 (#332) sind «rolle» und «stufe» Sichten auf person_tag und tag; die Daten stehen dort, die Einträge bleiben für die Spalten, die die Sichten den Routen zeigen
   rolle: {
     rollen: ["user_id", "stufe_id", "typ", "prioritaet", "erstellt_am"],
@@ -1003,7 +1014,14 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     lager: ["lager_id", "person_id", "client_op_id", "ergebnis", "erstellt_am"],
   },
   lager_mitglied: {
-    lager: ["lager_id", "person_id", "rolle", "ressort_id", "erstellt_am"],
+    lager: [
+      "lager_id",
+      "person_id",
+      "rolle",
+      "ressort_id",
+      "sanitaet",
+      "erstellt_am",
+    ],
   },
   lager_rolle_recht: { lager: ["lager_id", "rolle", "recht", "erlaubt"] },
   lager_datei: {

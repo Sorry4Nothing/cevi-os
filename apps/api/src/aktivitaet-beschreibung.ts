@@ -181,6 +181,7 @@ const SICHERHEIT_KLARTEXT: Record<string, string> = {
   "POST /api/auth/sign-in/username": "Anmeldung fehlgeschlagen",
   "POST /api/auth/two-factor/verify-totp": "Zweiter Faktor falsch",
   "POST /api/auth/two-factor/verify-backup-code": "Ersatzcode falsch",
+  "(koffer abgewiesen)": "Geräteschlüssel eines Koffers abgewiesen",
 };
 
 const klein = (text: string, max = 60) =>

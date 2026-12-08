@@ -60,6 +60,8 @@ const OHNE_BEREICH = new Set([
   // App-Nachweis (#785): ohne Sitzung, vor jeder Bereichsprüfung
   "/api/v1/app/nachweis",
   "/api/v1/app/nachweis/challenge",
+  // Outpost-Koffer (#932): die Personenliste ist kein Bereich, nur «alles» sperrt sie
+  "/api/v1/koffer/personen",
 ]);
 
 const routen = [
@@ -179,6 +181,8 @@ describe("Sperre «alles» erfasst jede Route", () => {
       if (pfad.startsWith("/api/v1/plattform")) continue;
       // Ohne Sitzung, die Sperre der Bereiche gilt dort nicht (#785)
       if (pfad.startsWith("/api/v1/app/nachweis")) continue;
+      // Geräteschlüssel statt Sitzung; die Sperre prüft test/koffer.test.ts (#932)
+      if (pfad.startsWith("/api/v1/koffer")) continue;
       const antwort = await anfrage(admin, methode, pfad);
       if (antwort.status !== 423) {
         abweichler.push(`${methode} ${pfad} ${antwort.status}`);

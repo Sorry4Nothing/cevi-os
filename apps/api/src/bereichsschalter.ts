@@ -103,7 +103,7 @@ const BEREICH_NACH_PFAD: [RegExp, SchalterBereich][] = [
     "website",
   ],
   [
-    /^\/api\/v1\/(admin\/lager-dateien|admin\/lager|lager|ich\/lager-[^/]+)(\/|$)/,
+    /^\/api\/v1\/(admin\/lager-dateien|admin\/lager|koffer\/lager|lager|ich\/lager-[^/]+)(\/|$)/,
     "lager",
   ],
   [/^\/api\/v1\/chats(\/|$)/, "chat"],
