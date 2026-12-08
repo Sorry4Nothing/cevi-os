@@ -3,8 +3,8 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import {
-  GESPERRT,
-  IN_WARTUNG,
+  gesperrt,
+  inWartung,
   type SchalterZustand,
 } from "../../bereichsschalter.js";
 import { clientIp } from "../../client-ip.js";
@@ -123,7 +123,7 @@ export function erstelleFormularOeffentlichRoute({
   // Gilt irgendwo eine Sperre der Website, sperrt schon diese Prüfung vor jeder anderen (wie die öffentlichen Medien); die Abteilung des Formulars prüft die Route danach genauer
   const sperreIrgendwo: MiddlewareHandler<Env> = async (c, next) => {
     if (schalter.gesperrtIrgendwo(["website", "alles"])) {
-      return c.json(GESPERRT, 423);
+      return c.json(gesperrt("website"), 423);
     }
     await next();
   };
@@ -139,7 +139,7 @@ export function erstelleFormularOeffentlichRoute({
       const person = c.get("person");
       if (!person) throw new HTTPException(401);
       if (schalter.trifft(person.abteilungId, "website", "sperre")) {
-        return c.json(GESPERRT, 423);
+        return c.json(gesperrt("website"), 423);
       }
       const sicht = (await sichtFuer(person, person.abteilungId))!;
       return c.json({
@@ -159,7 +159,7 @@ export function erstelleFormularOeffentlichRoute({
         if (!v) return c.json(NICHT_GEFUNDEN, 404);
         // Lesen: Eine Wartung (nur Ändern gesperrt) berührt die Definition nicht
         if (schalter.trifft(v.abteilungId, "website", "sperre")) {
-          return c.json(GESPERRT, 423);
+          return c.json(gesperrt("website"), 423);
         }
         const sicht = await sichtFuer(c.get("person"), v.abteilungId);
         if (
@@ -212,18 +212,12 @@ export function erstelleFormularOeffentlichRoute({
 
         // Sperre und Wartung der Website gelten wie für jede Route der Website (die Anfrage hat hier noch keine Person)
         if (schalter.trifft(v.abteilungId, "website", "sperre")) {
-          return c.json(GESPERRT, 423);
+          return c.json(gesperrt("website"), 423);
         }
         const wartung = schalter.trifft(v.abteilungId, "website", "wartung");
         if (wartung) {
-          return c.json(
-            {
-              ...IN_WARTUNG,
-              hinweis: wartung.hinweis,
-              ende: wartung.ende?.toISOString() ?? null,
-            },
-            503,
-          );
+          // Auch ohne Anmeldung erreichbar: nur der Bereich der Route, nie der Stand der anderen
+          return c.json(inWartung({ ...wartung, bereich: "website" }), 503);
         }
 
         // Wer ein Konto einer anderen Abteilung hat, sendet wie jede Person ohne Anmeldung (anonym)

@@ -11,6 +11,7 @@ import {
   teilnehmer,
   user,
 } from "../../db/schema.js";
+import { idempotenzSchluessel } from "../../idempotenz.js";
 import { eingabe } from "../../eingabe.js";
 import {
   abwaehlen,
@@ -170,6 +171,7 @@ export function erstelleGruppenRouten({ db }: { db: Db }) {
       .post(
         "/:id/gruppen",
         bearbeiten,
+        idempotenzSchluessel(db),
         eingabe("param", lagerPfad),
         eingabe("json", gruppeAnlegen),
         async (c) => {

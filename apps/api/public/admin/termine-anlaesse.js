@@ -29,12 +29,14 @@ import {
   BASIS,
   adresse,
   anzahlAenderungen,
+  beginnText,
   einstellungsFelder,
   fristSatz,
   fristText,
   ladeKopf,
   leiteAltAdresseUm,
   meldungVon,
+  nochNichtOffen,
   prozente,
   sichtText,
   statusChip,
@@ -435,6 +437,7 @@ async function anlegen(ctx, ausloeser) {
   });
   const rest = einstellungsFelder(tags.tags, {
     anmeldungOffen: true,
+    anmeldungAb: null,
     frist: null,
     sichtbarkeit: { art: "angemeldet" },
   });
@@ -453,6 +456,7 @@ async function anlegen(ctx, ausloeser) {
           "Die Liste zeigt die nächsten 100 Termine.",
         ),
       k.offen,
+      ...k.ab,
       k.frist,
       k.sicht,
       ...k.tags,
@@ -634,7 +638,11 @@ function zeichneUebersicht(
       await anfrage("PATCH", pfad, { anmeldungOffen: offen });
       vergiss(id);
       ctx.melde(
-        offen ? "Die Anmeldung ist offen." : "Die Anmeldung ist geschlossen.",
+        !offen
+          ? "Die Anmeldung ist geschlossen."
+          : nochNichtOffen(a)
+            ? `Die Anmeldung beginnt am ${beginnText(a)}.`
+            : "Die Anmeldung ist offen.",
       );
       await neu();
       document.querySelector("h1")?.focus();
@@ -752,6 +760,7 @@ function zeichneUebersicht(
   );
 
   const angaben = [
+    a.anmeldungAb && ["Anmeldebeginn", beginnText(a)],
     ["Anmeldeschluss", fristText(a)],
     ["Sichtbar für", sichtText(a.sichtbarkeit)],
     [
@@ -945,6 +954,7 @@ function zeichneEinstellungen(
       { class: "flaeche", "aria-labelledby": "anl-e-anm" },
       el("h2", { id: "anl-e-anm" }, "Anmeldung"),
       k.offen,
+      ...k.ab,
       k.frist,
     ),
     el(

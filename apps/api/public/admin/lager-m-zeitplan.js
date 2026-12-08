@@ -785,6 +785,11 @@ function zeichne(bereich, ctx, lagerId, d) {
       danach: () => auffrischen("Der Lagertag ist gespeichert."),
     });
   }
+  const zeitraum = ({ zeit, ende }) =>
+    [zeit && `${ende ? "von" : "ab"} ${zeit}`, ende && `bis ${ende}`]
+      .filter(Boolean)
+      .join(" ");
+
   function abschnittForm(a) {
     const name = feld({
       label: "Name",
@@ -798,14 +803,20 @@ function zeichne(bereich, ctx, lagerId, d) {
       wert: a?.zeit ?? "",
       hilfe: "Freiwillig.",
     });
+    const ende = zeitfeld({
+      label: "Ende",
+      wert: a?.ende ?? "",
+      hilfe: "Freiwillig. Vor dem Beginn heisst: am nächsten Tag.",
+    });
     dialogFormular({
       titel: a ? "Tagesabschnitt ändern" : "Tagesabschnitt hinzufügen",
-      felder: [name.wurzel, zeit.wurzel],
+      felder: [name.wurzel, zeit.wurzel, ende.wurzel],
       ok: "Speichern",
       senden: () => {
         const werte = {
           name: name.eingabe.value.trim(),
           zeit: zeit.eingabe.value || null,
+          ende: ende.eingabe.value || null,
         };
         return a
           ? anfrage(
@@ -847,8 +858,8 @@ function zeichne(bereich, ctx, lagerId, d) {
                   "div",
                   { class: "la-reihe" },
                   el("span", { class: "la-reihe-titel" }, a.name),
-                  a.zeit &&
-                    el("span", { class: "leise klein" }, `ab ${a.zeit}`),
+                  (a.zeit || a.ende) &&
+                    el("span", { class: "leise klein" }, zeitraum(a)),
                   knopf("Ändern", {
                     klein: true,
                     kontext: a.name,
@@ -915,8 +926,8 @@ function zeichne(bereich, ctx, lagerId, d) {
                   "li",
                   {},
                   a.name,
-                  a.zeit &&
-                    el("span", { class: "leise klein" }, ` · ab ${a.zeit}`),
+                  (a.zeit || a.ende) &&
+                    el("span", { class: "leise klein" }, ` · ${zeitraum(a)}`),
                 ),
               ),
             ),

@@ -23,6 +23,8 @@ import type { Fcm } from "../push.js";
 import {
   chat,
   chatStatus,
+  kind,
+  kindZugang,
   nachricht,
   programm,
   profilbild,
@@ -31,6 +33,7 @@ import {
   user,
 } from "../db/schema.js";
 import { programmStufen } from "../termine/stufen-sicht.js";
+import { idempotenzSchluessel } from "../idempotenz.js";
 import { eingabe } from "../eingabe.js";
 import { ladeKindKontoEinstellung } from "../kind-konto.js";
 import {
@@ -67,6 +70,39 @@ const sendenSchema = z.strictObject({
   programmId: z.uuid().toLowerCase().optional(),
 });
 
+// Fremde, sichtbare Nachrichten nach gelesen_bis; ohne Zeile ist alles ungelesen, was die Person sehen darf. Nur Chats, in denen die Person Mitglied ist (sichtbareNachrichten)
+// shortcut: Der Zähler wird bei jedem Abruf neu gezählt und die App fragt per Polling nach (Liste alle 30 s, offener Chat alle 5 s); auf SSE oder WebSocket umstellen, erst wenn Polling spürbar stört
+export const ungeleseneJeChat = (db: Db, person: Person) => {
+  const n = sichtbareNachrichten(db, person);
+  return db
+    .select({ chatId: n.chatId, anzahl: count() })
+    .from(n)
+    .leftJoin(
+      chatStatus,
+      and(eq(chatStatus.chatId, n.chatId), eq(chatStatus.userId, person.id)),
+    )
+    .where(
+      and(
+        ne(n.autorId, person.id),
+        or(
+          isNull(chatStatus.gelesenBis),
+          gt(n.erstelltAm, chatStatus.gelesenBis),
+        ),
+      ),
+    )
+    .groupBy(n.chatId)
+    .orderBy(n.chatId);
+};
+
+// Eine Familie sind die Kinder mit denselben Elternkonten: Geschwister zählen einmal, zwei Elternteile eines Kindes auch
+function zaehleFamilien(zeilen: { kindId: string; userId: string }[]) {
+  const jeKind = new Map<string, string[]>();
+  for (const { kindId, userId } of zeilen) {
+    jeKind.set(kindId, [...(jeKind.get(kindId) ?? []), userId]);
+  }
+  return new Set([...jeKind.values()].map((ids) => ids.sort().join())).size;
+}
+
 // Auch in den Importen ohne node:* und process: Die App prüft diese Datei über AppType
 export function erstelleChatRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
   // Nur Programme der Stufe (Stufen-Tag): Sonst landete der Titel eines fremden Termins im Chat
@@ -86,35 +122,11 @@ export function erstelleChatRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       ),
     );
 
-  // Fremde, sichtbare Nachrichten nach gelesen_bis; ohne Zeile ist alles ungelesen, was die Person sehen darf. Nur Chats, in denen die Person Mitglied ist (sichtbareNachrichten)
-  // shortcut: Der Zähler wird bei jedem Abruf neu gezählt und die App fragt per Polling nach (Liste alle 30 s, offener Chat alle 5 s); auf SSE oder WebSocket umstellen, erst wenn Polling spürbar stört
-  const ungeleseneJeChat = (person: Person) => {
-    const n = sichtbareNachrichten(db, person);
-    return db
-      .select({ chatId: n.chatId, anzahl: count() })
-      .from(n)
-      .leftJoin(
-        chatStatus,
-        and(eq(chatStatus.chatId, n.chatId), eq(chatStatus.userId, person.id)),
-      )
-      .where(
-        and(
-          ne(n.autorId, person.id),
-          or(
-            isNull(chatStatus.gelesenBis),
-            gt(n.erstelltAm, chatStatus.gelesenBis),
-          ),
-        ),
-      )
-      .groupBy(n.chatId)
-      .orderBy(n.chatId);
-  };
-
   return (
     new Hono<{ Variables: { person: Person } }>()
       // Nur Zahlen für Zähler und Widget (#847): keine Vorschau, kein Name; Chats ohne ungelesene Nachricht fehlen
       .get("/ungelesen", async (c) => {
-        const chats = (await ungeleseneJeChat(c.get("person"))).map(
+        const chats = (await ungeleseneJeChat(db, c.get("person"))).map(
           ({ chatId, anzahl }) => ({ id: chatId, ungelesen: anzahl }),
         );
         return c.json({
@@ -144,7 +156,7 @@ export function erstelleChatRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
           .where(eq(mitglieder.userId, person.id))
           // Gruppenchats vor Einzelchats («stufe» sortiert nach «direkt»), dann nach Stufe und Elternteil
           .orderBy(desc(chat.typ), stufe.name, eltern.name, chat.id);
-        const ungelesen = await ungeleseneJeChat(person);
+        const ungelesen = await ungeleseneJeChat(db, person);
         const n = sichtbareNachrichten(db, person);
         // Je Chat die neueste Nachricht, die die Person sieht (UUIDv7 ordnet nach Zeit). Der Text wird in der Datenbank gekürzt, nie ganz geladen
         const letzte = await db
@@ -170,16 +182,124 @@ export function erstelleChatRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
             : await stufenleitungDerStufen(db, person.abteilungId, [
                 ...new Set(chats.map((k) => k.stufe.id)),
               ]);
+        // Jede Person dieser Liste darf man auch über GET /personen/:id/bild sehen, darum keine zweite Prüfung
+        const bilder = new Map(
+          (
+            await db
+              .select({ id: profilbild.userId, bildUrl })
+              .from(profilbild)
+              .where(
+                inArray(profilbild.userId, [
+                  ...chats.flatMap((k) => (k.eltern?.id ? [k.eltern.id] : [])),
+                  ...leitung.map((l) => l.id),
+                  ...letzte.map((l) => l.autor.id),
+                ]),
+              )
+          ).map((b) => [b.id, b.bildUrl]),
+        );
+        const mitBild = <T extends { id: string }>(p: T) => ({
+          ...p,
+          bildUrl: bilder.get(p.id) ?? null,
+        });
+        const letzteMitBild = (l: ReturnType<typeof letzteJeChat.get>) =>
+          l ? { ...l, autor: mitBild(l.autor) } : null;
+        // Vornamen der Kinder (F-50): nur im Einzelchat und nur für die SL dieser Stufe
+        const einzelAlsSl = chats.filter(
+          (k) =>
+            k.typ === "direkt" && hatRolle(person, k.stufe.id, "stufenleitung"),
+        );
+        const kinder =
+          einzelAlsSl.length === 0
+            ? []
+            : await db
+                .select({
+                  elternId: kindZugang.userId,
+                  stufeId: kind.stufeId,
+                  vorname: kind.vorname,
+                })
+                .from(kind)
+                .innerJoin(kindZugang, eq(kindZugang.kindId, kind.id))
+                .where(
+                  and(
+                    eq(kind.abteilungId, person.abteilungId),
+                    isNull(kind.inaktivSeit),
+                    eq(kindZugang.eigen, false),
+                    inArray(
+                      kind.stufeId,
+                      einzelAlsSl.map((k) => k.stufe.id),
+                    ),
+                    inArray(
+                      kindZugang.userId,
+                      einzelAlsSl.flatMap((k) =>
+                        k.eltern?.id ? [k.eltern.id] : [],
+                      ),
+                    ),
+                  ),
+                )
+                .orderBy(kind.vorname, kind.id);
+        // Das Konto eines Kindes erfährt nichts über andere Familien, auch keine Zahl
+        const gruppenIds = person.kindId
+          ? []
+          : chats.filter((k) => k.typ === "stufe").map((k) => k.id);
+        const familien =
+          gruppenIds.length === 0
+            ? []
+            : await db
+                .select({
+                  chatId: chat.id,
+                  kindId: kind.id,
+                  userId: kindZugang.userId,
+                })
+                .from(chat)
+                .innerJoin(mitglieder, eq(mitglieder.chatId, chat.id))
+                .innerJoin(
+                  kindZugang,
+                  and(
+                    eq(kindZugang.userId, mitglieder.userId),
+                    eq(kindZugang.eigen, false),
+                  ),
+                )
+                .innerJoin(
+                  kind,
+                  and(
+                    eq(kind.id, kindZugang.kindId),
+                    eq(kind.stufeId, chat.stufeId),
+                    eq(kind.abteilungId, person.abteilungId),
+                    isNull(kind.inaktivSeit),
+                  ),
+                )
+                .where(inArray(chat.id, gruppenIds));
+        // Dieselbe Bedingung wie beim Senden (KIND_CHAT_NUR_LESEN): Die App blendet damit das Eingabefeld aus
+        let darfSchreiben = true;
+        if (person.kindId) {
+          const einstellung = await ladeKindKontoEinstellung(
+            db,
+            person.abteilungId,
+          );
+          darfSchreiben =
+            einstellung.erlaubt && einstellung.chat === "schreiben";
+        }
         return c.json({
           chats: chats.map(({ eltern: e, ...k }) => ({
             ...k,
+            darfSchreiben,
+            ...(gruppenIds.includes(k.id) && {
+              familienZahl: zaehleFamilien(
+                familien.filter((f) => f.chatId === k.id),
+              ),
+            }),
+            ...(einzelAlsSl.some((s) => s.id === k.id) && {
+              kinder: kinder
+                .filter((x) => x.elternId === e?.id && x.stufeId === k.stufe.id)
+                .map(({ vorname }) => ({ vorname })),
+            }),
             ungelesen: ungelesen.find((u) => u.chatId === k.id)?.anzahl ?? 0,
-            letzteNachricht: letzteJeChat.get(k.id) ?? null,
+            letzteNachricht: letzteMitBild(letzteJeChat.get(k.id)),
             // Der Join liefert bei Gruppenchats ein Objekt aus null
-            eltern: e && e.id ? e : null,
+            eltern: e && e.id ? mitBild(e) : null,
             stufenleitung: leitung
               .filter((l) => l.stufeId === k.stufe.id)
-              .map(({ id, name, ceviName }) => ({ id, name, ceviName })),
+              .map(({ id, name, ceviName }) => mitBild({ id, name, ceviName })),
           })),
         });
       })
@@ -358,6 +478,7 @@ export function erstelleChatRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
       })
       .post(
         "/:id/nachrichten",
+        idempotenzSchluessel(db),
         eingabe("param", pfadSchema),
         eingabe("json", sendenSchema),
         async (c) => {

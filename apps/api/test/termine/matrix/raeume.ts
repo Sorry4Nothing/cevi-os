@@ -20,6 +20,26 @@ export const ZEILEN: TermineMatrix = {
       fremdeEltern: 200,
     },
   },
+  // #918: Belegte Zeiten ohne Zweck und Namen sehen alle Konten ausser Kinder-Konten (die Matrix hat keines; das 403 steht in test/termine/app-felder.test.ts)
+  "GET /api/v1/raeume/belegt": {
+    erwartet: {
+      abteilungsleitung: 200,
+      adminOhneFaktor: 200,
+      stufenleitungA: 200,
+      stufenleitungB: 200,
+      leitungA: 200,
+      leitungB: 200,
+      leitungAElternB: 200,
+      elternA: 200,
+      elternB: 200,
+      passwortPflicht: 403,
+      deaktiviert: 401,
+      ohneLogin: 401,
+      fremdeAbteilungsleitung: 200,
+      fremdeEltern: 200,
+    },
+    url: () => "/api/v1/raeume/belegt?von=2099-01-01&bis=2099-01-07",
+  },
   // #628: Die Belegung sehen nur Leitende (Abteilungsleitung, Leitung und Stufenleitung einer Stufe); Eltern 403. Wunsch des Nutzers, vom Nutzer zu bestätigen. Die fremde Abteilungsleitung sieht ihre eigene (leere) Belegung. Die Wirkung steht in test/termine/belegung.test.ts
   "GET /api/v1/raeume/belegung": {
     erwartet: {

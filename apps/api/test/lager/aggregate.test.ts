@@ -305,16 +305,11 @@ describe("Rechte", () => {
     fremdeAbteilung: 404,
     ohneLogin: 401,
   };
-  const nurLeitung: Record<LagerPersona, number> = {
-    ...lesen,
-    team: 403,
-    lesen: 403,
-  };
   test.each(LAGER_PERSONAS)("%s: Heute, Meine Woche, Start", async (p) => {
     const l = await neuesLager();
     expect((await heute(l, p)).status).toBe(lesen[p]);
     expect((await woche(l, p)).status).toBe(lesen[p]);
-    expect((await start(l, p)).status).toBe(nurLeitung[p]);
+    expect((await start(l, p)).status).toBe(lesen[p]);
   });
 
   test("ein Lager einer fremden Abteilung ist 404, auch mit der Rolle dort", async () => {
@@ -580,6 +575,161 @@ describe("Start", () => {
   });
 });
 
+describe("Start und Mein Bereich für alle Rollen (#919)", () => {
+  // Ein Zimmer, eine Fahrt und eine Gruppe mit dem Team und einem Kind, eine Packliste, To-dos und eine Umfrage
+  async function bestuecke(l: Lager) {
+    const basis = { lagerId: l.id, lagerSeq: 0 };
+    const team = konten.team.id!;
+    const [kind] = await db
+      .insert(schema.teilnehmer)
+      .values({ ...basis, vorname: "Bereichkind", nachname: "Geheimname" })
+      .returning({ id: schema.teilnehmer.id });
+    const [z] = await db
+      .insert(schema.zimmer)
+      .values({ ...basis, name: "Eiger", art: "zimmer", plaetze: 6 })
+      .returning({ id: schema.zimmer.id });
+    await db.insert(schema.zimmerZuordnung).values([
+      { ...basis, zimmerId: z!.id, personId: team },
+      { ...basis, zimmerId: z!.id, teilnehmerId: kind!.id },
+    ]);
+    const [f] = await db
+      .insert(schema.fahrt)
+      .values({
+        ...basis,
+        richtung: "hin",
+        art: "oev",
+        zeit: "08:00",
+        treffpunkt: "Bahnhof",
+      })
+      .returning({ id: schema.fahrt.id });
+    await db
+      .insert(schema.fahrtMitfahrer)
+      .values({ ...basis, fahrtId: f!.id, richtung: "hin", personId: team });
+    const [g] = await db
+      .insert(schema.gruppe)
+      .values({ ...basis, name: "Wölfe" })
+      .returning({ id: schema.gruppe.id });
+    await db
+      .insert(schema.gruppeZuordnung)
+      .values({ ...basis, gruppeId: g!.id, personId: team });
+    await db.insert(schema.packlistePunkt).values([
+      { ...basis, abschnitt: "Kleider", text: "Regenjacke" },
+      {
+        ...basis,
+        abschnitt: "Intern",
+        text: "Kasse",
+        nurLagerleitung: true,
+      },
+    ]);
+    await db.insert(schema.packlisteEigen).values({
+      lagerId: l.id,
+      personId: team,
+      abschnitt: "Eigenes",
+      text: "Buch",
+      abgehakt: true,
+    });
+    await db.insert(schema.todoPrivat).values([
+      { lagerId: l.id, personId: team, text: "Packen" },
+      { lagerId: l.id, personId: team, text: "Fertig", erledigt: true },
+    ]);
+    const [beitrag] = await db
+      .insert(schema.pinnwandBeitrag)
+      .values({ ...basis, titel: "Lagerlied", text: "Welches?" })
+      .returning({ id: schema.pinnwandBeitrag.id });
+    const [u] = await db
+      .insert(schema.umfrage)
+      .values({ ...basis, beitragId: beitrag!.id })
+      .returning({ id: schema.umfrage.id });
+    const [o] = await db
+      .insert(schema.umfrageOption)
+      .values({ ...basis, umfrageId: u!.id, text: "A", reihenfolge: 0 })
+      .returning({ id: schema.umfrageOption.id });
+    await db.insert(schema.umfrageStimme).values({
+      ...basis,
+      umfrageId: u!.id,
+      optionId: o!.id,
+      personId: team,
+    });
+    return { beitragId: beitrag!.id };
+  }
+
+  test("das Team bekommt den Start mit dem Eigenen, ohne Zahlen aller, ohne Check, nie ein Kind", async () => {
+    const l = await neuesLager();
+    const { beitragId } = await bestuecke(l);
+    const a = await start(l, "team");
+    expect(a.status).toBe(200);
+    expect(a.body.fortschritt.aufgaben).toBeNull();
+    expect(a.body.ueberfaellig).toBeNull();
+    expect(a.body.check).toBeNull();
+    expect(titel(a.body.eigene)).toEqual(["Material", "Ohne Frist", "Wasser"]);
+    expect(a.body).toMatchObject({
+      zimmer: { name: "Eiger", art: "zimmer" },
+      fahrten: [{ richtung: "hin", zeit: "08:00", treffpunkt: "Bahnhof" }],
+      gruppe: { name: "Wölfe" },
+      packliste: { punkte: 2, gepackt: 1 },
+      todos: { offen: 1 },
+      naechsterDienst: { datum: HEUTE, dienst: "Küche", ende: null },
+      // Lagerleitung, Leitung und Team dürfen abstimmen, Lesen nicht
+      umfrage: { beitragId, titel: "Lagerlied", teilnehmende: 1 },
+    });
+    expect(a.body.umfrage.berechtigte).toBe(3);
+    expect(JSON.stringify(a.body)).not.toMatch(/Bereichkind|Geheimname/);
+    expect(
+      antwortVerletzungen("/api/v1/lager/{id}/start", "get", 200, a.body),
+    ).toEqual([]);
+
+    const w = await woche(l, "team");
+    expect(w.body).toMatchObject({
+      zimmer: { name: "Eiger" },
+      gruppe: { name: "Wölfe" },
+      packliste: { punkte: 2, gepackt: 1 },
+      todos: { offen: 1 },
+    });
+    expect(JSON.stringify(w.body)).not.toMatch(/Bereichkind|Geheimname/);
+    // Fremdes bleibt fremd
+    expect((await woche(l, "leitung")).body).toMatchObject({
+      zimmer: null,
+      fahrten: [],
+      gruppe: null,
+      todos: { offen: 0 },
+    });
+  });
+
+  test("ohne das Recht der Quelle ist der Teil null; ohne start.lesen 403", async () => {
+    const l = await neuesLager();
+    await bestuecke(l);
+    await entziehe(l, "team", [
+      "einteilung.lesen",
+      "packliste.lesen",
+      "pinnwand.lesen",
+    ]);
+    expect((await start(l, "team")).body).toMatchObject({
+      zimmer: null,
+      fahrten: null,
+      gruppe: null,
+      packliste: null,
+      naechsterDienst: null,
+      umfrage: null,
+      todos: { offen: 1 },
+    });
+    await entziehe(l, "team", ["start.lesen"]);
+    expect((await start(l, "team")).status).toBe(403);
+  });
+
+  test("Lagerleitung: Check-Stand in Zahlen; Heute nennt Fälliges und To-dos", async () => {
+    const l = await neuesLager();
+    const a = await start(l, "lagerleitung");
+    expect(a.body.check).toMatchObject({
+      stand: "offen",
+      offen: expect.any(Number),
+      hinweise: expect.any(Number),
+    });
+    const h = await heute(l, "leitung");
+    expect(titel(h.body.faellig)).toEqual(["Heutiges"]);
+    expect(h.body.todos).toEqual({ offen: 0 });
+  });
+});
+
 describe("Datenbanklast", () => {
   test("die Zahl der Abfragen hängt nicht von der Datenmenge ab", async () => {
     const l = await neuesLager({ ort: true });
@@ -626,11 +776,11 @@ describe("Datenbanklast", () => {
     for (const pfad of pfade) viele.push(await zaehle(pfad, "lagerleitung"));
 
     expect(viele).toEqual(wenige);
-    // Gemessen: Policy 4 (Sitzung, Konto, Lager mit Rolle, Rechte) plus Heute 9, Meine Woche 4, Start 6
+    // Policy 4 (Sitzung, Konto, Lager mit Rolle, Rechte). Seit #919 dazu: Heute 2 (To-dos, Fälliges), Meine Woche 5 (Mein Bereich), Start 15 (Mein Bereich, Dienst, Umfrage, Lager-Check)
     const [h, w, s] = viele as [number, number, number];
-    expect(h).toBeLessThanOrEqual(13);
-    expect(w).toBeLessThanOrEqual(8);
-    expect(s).toBeLessThanOrEqual(10);
+    expect(h).toBeLessThanOrEqual(16);
+    expect(w).toBeLessThanOrEqual(13);
+    expect(s).toBeLessThanOrEqual(26);
   });
 });
 
@@ -703,7 +853,9 @@ describe("Widget-Stand (#848)", () => {
       tageBisBeginn: 8,
       tageBisEnde: 22,
       eigeneDiensteHeute: 1,
-      eigeneDienste: [{ dienst: "Küche", abschnitt: "Tag", zeit: null }],
+      eigeneDienste: [
+        { dienst: "Küche", abschnitt: "Tag", zeit: null, ende: null },
+      ],
       // Team liest keine Tagesseiten
       wichtigHeute: null,
       wichtigTitel: null,
@@ -837,6 +989,7 @@ describe("Widget-Stand (#848)", () => {
         lagerSeq: 0,
         name: "Morgen",
         zeit: "07:30",
+        ende: "09:00",
         reihenfolge: 0,
       })
       .returning({ id: schema.tagesabschnitt.id });
@@ -868,8 +1021,8 @@ describe("Widget-Stand (#848)", () => {
     expect(body.wichtigTitel).toEqual(["Sonnencreme", "Zweite Zeile zuerst"]);
     expect(body.eigeneDiensteHeute).toBe(2);
     expect(body.eigeneDienste).toEqual([
-      { dienst: "Zmorge", abschnitt: "Morgen", zeit: "07:30" },
-      { dienst: "Küche", abschnitt: "Tag", zeit: null },
+      { dienst: "Zmorge", abschnitt: "Morgen", zeit: "07:30", ende: "09:00" },
+      { dienst: "Küche", abschnitt: "Tag", zeit: null, ende: null },
     ]);
     expect(body.eigeneAufgaben.offen).toBe(5);
     // Gleiche Frist: zuerst die Reihenfolge, dann der Titel ohne Gross- und Kleinschreibung

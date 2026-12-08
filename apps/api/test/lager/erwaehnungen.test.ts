@@ -614,7 +614,9 @@ describe("Liste, erledigt und Als Aufgabe", () => {
       titel: "Packliste",
       erledigt: false,
       aufgabeId: null,
+      autor: { id: konten.lagerleitung.id },
     });
+    expect(liste.body.anzahlOffen).toBe(2);
     // Nur die eigenen: Lesen sieht nur den Beschluss, mit der ersten Zeile als Titel
     const lesen = await anfrage("lesen", "GET", `${L(lagerId)}/erwaehnungen`);
     expect(lesen.body.erwaehnungen).toHaveLength(1);
@@ -657,6 +659,7 @@ describe("Liste, erledigt und Als Aufgabe", () => {
     expect(
       offen.body.erwaehnungen.map((e: { quelleId: string }) => e.quelleId),
     ).toEqual([erste]);
+    expect(offen.body.anzahlOffen).toBe(1);
     expect(
       (await anfrage("team", "GET", `${L(lagerId)}/erwaehnungen?limit=0`))
         .status,
@@ -681,6 +684,65 @@ describe("Liste, erledigt und Als Aufgabe", () => {
       .insert(schema.pinnwandEmpfaenger)
       .values({ lagerId, beitragId: b, rolle: "leitung" });
     expect(await sehen()).toBe(0);
+  });
+
+  test("ein Pinnwand-Beitrag ausserhalb seines Zeitfensters fehlt in Liste, Zahl, «erledigt» und «Als Aufgabe»", async () => {
+    const lagerId = await neuesLager();
+    const id = await beitrag(lagerId, `${marke("team")} ${marke("leitung")}`);
+    await abgleichen("lagerleitung", lagerId, "pinnwand", id);
+    const liste = async (persona: LagerPersona) =>
+      (await anfrage(persona, "GET", `${L(lagerId)}/erwaehnungen`)).body;
+    const eigene = (await liste("team")).erwaehnungen[0].id;
+    const pfad = `${L(lagerId)}/erwaehnungen/${eigene}`;
+
+    for (const fenster of [
+      { sichtbarAb: new Date("2099-01-01T00:00:00Z"), sichtbarBis: null },
+      { sichtbarAb: null, sichtbarBis: new Date("2020-01-01T00:00:00Z") },
+    ]) {
+      await db
+        .update(schema.pinnwandBeitrag)
+        .set(fenster)
+        .where(eq(schema.pinnwandBeitrag.id, id));
+      expect(await liste("team")).toMatchObject({
+        erwaehnungen: [],
+        anzahlOffen: 0,
+      });
+      expect(
+        (await anfrage("team", "PATCH", pfad, { erledigt: true })).status,
+      ).toBe(404);
+      expect(
+        (await anfrage("team", "POST", `${pfad}/als-aufgabe`)).status,
+      ).toBe(404);
+      // Wer die Pinnwand bearbeitet, liest den Beitrag auch ausserhalb
+      expect((await liste("leitung")).anzahlOffen).toBe(1);
+    }
+  });
+
+  test("die Benachrichtigung trägt den Titel, solange die Person den Inhalt lesen darf", async () => {
+    const lagerId = await neuesLager();
+    const id = await beitrag(lagerId, marke("team"));
+    await abgleichen("leitung", lagerId, "pinnwand", id);
+    await db
+      .update(schema.pinnwandBeitrag)
+      .set({ titel: `Elternabend ${"x".repeat(100)}` })
+      .where(eq(schema.pinnwandBeitrag.id, id));
+    const titel = async () =>
+      (await anfrage("team", "GET", `${L(lagerId)}/benachrichtigungen`)).body
+        .eintraege[0].titel;
+    expect(await titel()).toBe(`Elternabend ${"x".repeat(67)}…`);
+
+    // Ausserhalb des Zeitfensters liest das Team den Beitrag nicht mehr
+    await db
+      .update(schema.pinnwandBeitrag)
+      .set({ sichtbarBis: new Date("2020-01-01T00:00:00Z") })
+      .where(eq(schema.pinnwandBeitrag.id, id));
+    expect(await titel()).toBeNull();
+    await db
+      .update(schema.pinnwandBeitrag)
+      .set({ sichtbarBis: null })
+      .where(eq(schema.pinnwandBeitrag.id, id));
+    await setzeRecht(lagerId, "team", "pinnwand.lesen", false);
+    expect(await titel()).toBeNull();
   });
 
   test("erledigt setzen und zurücknehmen, nur an der eigenen Erwähnung", async () => {

@@ -3,7 +3,9 @@ import postgres from "postgres";
 import { afterAll, describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { erstelleApp } from "../src/app.js";
+import { bereichVon } from "../src/bereichsschalter.js";
 import { erstelleDb } from "../src/db/client.js";
+import { ART_IDS } from "../src/lager/benachrichtigung-arten.js";
 import { ladeSeiten } from "../src/seiten.js";
 import { bereiteAuthTestsVor, erstelleTestAuth } from "./hilfen/auth.js";
 import { API_URL } from "./hilfen/datenbank.js";
@@ -29,7 +31,14 @@ const doc = parse(
     "utf8",
   ),
 ) as {
-  paths: Record<string, Record<string, { operationId?: string }>>;
+  paths: Record<
+    string,
+    Record<
+      string,
+      { operationId?: string; responses?: Record<string, unknown> }
+    >
+  >;
+  components: { schemas: { LagerBenachrichtigungsArt: { enum: string[] } } };
 };
 
 // Hono schreibt «:id», OpenAPI «{id}»; Middleware (ALL) gehört nicht in die Beschreibung
@@ -62,6 +71,23 @@ describe("docs/api/openapi.yaml", () => {
     );
     expect(ids.every((id) => typeof id === "string")).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test("jede Operation eines Bereichs weist 423 aus", () => {
+    const ohne = Object.entries(doc.paths)
+      .filter(([pfad]) => bereichVon(pfad) !== null)
+      .flatMap(([pfad, ops]) =>
+        Object.entries(ops)
+          .filter(([m, op]) => METHODEN.includes(m) && !op.responses?.["423"])
+          .map(([m]) => `${m} ${pfad}`),
+      );
+    expect(ohne).toEqual([]);
+  });
+
+  test("LagerBenachrichtigungsArt kennt genau die Arten des Codes", () => {
+    expect(
+      [...doc.components.schemas.LagerBenachrichtigungsArt.enum].sort(),
+    ).toEqual([...ART_IDS].sort());
   });
 
   test("jeder $ref zeigt auf einen vorhandenen Eintrag", () => {

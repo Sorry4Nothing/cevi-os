@@ -30,6 +30,8 @@ const profilSchema = z
     pushAnmeldungen: z.boolean(),
     pushTerminEntscheid: z.boolean(),
     pushRaumEntscheid: z.boolean(),
+    pushRaumAnfrage: z.boolean(),
+    pushLadenBestellung: z.boolean(),
     telefon: telefonSchema,
   })
   .partial()
@@ -57,6 +59,8 @@ export function erstelleIchRouten({ db }: { db: Db }) {
             pushAnmeldungen: user.pushAnmeldungen,
             pushTerminEntscheid: user.pushTerminEntscheid,
             pushRaumEntscheid: user.pushRaumEntscheid,
+            pushRaumAnfrage: user.pushRaumAnfrage,
+            pushLadenBestellung: user.pushLadenBestellung,
             bildUrl,
           })
           .from(user)

@@ -31,6 +31,8 @@ import {
   STATUS,
   WECHSEL,
 } from "../../laden/laden.js";
+import { pushBestellungBereit } from "../../laden/push.js";
+import type { Fcm } from "../../push.js";
 import type { Person } from "../../rechte.js";
 import { verlangeEines } from "../../rechtemodell/tuer.js";
 import { meldeWebsiteEreignis } from "../../website/ereignisse.js";
@@ -83,7 +85,7 @@ const ladeEinenArtikel = async (db: Db, abteilungId: string, id: string) =>
       )
   )[0];
 
-export function erstelleAdminLadenRouten({ db }: { db: Db }) {
+export function erstelleAdminLadenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
   const geaendert = (abteilungId: string) =>
     meldeWebsiteEreignis({ art: "laden_geaendert", abteilungId });
 
@@ -353,7 +355,10 @@ export function erstelleAdminLadenRouten({ db }: { db: Db }) {
           const { id } = c.req.valid("param");
           const { status } = c.req.valid("json");
           const [ziel] = await db
-            .select({ status: ladenBestellung.status })
+            .select({
+              status: ladenBestellung.status,
+              userId: ladenBestellung.userId,
+            })
             .from(ladenBestellung)
             .where(
               and(
@@ -396,6 +401,16 @@ export function erstelleAdminLadenRouten({ db }: { db: Db }) {
             return true;
           });
           if (!ok) return c.json(STATUS_UNGUELTIG, 409);
+          if (status === "bereit") {
+            await pushBestellungBereit(
+              { db, fcm, c },
+              {
+                abteilungId: person.abteilungId,
+                bestellungId: id,
+                userId: ziel.userId,
+              },
+            );
+          }
           return c.json({ id, status });
         },
       )

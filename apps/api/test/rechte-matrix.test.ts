@@ -112,6 +112,8 @@ interface Zeile {
   kopf?: (persona: Persona) => Record<string, string>;
   // Das Objekt ist öffentlich: Eine Person aus der Demo-Abteilung ist dort ein Besucher wie jeder andere und sieht es (Bedrohung 9 gilt nur für geschützte Objekte)
   oeffentlich?: true;
+  // Zugang mit dem Geräteschlüssel eines Koffers (#932): Keine Sitzung öffnet die Route, auch nicht für die eigene Abteilung
+  geraet?: true;
   // Für Zeilen, die die Sitzungen der geteilten Personas beenden würden
   frischePersonas?: true;
   // Pflicht für jede Route mit Pfad-Parameter: ein Objekt der Testabteilung
@@ -385,6 +387,14 @@ const MATRIX: Record<string, Zeile> = {
       integrityToken: "x",
     }),
     erwartet: alle(404),
+  },
+  // Outpost-Koffer (#932): nur mit Geräteschlüssel; jede Persona bekommt 401. Wirkung, Felder und Abteilungsgrenze in test/koffer.test.ts
+  "GET /api/v1/koffer/personen": { erwartet: alle(401) },
+  "GET /api/v1/koffer/lager": { erwartet: alle(401) },
+  "GET /api/v1/koffer/lager/:id/mitglieder": {
+    geraet: true,
+    url: (welt) => `/api/v1/koffer/lager/${welt.testabteilungId}/mitglieder`,
+    erwartet: alle(401),
   },
   "POST /api/auth/sign-out": {
     // Auch ohne oder mit abgelaufener Sitzung 200: better-auth räumt nur das Cookie weg
@@ -2614,6 +2624,15 @@ const MATRIX: Record<string, Zeile> = {
     },
   },
   // Ungelesene Nachrichten (#847): nur Zahlen, aus den Chats, in denen die Person Mitglied ist; ohne Chat eine leere Liste. Details in test/chat-ungelesen.test.ts
+  // Sammelroute «Was ist neu» (#915): jede angemeldete Person bekommt die eigenen Zahlen; welche Teile fehlen, prüft test/neuigkeiten.test.ts
+  "GET /api/v1/neuigkeiten": {
+    erwartet: {
+      ...alle(200),
+      mussPasswortAendern: 403,
+      deaktiviert: 401,
+      ohneLogin: 401,
+    },
+  },
   "GET /api/v1/chats/ungelesen": {
     erwartet: {
       ...alle(200),
@@ -3271,6 +3290,8 @@ const MIDDLEWARE = new Set([
   "ALL /api/v1/*",
   "ALL /api/v1/admin/*",
   "ALL /api/v1/app/nachweis/*",
+  // Der Zugang mit Geräteschlüssel und das 404 für unbekannte Pfade (#932)
+  "ALL /api/v1/koffer/*",
   "ALL /api/v1/medien/*",
   "ALL /api/v1/redaktion/*",
 ]);
@@ -3323,7 +3344,7 @@ describe("Vollständigkeit", () => {
     for (const [schluessel, zeile] of Object.entries(MATRIX)) {
       if (!schluessel.includes(":")) continue;
       expect(zeile.url ?? zeile.urlJeAnfrage, schluessel).toBeDefined();
-      if (zeile.oeffentlich) continue;
+      if (zeile.oeffentlich || zeile.geraet) continue;
       expect(zeile.erwartet.demoAdmin, schluessel).toBe(404);
       expect(zeile.erwartet.demoEltern, schluessel).toBe(404);
     }

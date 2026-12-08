@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, ilike } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { lager, lagerDatei } from "../db/schema.js";
+import { idempotenz, lager, lagerDatei } from "../db/schema.js";
 import { dateiVerweisTabellen } from "./datei-verweise.js";
 import type { LagerStatus } from "./rechte-katalog.js";
 
@@ -20,6 +20,10 @@ export async function loescheLager(tx: Tx, lagerId: string) {
     .delete(lagerDatei)
     .where(eq(lagerDatei.lagerId, lagerId))
     .returning({ id: lagerDatei.id });
+  // Gemerkte Antworten (idempotenz.ts) tragen Inhalte des Lagers und hängen nur über den Pfad an ihm
+  await tx
+    .delete(idempotenz)
+    .where(ilike(idempotenz.route, `POST /api/v1/lager/${lagerId}/%`));
   await tx.delete(lager).where(eq(lager.id, lagerId));
   return dateien.length;
 }

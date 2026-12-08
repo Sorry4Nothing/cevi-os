@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { istAbteilungsleitungSql } from "../admins.js";
+import { bildUrlImLager } from "../bild.js";
 import type { Db } from "../db/client.js";
 import {
   aufgabe,
@@ -27,7 +28,7 @@ import { LagerAntwortFehler, type Tx } from "./sync.js";
 import { holeLagerTabelle } from "./tabellen.js";
 // Die Tabellen von Höck, Pinnwand und Protokoll melden sich beim Laden ihres Moduls im Register an; die Sichtbarkeit lesen wir von dort
 import "./hoecks.js";
-import "./pinnwand.js";
+import { lesbareBeitraege } from "./pinnwand.js";
 import "./protokolle.js";
 
 // Erwähnungen im Lager (#380). Ein Inhalt von Cevi OS (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) nennt eine Person mit der Marke «@{person:<id>}», die die App beim Auswählen einfügt. Der Server liest nur diese Marken und rät nie einen Namen. Protokolle liegen im SharePoint (#379): Ihren Text kennt Cevi OS nicht, sie haben keine Erwähnungen.
@@ -296,6 +297,7 @@ export async function gleicheErwaehnungenAb(
               quelleTyp: typ,
               quelleId,
               personId,
+              erstelltVon: zugriff.personId,
             })),
           )
           .onConflictDoNothing()
@@ -331,9 +333,65 @@ export type ErwaehnungAnsicht = {
   erledigt: boolean;
   aufgabeId: string | null;
   erstelltAm: Date;
+  // Wer erwähnt hat (#919); null bei Erwähnungen von früher und gelöschten Konten
+  autor: {
+    id: string;
+    name: string;
+    ceviName: string | null;
+    bildUrl: string | null;
+  } | null;
 };
 
-// Die eigenen Erwähnungen, neueste zuerst. Je Seite eine Abfrage für die Zeilen und je vorkommender Inhaltsart zwei (Inhalte, Sichtbarkeit): höchstens neun. Was gelöscht ist oder die Person nicht mehr sehen darf, fehlt (die Seite kann deshalb kürzer sein als das Limit; «naechster» zeigt, ob es weitergeht)
+// Titel der Inhalte, die die Person jetzt lesen darf (Recht, Zeilenfilter, bei der Pinnwand auch das Zeitfenster): Was gelöscht oder nicht lesbar ist, fehlt. Die eine Stelle dafür: Liste, Zahl der offenen und Benachrichtigungen. Je vorkommender Inhaltsart zwei Abfragen (Sichtbarkeit, Inhalte), bei der Pinnwand drei
+export async function titelDerInhalte(
+  db: Db,
+  zugriff: LagerZugriff,
+  zeilen: readonly { quelleTyp: ErwaehnungQuelle; quelleId: string }[],
+) {
+  const jeTyp = new Map<ErwaehnungQuelle, string[]>();
+  for (const z of zeilen) {
+    jeTyp.set(z.quelleTyp, [...(jeTyp.get(z.quelleTyp) ?? []), z.quelleId]);
+  }
+  const titel = new Map<string, string>();
+  for (const [typ, ids] of jeTyp) {
+    let sichtbar = await sichtbareIds(db, zugriff, typ, ids);
+    if (sichtbar.size === 0) continue;
+    // Der Zeilenfilter des Änderungsfeeds kennt das Zeitfenster nicht
+    if (typ === "pinnwand") {
+      sichtbar = await lesbareBeitraege(db, zugriff, [...sichtbar]);
+    }
+    for (const q of await QUELLEN[typ].laden(db, zugriff.lager.id, [
+      ...sichtbar,
+    ])) {
+      titel.set(q.id, q.titel);
+    }
+  }
+  return titel;
+}
+
+// Zahl der offenen Erwähnungen, wie die Liste sie zeigt (Eintrag in «Mehr», #919)
+export async function zaehleOffene(db: Db, zugriff: LagerZugriff) {
+  const zeilen = await db
+    .select({
+      quelleTyp: erwaehnung.quelleTyp,
+      quelleId: erwaehnung.quelleId,
+    })
+    .from(erwaehnung)
+    .where(
+      and(
+        eq(erwaehnung.lagerId, zugriff.lager.id),
+        eq(erwaehnung.personId, zugriff.personId),
+        isNull(erwaehnung.erledigtAm),
+      ),
+    )
+    // shortcut: zählt höchstens die 500 neuesten; darüber hinaus eine Zählung in SQL je Inhaltsart
+    .orderBy(desc(erwaehnung.id))
+    .limit(500);
+  const titel = await titelDerInhalte(db, zugriff, zeilen);
+  return zeilen.filter((z) => titel.has(z.quelleId)).length;
+}
+
+// Die eigenen Erwähnungen, neueste zuerst. Je Seite eine Abfrage für die Zeilen und je vorkommender Inhaltsart zwei (Inhalte, Sichtbarkeit), bei der Pinnwand drei: höchstens zehn. Was gelöscht ist oder die Person nicht mehr sehen darf, fehlt (die Seite kann deshalb kürzer sein als das Limit; «naechster» zeigt, ob es weitergeht)
 export async function ladeErwaehnungen(
   db: Db,
   zugriff: LagerZugriff,
@@ -341,8 +399,14 @@ export async function ladeErwaehnungen(
 ) {
   const limit = p.limit ?? 50;
   const zeilen = await db
-    .select()
+    .select({
+      zeile: erwaehnung,
+      name: user.name,
+      ceviName: user.ceviName,
+      bildUrl: bildUrlImLager(sql`${user.id}`, zugriff.lager.id),
+    })
     .from(erwaehnung)
+    .leftJoin(user, eq(user.id, erwaehnung.erstelltVon))
     .where(
       and(
         eq(erwaehnung.lagerId, zugriff.lager.id),
@@ -356,38 +420,34 @@ export async function ladeErwaehnungen(
     .limit(limit + 1);
   const seite = zeilen.slice(0, limit);
 
-  const jeTyp = new Map<ErwaehnungQuelle, string[]>();
-  for (const z of seite) {
-    jeTyp.set(z.quelleTyp, [...(jeTyp.get(z.quelleTyp) ?? []), z.quelleId]);
-  }
-  const titel = new Map<string, string>();
-  for (const [typ, ids] of jeTyp) {
-    const sichtbar = await sichtbareIds(db, zugriff, typ, ids);
-    if (sichtbar.size === 0) continue;
-    for (const q of await QUELLEN[typ].laden(db, zugriff.lager.id, [
-      ...sichtbar,
-    ])) {
-      titel.set(q.id, q.titel);
-    }
-  }
-  const eintraege: ErwaehnungAnsicht[] = seite.flatMap((z) =>
-    titel.has(z.quelleId)
-      ? [
-          {
-            id: z.id,
-            quelleTyp: z.quelleTyp,
-            quelleId: z.quelleId,
-            titel: titel.get(z.quelleId)!,
-            erledigt: z.erledigtAm !== null,
-            aufgabeId: z.aufgabeId,
-            erstelltAm: z.erstelltAm,
-          },
-        ]
-      : [],
+  const titel = await titelDerInhalte(
+    db,
+    zugriff,
+    seite.map((s) => s.zeile),
+  );
+  const eintraege: ErwaehnungAnsicht[] = seite.flatMap(
+    ({ zeile: z, name, ceviName, bildUrl }) =>
+      titel.has(z.quelleId)
+        ? [
+            {
+              id: z.id,
+              quelleTyp: z.quelleTyp,
+              quelleId: z.quelleId,
+              titel: titel.get(z.quelleId)!,
+              erledigt: z.erledigtAm !== null,
+              aufgabeId: z.aufgabeId,
+              erstelltAm: z.erstelltAm,
+              autor:
+                z.erstelltVon && name !== null
+                  ? { id: z.erstelltVon, name, ceviName, bildUrl }
+                  : null,
+            },
+          ]
+        : [],
   );
   return {
     eintraege,
-    naechster: zeilen.length > limit ? seite[seite.length - 1]!.id : null,
+    naechster: zeilen.length > limit ? seite[seite.length - 1]!.zeile.id : null,
   };
 }
 

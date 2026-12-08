@@ -33,6 +33,7 @@ const katalog = <K extends string>(eintraege: Record<K, Eintrag>) => eintraege;
 
 // Nicht im Katalog, weil fest: Lager-Stammdaten, Mitglieder und Rechte verwalten (Lagerleitung und Abteilungsleitung); eigene To-dos, Benachrichtigungen und Einstellungen (jede Rolle); Suche, Aggregate und Ausdrucke (folgen den Rechten der Daten); einen Papierkorb und Revisionen gibt es nicht (#427)
 export const RECHTE_KATALOG = katalog({
+  "start.lesen": e("Start des Lagers lesen", "leitung", "team", "lesen"),
   "ressorts.lesen": e("Ressorts, Links und Notizen lesen", "leitung", "lesen"),
   "ressorts.bearbeiten": e("Ressorts, Links und Notizen ändern"),
   "aufgaben.lesen_alle": e("Alle Aufgaben lesen", "leitung", "lesen"),

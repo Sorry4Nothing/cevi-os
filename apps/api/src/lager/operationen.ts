@@ -74,6 +74,9 @@ export type OperationsErgebnis =
       message: string;
       aktuell?: unknown;
       abweichend?: unknown;
+      geaendertVon?: unknown;
+      geaendertAm?: unknown;
+      anzeige?: unknown;
     }
   | { status: "abgelehnt"; code: string; message: string };
 
@@ -138,14 +141,13 @@ async function fuehreAus(
     });
   } catch (fehler) {
     if (fehler instanceof LagerAntwortFehler) {
-      const { code, message, aktuell, abweichend } = fehler.body;
-      return fehler.body.code === "VERSION_KONFLIKT"
+      const { code, message, ...stand } = fehler.body;
+      return code === "VERSION_KONFLIKT"
         ? {
             status: "konflikt",
-            code: String(code),
+            code,
             message: String(message),
-            aktuell,
-            abweichend,
+            ...stand,
           }
         : abgelehnt(String(code), String(message));
     }

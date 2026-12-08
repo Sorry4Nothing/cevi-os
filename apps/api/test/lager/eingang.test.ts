@@ -868,6 +868,9 @@ describe("Bearbeiten, Zuordnen, Löschen", () => {
       code: "VERSION_KONFLIKT",
       aktuell: { id: e.id, version: 2, status: "in_arbeit" },
       abweichend: ["status"],
+      geaendertVon: null,
+      geaendertAm: null,
+      anzeige: { status: "In Arbeit" },
     });
     const roh = JSON.stringify(k.body);
     expect(roh).not.toContain("personId");

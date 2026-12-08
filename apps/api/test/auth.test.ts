@@ -289,6 +289,8 @@ describe("Zusatzfelder mit input: false", () => {
     pushAnmeldungen: true,
     pushTerminEntscheid: true,
     pushRaumEntscheid: true,
+    pushRaumAnfrage: true,
+    pushLadenBestellung: true,
     datenschutzGelesenAm: new Date(Date.now() - 3_600_000),
   };
 
@@ -313,6 +315,8 @@ describe("Zusatzfelder mit input: false", () => {
     ["pushAnmeldungen", true],
     ["pushTerminEntscheid", true],
     ["pushRaumEntscheid", true],
+    ["pushRaumAnfrage", true],
+    ["pushLadenBestellung", true],
     ["datenschutzGelesenAm", new Date().toISOString()],
   ])(
     "update-user mit %s liefert 400 FIELD_NOT_ALLOWED, direkt über auth.handler und über auth.api.updateUser",
@@ -359,6 +363,8 @@ describe("Zusatzfelder mit input: false", () => {
       pushAnmeldungen: false,
       pushTerminEntscheid: false,
       pushRaumEntscheid: false,
+      pushRaumAnfrage: false,
+      pushLadenBestellung: false,
       datenschutzGelesenAm: null,
     };
 

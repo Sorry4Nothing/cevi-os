@@ -737,6 +737,17 @@ describe("Treffer, Tippfehler und Grenzen", () => {
   });
 });
 
+describe("«Meintest du» (#921)", () => {
+  test("Der Vorschlag stammt nur aus Treffern, die die Person lesen darf", async () => {
+    const leitungsKonto = await suche(konten.leitung, "Metzgar");
+    expect(leitungsKonto.body).toEqual({ treffer: [], meintest: null });
+    const a = await suche(konten.lagerleitung, "Metzgar");
+    expect(a.body.meintest).toBe("Metzger");
+    const richtig = await suche(konten.lagerleitung, "Metzger");
+    expect(richtig.body.meintest).toBeNull();
+  });
+});
+
 describe("Audit, Datenbanklast, Index", () => {
   test("Treffer aus dem Adressbuch erzeugen einen Audit-Eintrag nur mit Anzahl, andere Suchen keinen", async () => {
     const zaehle = async () =>
@@ -780,7 +791,7 @@ describe("Audit, Datenbanklast, Index", () => {
     };
     const zugriff = (await ladeLagerZugriff(eigene, person, lagerId))!;
     abfragen.length = 0;
-    const t = await sucheImLager(eigene, zugriff, M);
+    const { treffer: t } = await sucheImLager(eigene, zugriff, M);
     expect(t.length).toBe(LAGERLEITUNG.length);
     const select = abfragen.filter((q) => /union all/i.test(q));
     expect(select).toHaveLength(1);

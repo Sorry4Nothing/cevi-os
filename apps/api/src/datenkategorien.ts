@@ -127,7 +127,7 @@ export const KATEGORIEN = {
   laedeli: {
     titel: "Bestellungen im Lädeli",
     zweck:
-      "Angemeldete Personen bestellen im Lädeli der Abteilung Artikel, zum Beispiel Kleider und Abzeichen. Gespeichert ist, wer bestellt hat, was (Artikel, Variante, Menge, Preis zum Zeitpunkt der Bestellung), die gewählte Übergabe, die Summe und der Stand. Die Abteilungsleitung sieht die Bestellungen mit dem Namen der Person und setzt den Stand; die bestellende Person sieht ihre eigenen und kann eine offene stornieren. Cevi OS wickelt keine Zahlung ab und speichert keine Zahlungsdaten und keine Lieferadresse: Bezahlt wird bei der Übergabe. Der Warenkorb entsteht erst nach der Anmeldung und liegt bis zum Absenden nur im Browser der Person.",
+      "Angemeldete Personen bestellen im Lädeli der Abteilung Artikel, zum Beispiel Kleider und Abzeichen. Gespeichert ist, wer bestellt hat, was (Artikel, Variante, Menge, Preis zum Zeitpunkt der Bestellung), die gewählte Übergabe, die Summe, der Stand und eine freiwillige Bemerkung zur Bestellung (bitte keine Angaben zur Gesundheit). Wird die Bestellung als bereit gemeldet, geht ein Push ohne Angaben zum Inhalt an die bestellende Person; sie kann ihn abschalten. Die Abteilungsleitung sieht die Bestellungen mit dem Namen der Person und setzt den Stand; die bestellende Person sieht ihre eigenen und kann eine offene stornieren. Cevi OS wickelt keine Zahlung ab und speichert keine Zahlungsdaten und keine Lieferadresse: Bezahlt wird bei der Übergabe. Der Warenkorb entsteht erst nach der Anmeldung und liegt bis zum Absenden nur im Browser der Person.",
     frist:
       "180 Tage nachdem die Bestellung übergeben oder storniert ist; eine Bestellung, die nie abgeschlossen wurde, ein Jahr nach der letzten Änderung. Mit dem Konto der bestellenden Person früher. Auf Anfrage löscht die Leitung Daten.",
     apple: ["Purchases: Purchase History"],
@@ -205,7 +205,7 @@ export const KATEGORIEN = {
   lager: {
     titel: "Lager und Lagermitglieder",
     zweck:
-      "Die Abteilungsleitung legt Lager an und legt fest, wer im Lager mitarbeitet und mit welcher Rolle (Lagerleitung, Leitung, Team oder Lesen). Die Rolle bestimmt, was eine Person im Lager sehen und ändern darf. Die Lagerleitung und die Abteilungsleitung stellen ein, welche Rechte Leitung, Team und Lesen im Lager haben. Die Ressorts gliedern die Arbeit im Lager: Jedes hat eine Leitung und eine Stellvertretung, dazu Links und Notizen. Die Aufgaben halten fest, was im Lager zu tun ist, mit Status, Frist, Ressort, einer verantwortlichen Person und deren Unterstützung. Checkliste, Links und Stichworte halten Teilschritte, Unterlagen und Schlagwörter der Aufgabe fest; eine wiederkehrende Aufgabe legt beim Erledigen die nächste an. Die Einkaufsliste hält fest, was fürs Lager eingekauft wird und wer es einkauft.",
+      "Die Abteilungsleitung legt Lager an und legt fest, wer im Lager mitarbeitet und mit welcher Rolle (Lagerleitung, Leitung, Team oder Lesen). Die Rolle bestimmt, was eine Person im Lager sehen und ändern darf. Zusätzlich lässt sich eine Person als Lagersanität eines Lagers bezeichnen. Diese Angabe gibt in Cevi OS kein Recht; sie sagt dem Outpost-Koffer, dem Offline-Gerät der Abteilung fürs Lager, wer dort die Gesundheitsdaten sehen darf, die nur auf dem Koffer liegen. Der Koffer holt aus Cevi OS die Kennung, den Namen und den Cevi-Namen der Konten der Abteilung und der Entwickler (nie von Kindern, gesperrten oder deaktivierten Konten), dazu die Lager im Entwurf oder aktiv und deren Mitglieder mit Rolle. Die Lagerleitung und die Abteilungsleitung stellen ein, welche Rechte Leitung, Team und Lesen im Lager haben. Die Ressorts gliedern die Arbeit im Lager: Jedes hat eine Leitung und eine Stellvertretung, dazu Links und Notizen. Die Aufgaben halten fest, was im Lager zu tun ist, mit Status, Frist, Ressort, einer verantwortlichen Person und deren Unterstützung. Checkliste, Links und Stichworte halten Teilschritte, Unterlagen und Schlagwörter der Aufgabe fest; eine wiederkehrende Aufgabe legt beim Erledigen die nächste an. Die Einkaufsliste hält fest, was fürs Lager eingekauft wird und wer es einkauft.",
     frist: `Bis die Leitung die Mitgliedschaft entfernt oder das Konto gelöscht wird. ${AUF_ANFRAGE}`,
     apple: ["Other Data"],
     google: ["Personal info: Other info"],
@@ -304,7 +304,7 @@ export const KATEGORIEN = {
   lagerErwaehnungen: {
     titel: "Erwähnungen im Lager",
     zweck:
-      "Wer in einem Inhalt des Lagers (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) erwähnt wird, soll es merken: Cevi OS benachrichtigt die Person, und sie kann die Erwähnung als erledigt markieren oder daraus eine Aufgabe machen. Die Erwähnung speichert nur, wer in welchem Inhalt erwähnt wurde, nie den Text; sie sieht nur die erwähnte Person.",
+      "Wer in einem Inhalt des Lagers (Aufgabe, Traktandum, Pinnwand-Beitrag, Beschluss) erwähnt wird, soll es merken: Cevi OS benachrichtigt die Person, und sie kann die Erwähnung als erledigt markieren oder daraus eine Aufgabe machen. Die Erwähnung speichert nur, wer in welchem Inhalt von wem erwähnt wurde, nie den Text; sie sieht nur die erwähnte Person.",
     frist: `Bis die Marke aus dem Inhalt entfällt (ausser es ist daraus eine Aufgabe entstanden), die Person das Lager verlässt oder das Lager gelöscht wird. ${AUF_ANFRAGE}`,
     apple: [],
     google: [],
@@ -524,6 +524,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "programm_id",
       "art",
       "anmeldung_offen",
+      "anmeldung_ab",
       "frist",
       "sichtbarkeit",
       "sichtbarkeit_tags",
@@ -574,7 +575,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   chat_status: { chat: ["chat_id", "user_id", "gelesen_bis"] },
-  // Idempotenz-Schlüssel (#873): die erste Antwort einer Direktanlage, damit eine Wiederholung nichts doppelt anlegt. Sie kann den angelegten Inhalt tragen (Text eines Beitrags oder To-dos), grössere Antworten nur ihre ID; nach 24 Stunden gelöscht, mit dem Konto sofort
+  // Idempotenz-Schlüssel (#873): die erste Antwort einer Direktanlage, damit eine Wiederholung nichts doppelt anlegt. Sie kann den angelegten Inhalt tragen (Text eines Beitrags oder To-dos, Name und Telefon eines Kontakts oder Teilnehmenden), grössere Antworten nur ihre ID, der Import nur die Anzahl; nach 24 Stunden gelöscht, mit dem Konto oder dem Lager sofort
   idempotenz: {
     technik: [
       "person_id",
@@ -758,6 +759,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "uebergabehinweis",
       "bedingungen",
       "geschlossen_text",
+      "uebergabe_details",
     ],
   },
   laden_bestellung: {
@@ -771,6 +773,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "erstellt_am",
       "geaendert_am",
       "abgeschlossen_am",
+      "bemerkung",
     ],
   },
   formular_antwort: {
@@ -914,6 +917,17 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   rate_limit: { technik: ["id", "key", "count", "last_request"] },
+  koffer_schluessel: {
+    technik: [
+      "id",
+      "abteilung_id",
+      "name",
+      "schluessel_hash",
+      "erstellt_am",
+      "ablauf_am",
+      "widerrufen_am",
+    ],
+  },
   // Seit Migration 0035 (#332) sind «rolle» und «stufe» Sichten auf person_tag und tag; die Daten stehen dort, die Einträge bleiben für die Spalten, die die Sichten den Routen zeigen
   rolle: {
     rollen: ["user_id", "stufe_id", "typ", "prioritaet", "erstellt_am"],
@@ -1000,7 +1014,14 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     lager: ["lager_id", "person_id", "client_op_id", "ergebnis", "erstellt_am"],
   },
   lager_mitglied: {
-    lager: ["lager_id", "person_id", "rolle", "ressort_id", "erstellt_am"],
+    lager: [
+      "lager_id",
+      "person_id",
+      "rolle",
+      "ressort_id",
+      "sanitaet",
+      "erstellt_am",
+    ],
   },
   lager_rolle_recht: { lager: ["lager_id", "rolle", "recht", "erlaubt"] },
   lager_datei: {
@@ -1140,7 +1161,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
     ],
   },
   tagesabschnitt: {
-    lager: [...LAGER_BASIS_SPALTEN, "name", "zeit", "reihenfolge"],
+    lager: [...LAGER_BASIS_SPALTEN, "name", "zeit", "ende", "reihenfolge"],
   },
   // Details einer Aufgabe (#373): Checkpunkte mit der Person, die abgehakt hat, Links und Stichworte
   aufgabe_checkpunkt: {
@@ -1546,6 +1567,7 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "person_id",
       "erledigt_am",
       "aufgabe_id",
+      "erstellt_von",
       "erstellt_am",
     ],
   },
@@ -1703,6 +1725,8 @@ export const SPALTEN: Record<string, Partial<Record<KategorieId, string[]>>> = {
       "push_anmeldungen",
       "push_termin_entscheid",
       "push_raum_entscheid",
+      "push_raum_anfrage",
+      "push_laden_bestellung",
     ],
   },
   verification: {

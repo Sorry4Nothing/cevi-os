@@ -475,6 +475,7 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
         "name",
         "personId",
         "rolle",
+        "sanitaet",
       ]);
     }
     expect(text).not.toMatch(/passw|hash|secret|token|mail|username|cookie/i);

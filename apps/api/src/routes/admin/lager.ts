@@ -69,7 +69,13 @@ const aendernSchema = z.strictObject({
 });
 // Die Bestätigung: der Titel des Lagers, wie er gespeichert ist
 const loeschenSchema = z.strictObject({ titel });
-const mitgliedSchema = z.strictObject({ rolle: z.enum(LAGER_ROLLEN) });
+// «rolle» darf nur bei einem bestehenden Mitglied fehlen; ohne «sanitaet» bleibt die Angabe, wie sie ist
+const mitgliedSchema = z
+  .strictObject({
+    rolle: z.enum(LAGER_ROLLEN).optional(),
+    sanitaet: z.boolean().optional(),
+  })
+  .refine((m) => m.rolle !== undefined || m.sanitaet !== undefined);
 const pfad = () => z.strictObject({ id: z.uuid() });
 const pfadPerson = () => z.strictObject({ id: z.uuid(), personId: z.uuid() });
 
@@ -176,7 +182,10 @@ export function erstelleAdminLagerRouten({
   const mitgliedZeile = async (d: Db | Tx, lagerId: string, personId: string) =>
     (
       await d
-        .select({ rolle: lagerMitglied.rolle })
+        .select({
+          rolle: lagerMitglied.rolle,
+          sanitaet: lagerMitglied.sanitaet,
+        })
         .from(lagerMitglied)
         .where(
           and(
@@ -412,6 +421,7 @@ export function erstelleAdminLagerRouten({
           ceviName: user.ceviName,
           bildUrl,
           rolle: lagerMitglied.rolle,
+          sanitaet: lagerMitglied.sanitaet,
         })
         .from(lagerMitglied)
         .innerJoin(user, eq(user.id, lagerMitglied.personId))
@@ -427,7 +437,7 @@ export function erstelleAdminLagerRouten({
       async (c) => {
         const person = c.get("person");
         const { id, personId } = c.req.valid("param");
-        const { rolle } = c.req.valid("json");
+        const { rolle: wunsch, sanitaet: sani } = c.req.valid("json");
         try {
           await db.transaction(async (tx) => {
             const ziel = await ladeLager(
@@ -451,6 +461,9 @@ export function erstelleAdminLagerRouten({
               );
             if (!konto) throw new HTTPException(404);
             const vorher = await mitgliedZeile(tx, id, personId);
+            const rolle = wunsch ?? vorher?.rolle;
+            if (!rolle) throw new HTTPException(400);
+            const sanitaet = sani ?? vorher?.sanitaet ?? false;
             // Ein aktives Lager behält seine Lagerleitung; die Sperre auf dem Lager macht die Zählung zuverlässig
             if (
               ziel.status === "aktiv" &&
@@ -462,10 +475,10 @@ export function erstelleAdminLagerRouten({
             }
             await tx
               .insert(lagerMitglied)
-              .values({ lagerId: id, personId, rolle })
+              .values({ lagerId: id, personId, rolle, sanitaet })
               .onConflictDoUpdate({
                 target: [lagerMitglied.lagerId, lagerMitglied.personId],
-                set: { rolle },
+                set: { rolle, sanitaet },
               });
             await tx.insert(auditLog).values({
               abteilungId: person.abteilungId,
@@ -473,7 +486,13 @@ export function erstelleAdminLagerRouten({
               aktion: "mitglied_gesetzt",
               zielTyp: "lager",
               zielId: id,
-              details: { personId, rolle, vorher: vorher?.rolle ?? null },
+              details: {
+                personId,
+                rolle,
+                vorher: vorher?.rolle ?? null,
+                // Nur wenn sie sich ändert
+                ...(sanitaet !== (vorher?.sanitaet ?? false) && { sanitaet }),
+              },
             });
           });
         } catch (fehler) {

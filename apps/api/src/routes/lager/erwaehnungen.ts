@@ -14,6 +14,7 @@ import {
   schreibRecht,
   SCHREIB_RECHTE,
   setzeErledigt,
+  zaehleOffene,
 } from "../../lager/erwaehnungen.js";
 import { darf, lagerZugriff, type LagerEnv } from "../../lager/policy.js";
 import type { Fcm } from "../../push.js";
@@ -52,12 +53,11 @@ export function erstelleErwaehnungenRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
         eingabe("param", lagerPfad),
         eingabe("query", erwaehnungenAbfrage),
         async (c) => {
-          const { eintraege, naechster } = await ladeErwaehnungen(
-            db,
-            c.get("lager"),
-            c.req.valid("query"),
-          );
-          return c.json({ erwaehnungen: eintraege, naechster });
+          const [{ eintraege, naechster }, anzahlOffen] = await Promise.all([
+            ladeErwaehnungen(db, c.get("lager"), c.req.valid("query")),
+            zaehleOffene(db, c.get("lager")),
+          ]);
+          return c.json({ erwaehnungen: eintraege, naechster, anzahlOffen });
         },
       )
       .put(
