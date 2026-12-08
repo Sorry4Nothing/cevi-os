@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -29,7 +27,6 @@ const lesen = (erfolg: number) => {
     {
       ...nichtMitglied,
       leitung: erfolg,
-      lesen: erfolg,
       abteilungsleitung: erfolg,
       lagerleitung: erfolg,
     },

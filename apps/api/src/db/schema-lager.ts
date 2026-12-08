@@ -125,7 +125,7 @@ export const lagerMitglied = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     rolle: text("rolle", {
-      enum: ["lagerleitung", "leitung", "team", "lesen"],
+      enum: ["lagerleitung", "leitung"],
     }).notNull(),
     // Das Ressort der Person (#371); die API setzt es noch nicht (offen). Der Fremdschlüssel nimmt das Lager mit, damit es kein Ressort eines anderen Lagers sein kann
     ressortId: uuid("ressort_id"),
@@ -146,7 +146,7 @@ export const lagerMitglied = pgTable(
     }).onDelete("set null"),
     check(
       "lager_mitglied_rolle_check",
-      sql`${t.rolle} in ('lagerleitung', 'leitung', 'team', 'lesen')`,
+      sql`${t.rolle} in ('lagerleitung', 'leitung')`,
     ),
   ],
 );
@@ -218,16 +218,13 @@ export const lagerRolleRecht = pgTable(
     lagerId: uuid("lager_id")
       .notNull()
       .references(() => lager.id, { onDelete: "cascade" }),
-    rolle: text("rolle", { enum: ["leitung", "team", "lesen"] }).notNull(),
+    rolle: text("rolle", { enum: ["leitung"] }).notNull(),
     recht: text("recht").notNull(),
     erlaubt: boolean("erlaubt").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.lagerId, t.rolle, t.recht] }),
-    check(
-      "lager_rolle_recht_rolle_check",
-      sql`${t.rolle} in ('leitung', 'team', 'lesen')`,
-    ),
+    check("lager_rolle_recht_rolle_check", sql`${t.rolle} = 'leitung'`),
   ],
 );
 
@@ -977,7 +974,7 @@ export const pinnwandEmpfaenger = pgTable(
       .notNull()
       .references(() => lager.id, { onDelete: "cascade" }),
     beitragId: uuid("beitrag_id").notNull(),
-    rolle: text("rolle", { enum: ["leitung", "team", "lesen"] }),
+    rolle: text("rolle", { enum: ["leitung"] }),
     personId: uuid("person_id").references(() => user.id, {
       onDelete: "cascade",
     }),
@@ -1004,7 +1001,7 @@ export const pinnwandEmpfaenger = pgTable(
       .where(sql`${t.gruppeId} is not null`),
     check(
       "pinnwand_empfaenger_check",
-      sql`((case when ${t.rolle} is null then 0 else 1 end) + (case when ${t.personId} is null then 0 else 1 end) + (case when ${t.ressortId} is null then 0 else 1 end) + (case when ${t.gruppeId} is null then 0 else 1 end)) = 1 and (${t.rolle} is null or ${t.rolle} in ('leitung', 'team', 'lesen'))`,
+      sql`((case when ${t.rolle} is null then 0 else 1 end) + (case when ${t.personId} is null then 0 else 1 end) + (case when ${t.ressortId} is null then 0 else 1 end) + (case when ${t.gruppeId} is null then 0 else 1 end)) = 1 and (${t.rolle} is null or ${t.rolle} = 'leitung')`,
     ),
   ],
 );

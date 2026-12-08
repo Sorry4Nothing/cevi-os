@@ -25,85 +25,32 @@ import type { Tx } from "./sync.js";
 import { registriereSuchquelle } from "./suche.js";
 import { registriereLagerTabelle } from "./tabellen.js";
 
-// Fahrten des Lagers (#386): Ansichten, Eingabeschemas, Abfragen und die Prüfungen, die in der Schreib-Transaktion laufen. Beide Tabellen sind beim ersten Import dieser Datei im Register des Sync-Kerns angemeldet (Feed: nur mit einteilung.lesen; der Zeilenfilter lässt dem Team nur die eigene Fahrt).
+// Fahrten des Lagers (#386): Ansichten, Eingabeschemas, Abfragen und die Prüfungen, die in der Schreib-Transaktion laufen. Beide Tabellen sind beim ersten Import dieser Datei im Register des Sync-Kerns angemeldet (Feed: nur mit einteilung.lesen).
 //
-// Rechte (lager/rechte-katalog.ts): einteilung.lesen liest, einteilung.bearbeiten schreibt. Das Team sieht nur die eigene Fahrt (als Fahrer oder Mitfahrende), solange es einteilung.bearbeiten nicht hat; eine fremde Fahrt ist für das Team unbekannt (404, wie eine Fahrt eines fremden Lagers), und «Personen ohne Fahrt» liest es nicht (403). Alle anderen Rollen mit einteilung.lesen sehen alle Fahrten.
+// Rechte (lager/rechte-katalog.ts): einteilung.lesen liest, einteilung.bearbeiten schreibt.
 //
 // Eine Person sitzt je Richtung in höchstens einer Fahrt (als Fahrer oder Mitfahrende); ein Teilnehmender ebenso (Mitfahrende). Die Datenbank hält es für Mitfahrende und für Fahrer je für sich (Teilindizes), die Route prüft unter der Lagersperre auch die Kombination (Fahrer und Mitfahrende).
 //
 // Überbelegung ist nur eine Warnung: Mehr Mitfahrende als Plätze lässt der Server zu und meldet «ueberbelegt» (wie im bisherigen Tool); die Lagerleitung entscheidet.
-// Suche (#399): Name, Orte und Treffpunkt der Fahrt; das Team findet nur die eigene (wie die Liste). Fahrer und Mitfahrende sind nicht durchsuchbar
+// Suche (#399): Name, Orte und Treffpunkt der Fahrt. Fahrer und Mitfahrende sind nicht durchsuchbar
 registriereSuchquelle({
   typ: "fahrt",
   recht: "einteilung.lesen",
   tabelle: fahrt,
   spalten: [fahrt.name, fahrt.von, fahrt.nach, fahrt.treffpunkt],
   titel: sql`coalesce(${fahrt.name}, nullif(concat_ws(' - ', ${fahrt.von}, ${fahrt.nach}), ''), 'Fahrt')`,
-  filter: (zugriff) =>
-    siehtAlleFahrten(zugriff) ? undefined : eigeneFahrt(zugriff.personId, true),
 });
 registriereLagerTabelle({
   tabelle: fahrt,
   recht: "einteilung.lesen",
-  sichtbar: fahrtSichtbar,
 });
 registriereLagerTabelle({
   tabelle: fahrtMitfahrer,
   recht: "einteilung.lesen",
-  sichtbar: mitfahrerSichtbar,
 });
 
 export type FahrtZeile = typeof fahrt.$inferSelect;
 export type MitfahrerZeile = typeof fahrtMitfahrer.$inferSelect;
-
-// Sieht die Rolle alle Fahrten? Alle ausser dem Team; das Team nur mit einteilung.bearbeiten (die Lagerleitung kann es einstellen)
-export const siehtAlleFahrten = (zugriff: Parameters<typeof darf>[0]) =>
-  zugriff.rolle !== "team" || darf(zugriff, "einteilung.bearbeiten");
-
-// Die eigene Fahrt: als Fahrer oder als Mitfahrende (der Feed meldet das Entfernen einer Mitfahrt als «geloescht» an jede Rolle mit Leserecht, damit es die Person erreicht)
-const eigeneFahrt = (personId: string, nurAktiv: boolean) =>
-  or(
-    eq(fahrt.fahrerPersonId, personId),
-    nurAktiv
-      ? sql`exists (select 1 from fahrt_mitfahrer x where x.fahrt_id = ${fahrt.id} and x.lager_id = ${fahrt.lagerId} and x.person_id = ${personId})`
-      : sql`exists (select 1 from fahrt_mitfahrer x where x.fahrt_id = ${fahrt.id} and x.lager_id = ${fahrt.lagerId} and x.person_id = ${personId})`,
-  );
-
-async function fahrtSichtbar(db: Db, zugriff: LagerZugriff, ids: string[]) {
-  if (siehtAlleFahrten(zugriff)) return new Set(ids);
-  const zeilen = await db
-    .select({ id: fahrt.id })
-    .from(fahrt)
-    .where(
-      and(
-        eq(fahrt.lagerId, zugriff.lager.id),
-        inArray(fahrt.id, ids),
-        eigeneFahrt(zugriff.personId, false),
-      ),
-    );
-  return new Set(zeilen.map((z) => z.id));
-}
-
-// Eine Mitfahrt sieht, wer in derselben Fahrt sitzt (oder fährt) oder selbst die Mitfahrt ist
-async function mitfahrerSichtbar(db: Db, zugriff: LagerZugriff, ids: string[]) {
-  if (siehtAlleFahrten(zugriff)) return new Set(ids);
-  const ich = zugriff.personId;
-  const zeilen = await db
-    .select({ id: fahrtMitfahrer.id })
-    .from(fahrtMitfahrer)
-    .where(
-      and(
-        eq(fahrtMitfahrer.lagerId, zugriff.lager.id),
-        inArray(fahrtMitfahrer.id, ids),
-        or(
-          eq(fahrtMitfahrer.personId, ich),
-          sql`exists (select 1 from fahrt f where f.id = ${fahrtMitfahrer.fahrtId} and f.lager_id = ${fahrtMitfahrer.lagerId} and f.fahrer_person_id = ${ich})`,
-          sql`exists (select 1 from fahrt_mitfahrer x where x.fahrt_id = ${fahrtMitfahrer.fahrtId} and x.lager_id = ${fahrtMitfahrer.lagerId} and x.person_id = ${ich})`,
-        ),
-      ),
-    );
-  return new Set(zeilen.map((z) => z.id));
-}
 
 // Ansichten für die Antwort und die Konfliktantwort des Sync-Kerns: nur die Spalten der Route, nie die ganze Zeile
 export const fahrtAnsicht = (r: FahrtZeile) => ({
@@ -346,9 +293,6 @@ export async function ladeFahrten(
         p.id ? eq(fahrt.id, p.id) : undefined,
         p.richtung ? eq(fahrt.richtung, p.richtung) : undefined,
         p.nach ? sql`${fahrt.id} > ${p.nach}` : undefined,
-        siehtAlleFahrten(zugriff)
-          ? undefined
-          : eigeneFahrt(zugriff.personId, true),
       ),
     )
     .groupBy(fahrt.id, fahrer.id)

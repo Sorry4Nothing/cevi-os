@@ -77,7 +77,7 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
       personen,
       ausgeschlossen: new Set(alle.map((m) => m.personId)),
       rolle: alle.some((m) => m.rolle === "lagerleitung")
-        ? "team"
+        ? "leitung"
         : "lagerleitung",
       beiHinzufuegen: async (gewaehlt, rolle) => {
         const ergebnis = await Promise.allSettled(
@@ -154,7 +154,7 @@ function zeichneMitglieder(bereich, ctx, lager, alle, neu) {
     el(
       "p",
       { class: "leise lg-rechtehinweis" },
-      "Die Lagerleitung darf alles. Was Leitung, Team und Lesen dürfen, stellst du unter ",
+      "Die Lagerleitung darf alles. Was die Leitung darf, stellst du unter ",
       el(
         "a",
         { class: "lg-verweis", href: `${ADRESSE}/${lager.id}/rechte` },

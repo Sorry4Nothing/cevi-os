@@ -8,8 +8,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -75,7 +73,7 @@ export const ZEILEN: LagerMatrix = {
   "PUT /api/v1/admin/lager/:id/mitglieder/:personId": {
     url: async (w, z) =>
       `/api/v1/admin/lager/${w.lagerId(z)}/mitglieder/${await w.wegwerfPersonId()}`,
-    body: () => ({ rolle: "team" }),
+    body: () => ({ rolle: "leitung" }),
     erwartet: {
       aktiv: verwaltungObjekt(204),
       abgeschlossen: verwaltungObjekt(409),

@@ -37,11 +37,7 @@ export function zeige(bereich, ctx, id) {
 
 const geschlossen = (l) =>
   l.status === "abgeschlossen" || l.status === "archiviert";
-const EINSTELLBAR = [
-  ["leitung", "Leitung"],
-  ["team", "Team"],
-  ["lesen", "Lesen"],
-];
+const EINSTELLBAR = [["leitung", "Leitung"]];
 
 // Die Bereiche, in die der Schlüssel vor dem Punkt gehört, mit Namen für Menschen. Unbekannte Bereiche (neue Rechte im Server) erscheinen mit grossem Anfangsbuchstaben
 const BEREICHE = {
@@ -163,7 +159,7 @@ function zeichneRechte(bereich, ctx, lager, rechte, neu) {
         zeigeStand();
         await neu();
         ctx.melde(
-          "Die Rechte sind auf den Standard zurückgesetzt. Leitung, Team und Lesen haben wieder die Rechte des Katalogs.",
+          "Die Rechte sind auf den Standard zurückgesetzt. Die Leitung hat wieder die Rechte des Katalogs.",
         );
       } catch (f) {
         ctx.melde(meldung(f), "fehler");

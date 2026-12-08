@@ -39,7 +39,7 @@ describe("Lager-Matrix: Regeln über alle Zeilen aller Module", () => {
     expect(fehler).toContain("lagerleitung muss 403 sein");
     expect(fehler).toContain("ohneMitgliedschaft muss 404 sein");
     expect(fehler).toContain(
-      "PUT /api/v1/lager/:id/x (abgeschlossen): team darf nicht schreiben",
+      "PUT /api/v1/lager/:id/x (abgeschlossen): leitung darf nicht schreiben",
     );
   });
 

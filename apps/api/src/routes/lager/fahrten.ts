@@ -19,7 +19,6 @@ import {
   mitfahrerAnsicht,
   ohneFahrtAbfrage,
   pruefeFahrt,
-  siehtAlleFahrten,
   sindAktiveMitglieder,
   versionAbfrage,
 } from "../../lager/fahrten.js";
@@ -188,8 +187,6 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
         eingabe("query", ohneFahrtAbfrage),
         async (c) => {
           const zugriff = c.get("lager");
-          // Wer nur die eigene Fahrt sieht, sieht nicht, wer sonst noch ohne Fahrt ist
-          if (!siehtAlleFahrten(zugriff)) throw new HTTPException(403);
           return c.json(
             await ladeOhneFahrt(
               db,
