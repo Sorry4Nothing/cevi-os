@@ -489,6 +489,7 @@ describe("Middlewares", () => {
   });
 
   test("Begrenzung je Adresse (auch Fehlversuche) und je Schlüssel", async () => {
+    const zeilen = vi.spyOn(console, "log").mockImplementation(() => {});
     const eigene = neueApp();
     const ip = { "x-forwarded-for": zufallsIp() };
     for (let i = 0; i < KOFFER_ANFRAGEN.max; i++) {
@@ -505,6 +506,20 @@ describe("Middlewares", () => {
       );
     }
     expect((await hole(LAGER, koffer.schluessel, {}, eigene)).status).toBe(429);
+
+    // Auch die Ablehnungen stehen im Log (SR-52): je Adresse ohne, je Schlüssel mit der ID
+    const log = zeilen.mock.calls.map((a) => String(a[0]));
+    zeilen.mockRestore();
+    const begrenzt = log
+      .filter((z) => z.includes('"ergebnis":"begrenzt"'))
+      .map((z) => JSON.parse(z) as Record<string, unknown>);
+    expect(begrenzt.map((z) => [z.ereignis, z.status, z.schluesselId])).toEqual(
+      [
+        ["koffer", 429, undefined],
+        ["koffer", 429, koffer.id],
+      ],
+    );
+    expect(log.join()).not.toContain(koffer.schluessel.slice(4));
   });
 
   test("jede Abfrage und jeder Fehlversuch steht in Log und Protokoll, nie der Schlüssel", async () => {

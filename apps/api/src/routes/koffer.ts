@@ -84,7 +84,15 @@ export function erstelleKofferRouten({
     );
 
   const zugang = createMiddleware<Env>(async (c, next) => {
-    const zuViele = () => {
+    // Ohne Schlüssel-ID, wenn schon die Adresse zu oft anfragt: Dann wird der Schlüssel nicht geprüft
+    const zuViele = (schluesselId?: string) => {
+      log(c, {
+        ereignis: "koffer",
+        ergebnis: "begrenzt",
+        route: routePath(c, -1),
+        status: 429,
+        schluesselId,
+      });
       c.header("Retry-After", String(KOFFER_ANFRAGEN.fensterMs / 1000));
       return c.json(
         { code: "ZU_VIELE_ANFRAGEN", message: "Zu viele Anfragen" },
@@ -139,7 +147,9 @@ export function erstelleKofferRouten({
       c.header("WWW-Authenticate", "Bearer");
       return c.json(ABGEWIESEN, 401);
     }
-    if (!jeSchluessel(ergebnis.koffer.id)) return zuViele();
+    if (!jeSchluessel(ergebnis.koffer.id)) {
+      return zuViele(ergebnis.koffer.id);
+    }
     c.set("koffer", ergebnis.koffer);
     // Die Informationssperre (#425) gilt auch für das Gerät; die Wartung lässt Lesen zu
     const sperre = schalter.trifft(
