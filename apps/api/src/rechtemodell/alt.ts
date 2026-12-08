@@ -79,6 +79,9 @@ export const ALTWEG: Partial<Record<RechtId, Altweg>> = {
   "stufe.einblick": abteilungsleitungOderLeitung,
   "plattform.sperren": async (db, person) =>
     person.abteilungsleitung || (await istEntwickler(db, person)),
+  // Koffer-Schlüssel (#937): Abteilungsleitung oder Entwickler
+  "koffer.verwalten": async (db, person) =>
+    person.abteilungsleitung || (await istEntwickler(db, person)),
   // Wartung (#802): nur der Entwickler, nie die Abteilungsleitung, nie eine Rolle
   "wartungsmodus.website": (db, person) => istEntwickler(db, person),
   "wartung.bereiche": (db, person) => istEntwickler(db, person),

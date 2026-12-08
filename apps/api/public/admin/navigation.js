@@ -329,6 +329,14 @@ export const BEREICHE = [
           "Verbindung prüfen und die Gruppe der Abteilung einstellen.",
         zugang: "recht:cevi_db.verwalten",
       },
+      // Geräteschlüssel der Outpost-Koffer (#937): festes Recht, nur Abteilungsleitung und Entwickler
+      {
+        schluessel: "koffer",
+        name: "Outpost-Koffer",
+        modul: "./koffer.js",
+        untertitel: "Die Geräteschlüssel der Koffer verlängern und widerrufen.",
+        zugang: "recht:koffer.verwalten",
+      },
       {
         schluessel: "protokoll",
         name: "Protokoll",

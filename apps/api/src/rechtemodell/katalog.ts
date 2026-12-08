@@ -525,6 +525,12 @@ export const RECHTE_KATALOG = {
     "Informationssperre schalten",
     "Einen Bereich oder alles sperren (Informationssperre) und die Sperre wieder aufheben. Die Wartung eines Bereichs schaltet nur der Entwickler («Wartung der Bereiche schalten»).",
   ),
+  // Outpost-Koffer (#937): Ein verlängerter Schlüssel öffnet weiter die Namenslisten, ohne Person und ohne zweiten Faktor
+  "koffer.verwalten": f(
+    "plattform",
+    "Koffer-Schlüssel verwalten",
+    "Die Geräteschlüssel der Outpost-Koffer ansehen, verlängern und widerrufen. Neue Schlüssel entstehen nur auf dem Server.",
+  ),
   // Fest, nur der Entwickler (#802; vorher vergebbar seit #648)
   "wartung.bereiche": f(
     "plattform",

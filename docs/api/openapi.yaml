@@ -2956,6 +2956,21 @@ paths:
             text/javascript:
               schema:
                 type: string
+  /admin/koffer.js:
+    get:
+      operationId: getAdminKofferSkript
+      summary: Skript der Verwaltung – Outpost-Koffer
+      tags:
+        - Allgemein
+      security: []
+      description: Statische Datei der Verwaltung (siehe `GET /admin`), ohne Anmeldung.
+      responses:
+        "200":
+          description: Datei (`text/javascript; charset=UTF-8`).
+          content:
+            text/javascript:
+              schema:
+                type: string
   /admin/csv.js:
     get:
       operationId: getAdminCsvSkript
@@ -6987,6 +7002,140 @@ paths:
           $ref: "#/components/responses/NichtAngemeldet401"
         "403":
           $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/ZuVieleAnfragen429"
+  /api/v1/admin/koffer:
+    get:
+      operationId: listeAdminKofferSchluessel
+      summary: Koffer-Schlüssel der Abteilung
+      description: |
+        Nur mit dem festen Recht `koffer.verwalten` (Abteilungsleitung und Entwickler, mit zweitem Faktor, #937). Die Geräteschlüssel der Outpost-Koffer der eigenen Abteilung: gültige zuerst nach Ablauf, widerrufene am Ende. Nie der Schlüssel oder sein Hash. Neue Schlüssel entstehen nur per Kommandozeile.
+      tags:
+        - Verwaltung
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Die Schlüssel.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schluessel]
+                properties:
+                  schluessel:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, ablaufAm, zustand]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                          description: Bezeichnung des Geräts.
+                        ablaufAm:
+                          type: string
+                          format: date-time
+                        zustand:
+                          type: string
+                          enum: [gueltig, laeuft_ab, abgelaufen, widerrufen]
+                          description: laeuft_ab heisst höchstens 30 Tage bis zum Ablauf.
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet401"
+        "403":
+          $ref: "#/components/responses/KeineBerechtigung403"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/ZuVieleAnfragen429"
+  /api/v1/admin/koffer/{id}/verlaengern:
+    post:
+      operationId: verlaengereAdminKofferSchluessel
+      summary: Koffer-Schlüssel verlängern
+      description: |
+        Nur mit dem festen Recht `koffer.verwalten` (Abteilungsleitung und Entwickler, mit zweitem Faktor, #937). Derselbe Schlüssel gilt neu 730 Tage ab jetzt, auch wenn er schon abgelaufen ist; am Koffer ist nichts zu tun. Ein widerrufener Schlüssel bleibt widerrufen (409 `KOFFER_SCHLUESSEL_WIDERRUFEN`). Steht im Audit-Log (`koffer_schluessel_verlaengert`).
+      tags:
+        - Verwaltung
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+        - name: id
+          in: path
+          required: true
+          description: ID des Schlüssels (UUID).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Verlängert.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ablaufAm]
+                properties:
+                  ablaufAm:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/UngueltigeEingabe400"
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet401"
+        "403":
+          $ref: "#/components/responses/KeineBerechtigung403"
+        "404":
+          $ref: "#/components/responses/NichtGefunden404"
+        "409":
+          description: Der Schlüssel ist widerrufen (code KOFFER_SCHLUESSEL_WIDERRUFEN).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fehler"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/ZuVieleAnfragen429"
+  /api/v1/admin/koffer/{id}/widerrufen:
+    post:
+      operationId: widerrufeAdminKofferSchluessel
+      summary: Koffer-Schlüssel widerrufen
+      description: |
+        Nur mit dem festen Recht `koffer.verwalten` (Abteilungsleitung und Entwickler, mit zweitem Faktor, #937). Der Schlüssel gilt ab der nächsten Anfrage nicht mehr, endgültig. Ein schon widerrufener Schlüssel antwortet ebenfalls 204, ohne zweiten Eintrag im Audit-Log (`koffer_schluessel_widerrufen`).
+      tags:
+        - Verwaltung
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+        - name: id
+          in: path
+          required: true
+          description: ID des Schlüssels (UUID).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Widerrufen.
+        "400":
+          $ref: "#/components/responses/UngueltigeEingabe400"
+        "401":
+          $ref: "#/components/responses/NichtAngemeldet401"
+        "403":
+          $ref: "#/components/responses/KeineBerechtigung403"
+        "404":
+          $ref: "#/components/responses/NichtGefunden404"
         "423":
           $ref: "#/components/responses/Gesperrt423"
         "426":
@@ -32603,6 +32752,10 @@ components:
             kalenderFehler:
               type: boolean
               description: Der letzte Kalender-Abgleich ist fehlgeschlagen.
+            kofferSchluessel:
+              type: integer
+              minimum: 0
+              description: Nicht widerrufene Koffer-Schlüssel der Abteilung, die in höchstens 30 Tagen ablaufen oder abgelaufen sind. Fehlt ohne Schlüssel.
             raumanfragen:
               type: integer
               minimum: 0

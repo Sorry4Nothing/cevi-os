@@ -670,7 +670,7 @@ Die **Informationssperre** (#425) dämmt einen Vorfall ein, bevor die Ursache ge
 
 ## Outpost-Koffer
 
-Der Outpost-Koffer (#932) holt Personen, Lager und Lagerrollen seiner Abteilung unter `/api/v1/koffer/*`. Dafür braucht jeder Koffer einen eigenen Geräteschlüssel. Er entsteht und endet nur auf dem Server, es gibt keine Route und keine Seite in der Verwaltung.
+Der Outpost-Koffer (#932) holt Personen, Lager und Lagerrollen seiner Abteilung unter `/api/v1/koffer/*`. Dafür braucht jeder Koffer einen eigenen Geräteschlüssel. Er entsteht nur auf dem Server. Verlängern und widerrufen kann ihn auch die Abteilungsleitung in der Verwaltung unter «System → Outpost-Koffer» (#937).
 
 Auf dem Produktionsserver in `deploy/`, immer `exec`, nie `run` (die Ausgabe von `run` stünde 14 Tage im journald):
 
@@ -683,8 +683,10 @@ docker compose -f docker-compose.prod.yml exec api node --import tsx src/cli/kof
 - **Erzeugen:** `--tage` ist Pflicht, 1 bis 730. `--name` bezeichnet das Gerät, nie eine Person. Der Name der Abteilung muss genau einmal vorkommen.
 - **Der Schlüssel erscheint genau einmal.** Trag ihn direkt auf dem Koffer ein, zusammen mit der Adresse des Servers (`https://`, nie `http://`: Sonst ginge der Schlüssel vor der Weiterleitung unverschlüsselt über das Netz). Er gehört nicht in Chat, Mail, Notiz, Issue oder Repository. Die Datenbank kennt nur seinen Hash; ein verlorener Schlüssel wird widerrufen und neu erzeugt.
 - **Widerrufen:** wirkt mit der nächsten Anfrage. Sofort widerrufen, wenn ein Koffer verloren geht, ausgemustert wird oder jemand den Schlüssel gesehen haben könnte. `liste` zeigt ID, Stand (gültig, abgelaufen, widerrufen), Ablauf, Bezeichnung und Abteilung, nie den Schlüssel.
-- **Erneuern:** vor dem Ablauf einen zweiten Schlüssel erzeugen, auf dem Koffer eintragen, dann den alten widerrufen. Nach dem Ablauf antwortet der Server 401.
-- **Prüfen:** `docker compose -f docker-compose.prod.yml logs --since 24h --no-log-prefix api | grep '"ereignis":"koffer"'` zeigt jede Abfrage und jeden Fehlversuch mit Grund (`fehlt`, `unbekannt`, `widerrufen`, `abgelaufen`, `begrenzt`) und der ID des Schlüssels, soweit er bekannt ist (bei der Begrenzung je Adresse wird er nicht geprüft). Erzeugen und Widerrufen stehen im Audit-Log (`koffer_schluessel_erzeugt`, `koffer_schluessel_widerrufen`).
+- **Erneuern (ohne Serverzugriff):** «System → Outpost-Koffer», beim Schlüssel «Verlängern». Derselbe Schlüssel gilt neu 730 Tage ab jetzt, auch wenn er schon abgelaufen ist; am Koffer ist nichts zu tun. Ab 30 Tage vor dem Ablauf erinnert «Jetzt zu tun» in der Übersicht. Nach dem Ablauf antwortet der Server bis zum Verlängern 401. Widerrufene Schlüssel lassen sich nie verlängern.
+- **Schlüssel wechseln:** Könnte jemand den Schlüssel gesehen haben, nicht verlängern, sondern widerrufen, einen neuen erzeugen und auf dem Koffer eintragen.
+- Unter einer Informationssperre über `verwaltung` oder `alles` antwortet auch diese Seite 423: dann die Kommandozeile nehmen.
+- **Prüfen:** `docker compose -f docker-compose.prod.yml logs --since 24h --no-log-prefix api | grep '"ereignis":"koffer"'` zeigt jede Abfrage und jeden Fehlversuch mit Grund (`fehlt`, `unbekannt`, `widerrufen`, `abgelaufen`, `begrenzt`) und der ID des Schlüssels, soweit er bekannt ist (bei der Begrenzung je Adresse wird er nicht geprüft). Erzeugen, Verlängern und Widerrufen stehen im Audit-Log (`koffer_schluessel_erzeugt`, `koffer_schluessel_verlaengert`, `koffer_schluessel_widerrufen`).
 - **Begrenzung:** 120 Anfragen je 15 Minuten, je Adresse und je Schlüssel; danach 429.
 - Lokal: `npm run koffer:schluessel -w apps/api -- liste`.
 
