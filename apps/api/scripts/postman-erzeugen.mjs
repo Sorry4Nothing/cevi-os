@@ -18,8 +18,6 @@ const lagerPersonen = [
   "abteilungsleitung",
   "lagerleitung",
   "leitung",
-  "team",
-  "lesen",
   "ohneMitgliedschaft",
   "fremdeAbteilung",
   "ohneLogin",
