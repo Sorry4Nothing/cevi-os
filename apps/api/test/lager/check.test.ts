@@ -57,8 +57,6 @@ beforeEach(() => {
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 type Lager = Awaited<ReturnType<typeof neuesLager>>;
@@ -165,7 +163,7 @@ const ids = (a: Antwort) => a.body.pruefer.map((p: { id: string }) => p.id);
 
 async function recht(
   l: Lager,
-  rolle: "leitung" | "team" | "lesen",
+  rolle: "leitung",
   rechte: string[],
   erlaubt: boolean,
 ) {
@@ -179,8 +177,6 @@ describe("Rechte", () => {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -189,8 +185,6 @@ describe("Rechte", () => {
     abteilungsleitung: 201,
     lagerleitung: 201,
     leitung: 403,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -239,21 +233,6 @@ describe("Rechte", () => {
     );
     expect(neu.status).toBe(403);
   });
-
-  test("das Team liest den Check, sobald die Lagerleitung es einstellt; schreiben bleibt verboten", async () => {
-    const l = await neuesLager();
-    expect((await check(l, "team")).status).toBe(403);
-    await recht(l, "team", ["check.lesen"], true);
-    expect((await check(l, "team")).status).toBe(200);
-    expect((await punkte(l, "team")).status).toBe(200);
-    const neu = await senden(
-      konten.team,
-      "POST",
-      `/api/v1/lager/${l.id}/check/punkte`,
-      { titel: "X" },
-    );
-    expect(neu.status).toBe(403);
-  });
 });
 
 describe("Ergebnis je Rolle: nur, was die Rolle lesen darf", () => {
@@ -279,28 +258,31 @@ describe("Ergebnis je Rolle: nur, was die Rolle lesen darf", () => {
     ]);
   });
 
-  test("Leitung und Lesen sehen das Adressbuch nicht", async () => {
+  test("Die Leitung sieht das Adressbuch nicht", async () => {
     const l = await neuesLager();
-    for (const p of ["leitung", "lesen"] as const) {
-      expect(ids(await check(l, p))).toEqual([
-        "aufgaben",
-        "meilensteine",
-        "packliste",
-        "notfall",
-        "eigene",
-      ]);
-    }
+    expect(ids(await check(l, "leitung"))).toEqual([
+      "aufgaben",
+      "meilensteine",
+      "packliste",
+      "notfall",
+      "eigene",
+    ]);
   });
 
-  test("das Team sieht ohne das Recht auf alle Aufgaben den Aufgaben-Prüfer nicht, und der Stand rechnet ihn nicht mit", async () => {
+  test("die Leitung sieht ohne das Recht auf alle Aufgaben den Aufgaben-Prüfer nicht, und der Stand rechnet ihn nicht mit", async () => {
     const l = await bereitesLager();
     // Eine überfällige Aufgabe ohne Verantwortliche: Für die Lagerleitung ist das Lager nicht bereit
     await db
       .insert(schema.aufgabe)
       .values(aufgabe(l, "Zelte", null, addiereTage(HEUTE, -2)));
     expect((await check(l, "lagerleitung")).body.stand).toBe("offen");
-    await recht(l, "team", ["check.lesen"], true);
-    const a = await check(l, "team");
+    await recht(
+      l,
+      "leitung",
+      ["aufgaben.lesen_alle", "aufgaben.bearbeiten"],
+      false,
+    );
+    const a = await check(l, "leitung");
     expect(ids(a)).toEqual(["meilensteine", "packliste", "notfall", "eigene"]);
     expect(a.body.stand).toBe("bereit");
     expect(JSON.stringify(a.body)).not.toContain("Zelte");
@@ -329,7 +311,7 @@ describe("Ergebnis je Rolle: nur, was die Rolle lesen darf", () => {
       })
       .returning({ id: schema.meilenstein.id });
     await db.insert(schema.aufgabe).values(
-      aufgabe(l, "Plakat", "team", addiereTage(HEUTE, -3), {
+      aufgabe(l, "Plakat", "lagerleitung", addiereTage(HEUTE, -3), {
         fristMeilensteinId: m!.id,
         fristVersatzTage: 0,
       }),
@@ -359,12 +341,12 @@ describe("Prüfer Aufgaben", () => {
     const l = await bereitesLager();
     await db.insert(schema.aufgabe).values([
       ...Array.from({ length: 7 }, (_, i) =>
-        aufgabe(l, `Alt ${i}`, "team", addiereTage(HEUTE, -10 + i)),
+        aufgabe(l, `Alt ${i}`, "leitung", addiereTage(HEUTE, -10 + i)),
       ),
-      aufgabe(l, "Heute fällig", "team", HEUTE),
-      aufgabe(l, "Später", "team", addiereTage(HEUTE, 1)),
-      aufgabe(l, "Ohne Frist", "team", null),
-      aufgabe(l, "Erledigt", "team", addiereTage(HEUTE, -20), {
+      aufgabe(l, "Heute fällig", "leitung", HEUTE),
+      aufgabe(l, "Später", "leitung", addiereTage(HEUTE, 1)),
+      aufgabe(l, "Ohne Frist", "leitung", null),
+      aufgabe(l, "Erledigt", "leitung", addiereTage(HEUTE, -20), {
         status: "erledigt",
         erledigtAm: new Date(),
       }),
@@ -395,13 +377,13 @@ describe("Prüfer Aufgaben", () => {
         lagerSeq: 0,
         kuerzel: "kü",
         name: "Küche",
-        leitungPersonId: konten.team.id!,
+        leitungPersonId: konten.leitung.id!,
       })
       .returning({ id: schema.ressort.id });
     await db.insert(schema.aufgabe).values([
       aufgabe(l, "Ohne alles", null, null),
       aufgabe(l, "Mit Ressortleitung", null, null, { ressortId: r!.id }),
-      aufgabe(l, "Mit Person", "team", null),
+      aufgabe(l, "Mit Person", "leitung", null),
       aufgabe(l, "Erledigt ohne", null, null, {
         status: "erledigt",
         erledigtAm: new Date(),
@@ -422,7 +404,7 @@ describe("Prüfer Aufgaben", () => {
     const l = await bereitesLager();
     await db
       .insert(schema.aufgabe)
-      .values(aufgabe(l, "Material", "team", HEUTE));
+      .values(aufgabe(l, "Material", "leitung", HEUTE));
     expect((await check(l, "lagerleitung")).body.stand).toBe("bereit");
     // Sommerzeit: 22:30 UTC ist in Zürich schon der nächste Tag, die Frist von gestern ist überfällig
     jetzt = new Date("2041-06-12T22:30:00Z");
@@ -474,7 +456,7 @@ describe("Prüfer Meilensteine", () => {
     const [a] = await db
       .insert(schema.aufgabe)
       .values(
-        aufgabe(l, "Plakat", "team", addiereTage(HEUTE, -4), {
+        aufgabe(l, "Plakat", "lagerleitung", addiereTage(HEUTE, -4), {
           fristMeilensteinId: m!.id,
           fristVersatzTage: 1,
         }),
@@ -756,7 +738,7 @@ describe("Gesamtstand und Determinismus", () => {
     const l = await bereitesLager();
     await db
       .insert(schema.aufgabe)
-      .values(aufgabe(l, "Material", "team", addiereTage(HEUTE, 3)));
+      .values(aufgabe(l, "Material", "leitung", addiereTage(HEUTE, 3)));
     const a = await check(l, "lagerleitung");
     expect(a.body.stand).toBe("bereit");
     expect(a.body.datum).toBe(HEUTE);
@@ -777,7 +759,7 @@ describe("Gesamtstand und Determinismus", () => {
     expect((await check(l, "lagerleitung")).body.stand).toBe("hinweise");
     await db
       .insert(schema.aufgabe)
-      .values(aufgabe(l, "Zelte", "team", addiereTage(HEUTE, -1)));
+      .values(aufgabe(l, "Zelte", "leitung", addiereTage(HEUTE, -1)));
     expect((await check(l, "lagerleitung")).body.stand).toBe("offen");
   });
 });
@@ -814,7 +796,7 @@ describe("Datenbanklast", () => {
         aufgabe(
           l,
           `Masse ${i}`,
-          i % 3 ? "team" : null,
+          i % 3 ? "leitung" : null,
           addiereTage(HEUTE, -(i % 9)),
           {
             fristMeilensteinId: m!.id,

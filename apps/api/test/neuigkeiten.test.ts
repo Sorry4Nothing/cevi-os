@@ -81,7 +81,7 @@ beforeAll(async () => {
   lagerId = lagerZeilen[0]!.id;
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId, personId: eltern.id!, rolle: "team" });
+    .values({ lagerId, personId: eltern.id!, rolle: "leitung" });
   await db.insert(schema.lagerBenachrichtigung).values(
     [
       { lagerId, art: "frist" },

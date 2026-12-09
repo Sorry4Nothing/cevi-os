@@ -185,7 +185,7 @@ async function fuelle(lagerId: string) {
     .values({ lagerId, personId: person, rolle: "lagerleitung" });
   await db.insert(schema.lagerRolleRecht).values({
     lagerId,
-    rolle: "team",
+    rolle: "leitung",
     recht: "aufgaben.eigene",
     erlaubt: true,
   });

@@ -9,6 +9,7 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from "vitest";
@@ -74,8 +75,6 @@ afterEach(() => vi.restoreAllMocks());
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -145,7 +144,24 @@ async function anfrage(
 
 const L = (id = lagerId) => `/api/v1/lager/${id}`;
 const leiter = () => konten.lagerleitung;
-const team = () => konten.team;
+const leitung = () => konten.leitung;
+// Rechte der Rolle leitung in einem Lager entziehen und wieder auf den Standard setzen
+async function entziehe(id: string, ...rechte: string[]) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+}
+async function standardRechte(id: string) {
+  await db
+    .delete(schema.lagerRolleRecht)
+    .where(eq(schema.lagerRolleRecht.lagerId, id));
+}
+const NUR_EIGENE = ["aufgaben.lesen_alle", "aufgaben.bearbeiten"];
 type AufgabeAntwort = {
   id: string;
   version: number;
@@ -171,7 +187,7 @@ async function neu(werte: Record<string, unknown> = {}, id = lagerId) {
 async function mitglied(
   lager = lagerId,
   abteilungId = welt.testabteilungId,
-  rolle: "team" | "leitung" = "team",
+  rolle: "leitung" | "lagerleitung" = "leitung",
 ) {
   const [p] = await db
     .insert(schema.user)
@@ -205,13 +221,11 @@ const tag = (verschiebung: number) =>
   new Date(Date.now() + verschiebung * 86_400_000).toISOString().slice(0, 10);
 
 describe("Rechte je Lager-Persona", () => {
-  // Standard: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alle Aufgaben, Lesen liest alle, Team hat nur aufgaben.eigene
+  // Standard: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alle Aufgaben
   const liste: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -220,8 +234,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: 201,
     lagerleitung: 201,
     leitung: 201,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -283,15 +295,15 @@ describe("Rechte je Lager-Persona", () => {
       expect(a.status, `${methode} ${url}`).toBe(409);
       expect(a.body.code).toBe("LAGER_GESCHLOSSEN");
     }
-    // Auch das Team mit dem Recht «eigene» darf im geschlossenen Lager keinen Status setzen
-    const teamStatus = await anfrage(
-      team(),
+    // Auch die Leitung darf im geschlossenen Lager keinen Status setzen
+    const leitungStatus = await anfrage(
+      leitung(),
       "PUT",
       `${pfad}/${zeile!.id}/status`,
       { version: 1, status: "laeuft" },
     );
-    expect(teamStatus.status).toBe(409);
-    const get = await anfrage(konten.lesen, "GET", `${pfad}/${zeile!.id}`);
+    expect(leitungStatus.status).toBe(409);
+    const get = await anfrage(leitung(), "GET", `${pfad}/${zeile!.id}`);
     expect(get.status).toBe(200);
   });
 
@@ -703,23 +715,26 @@ describe("Ändern, Status und Versionskonflikt", () => {
   });
 });
 
-describe("Team: nur Eigenes", () => {
+describe("Nur aufgaben.eigene: nur Eigenes", () => {
+  beforeAll(() => entziehe(lagerId, ...NUR_EIGENE));
+  afterAll(() => standardRechte(lagerId));
+
   test("liest nur Aufgaben, bei denen es Verantwortliche ist, unterstützt oder als Ressortleitung gilt", async () => {
     const andere = await mitglied();
-    const eigene = await neu({ verantwortlichPersonId: team().id });
+    const eigene = await neu({ verantwortlichPersonId: leitung().id });
     const unterstuetzt = await neu({
       verantwortlichPersonId: andere,
-      unterstuetzungPersonIds: [team().id],
+      unterstuetzungPersonIds: [leitung().id],
     });
-    const ueberRessort = await neu({ ressortId: await ressort(team().id!) });
+    const ueberRessort = await neu({ ressortId: await ressort(leitung().id!) });
     const fremd = await neu({ verantwortlichPersonId: andere });
     const ohne = await neu();
     const hatRessortAberPerson = await neu({
-      ressortId: await ressort(team().id!),
+      ressortId: await ressort(leitung().id!),
       verantwortlichPersonId: andere,
     });
 
-    const liste = await anfrage(team(), "GET", `${L()}/aufgaben?limit=200`);
+    const liste = await anfrage(leitung(), "GET", `${L()}/aufgaben?limit=200`);
     expect(liste.status).toBe(200);
     const ids = liste.body.aufgaben.map((a: { id: string }) => a.id);
     for (const sichtbar of [eigene, unterstuetzt, ueberRessort]) {
@@ -731,17 +746,17 @@ describe("Team: nur Eigenes", () => {
 
     for (const t of [eigene, unterstuetzt, ueberRessort]) {
       expect(
-        (await anfrage(team(), "GET", `${L()}/aufgaben/${t.id}`)).status,
+        (await anfrage(leitung(), "GET", `${L()}/aufgaben/${t.id}`)).status,
       ).toBe(200);
     }
     // Eine fremde Aufgabe ist unbekannt: dieselbe 404 wie eine, die es nicht gibt
     const fremdGet = await anfrage(
-      team(),
+      leitung(),
       "GET",
       `${L()}/aufgaben/${fremd.id}`,
     );
     const nichtDa = await anfrage(
-      team(),
+      leitung(),
       "GET",
       `${L()}/aufgaben/${randomUUID()}`,
     );
@@ -752,7 +767,7 @@ describe("Team: nur Eigenes", () => {
     expect(fremdGet.status).toBe(404);
   });
 
-  test("auch die Filter der Liste geben dem Team nichts Fremdes", async () => {
+  test("auch die Filter der Liste geben nichts Fremdes", async () => {
     const andere = await mitglied();
     const fremd = await neu({ verantwortlichPersonId: andere, stern: true });
     for (const abfrage of [
@@ -762,7 +777,7 @@ describe("Team: nur Eigenes", () => {
       "ueberfaellig=false",
     ]) {
       const r = await anfrage(
-        team(),
+        leitung(),
         "GET",
         `${L()}/aufgaben?${abfrage}&limit=200`,
       );
@@ -775,28 +790,33 @@ describe("Team: nur Eigenes", () => {
   });
 
   test("setzt den Status der eigenen Aufgabe, und nur diesen", async () => {
-    const a = await neu({ verantwortlichPersonId: team().id });
-    const s = await anfrage(team(), "PUT", `${L()}/aufgaben/${a.id}/status`, {
-      version: 1,
-      status: "erledigt",
-    });
+    const a = await neu({ verantwortlichPersonId: leitung().id });
+    const s = await anfrage(
+      leitung(),
+      "PUT",
+      `${L()}/aufgaben/${a.id}/status`,
+      {
+        version: 1,
+        status: "erledigt",
+      },
+    );
     expect(s.status).toBe(200);
     expect(s.body).toMatchObject({ status: "erledigt", version: 2 });
     expect(s.body.erledigtAm).not.toBeNull();
     // Andere Felder über diese Route 400, über PATCH und DELETE 403
     const mehr = await anfrage(
-      team(),
+      leitung(),
       "PUT",
       `${L()}/aufgaben/${a.id}/status`,
       { version: 2, status: "offen", titel: "Umgetauft" },
     );
     expect(mehr.status).toBe(400);
-    const patch = await anfrage(team(), "PATCH", `${L()}/aufgaben/${a.id}`, {
+    const patch = await anfrage(leitung(), "PATCH", `${L()}/aufgaben/${a.id}`, {
       version: 2,
       titel: "Umgetauft",
     });
     const del = await anfrage(
-      team(),
+      leitung(),
       "DELETE",
       `${L()}/aufgaben/${a.id}?version=2`,
     );
@@ -808,36 +828,46 @@ describe("Team: nur Eigenes", () => {
   test("setzt den Status auch, wenn es die Aufgabe nur unterstützt", async () => {
     const a = await neu({
       verantwortlichPersonId: await mitglied(),
-      unterstuetzungPersonIds: [team().id],
+      unterstuetzungPersonIds: [leitung().id],
     });
-    const s = await anfrage(team(), "PUT", `${L()}/aufgaben/${a.id}/status`, {
-      version: 1,
-      status: "laeuft",
-    });
+    const s = await anfrage(
+      leitung(),
+      "PUT",
+      `${L()}/aufgaben/${a.id}/status`,
+      {
+        version: 1,
+        status: "laeuft",
+      },
+    );
     expect(s.status).toBe(200);
   });
 
   test("der Status einer fremden Aufgabe: 404, die Aufgabe bleibt unverändert", async () => {
     const a = await neu({ verantwortlichPersonId: await mitglied() });
-    const s = await anfrage(team(), "PUT", `${L()}/aufgaben/${a.id}/status`, {
-      version: 1,
-      status: "erledigt",
-    });
+    const s = await anfrage(
+      leitung(),
+      "PUT",
+      `${L()}/aufgaben/${a.id}/status`,
+      {
+        version: 1,
+        status: "erledigt",
+      },
+    );
     expect(s.status).toBe(404);
     const get = await anfrage(leiter(), "GET", `${L()}/aufgaben/${a.id}`);
     expect(get.body).toMatchObject({ status: "offen", version: 1 });
   });
 
-  test("Lesen sieht alle Aufgaben, setzt aber keinen Status", async () => {
-    const a = await neu({ verantwortlichPersonId: konten.lesen.id });
-    const get = await anfrage(konten.lesen, "GET", `${L()}/aufgaben/${a.id}`);
-    expect(get.status).toBe(200);
-    const s = await anfrage(
-      konten.lesen,
-      "PUT",
-      `${L()}/aufgaben/${a.id}/status`,
-      { version: 1, status: "erledigt" },
-    );
+  test("nur lesen_alle: sieht alle Aufgaben, setzt aber keinen Status", async () => {
+    const id = await neuesLager();
+    await entziehe(id, "aufgaben.bearbeiten", "aufgaben.eigene");
+    const a = await neu({ verantwortlichPersonId: leitung().id }, id);
+    const pfad = `${L(id)}/aufgaben/${a.id}`;
+    expect((await anfrage(leitung(), "GET", pfad)).status).toBe(200);
+    const s = await anfrage(leitung(), "PUT", `${pfad}/status`, {
+      version: 1,
+      status: "erledigt",
+    });
     expect(s.status).toBe(403);
   });
 
@@ -845,23 +875,27 @@ describe("Team: nur Eigenes", () => {
     const id = await neuesLager();
     const eigene = await anfrage(leiter(), "POST", `${L(id)}/aufgaben`, {
       titel: "Eigene",
-      verantwortlichPersonId: team().id,
+      verantwortlichPersonId: leitung().id,
     });
     const fremde = await anfrage(leiter(), "POST", `${L(id)}/aufgaben`, {
       titel: "Fremde",
     });
+    await entziehe(id, ...NUR_EIGENE);
     const liste = async () =>
-      (await anfrage(team(), "GET", `${L(id)}/aufgaben`)).body.aufgaben.map(
+      (await anfrage(leitung(), "GET", `${L(id)}/aufgaben`)).body.aufgaben.map(
         (a: { id: string }) => a.id,
       );
     expect(await liste()).toEqual([eigene.body.id]);
-    // Das Team darf alle lesen
-    await db.insert(schema.lagerRolleRecht).values({
-      lagerId: id,
-      rolle: "team",
-      recht: "aufgaben.lesen_alle",
-      erlaubt: true,
-    });
+    // Die Leitung darf wieder alle lesen
+    await db
+      .update(schema.lagerRolleRecht)
+      .set({ erlaubt: true })
+      .where(
+        and(
+          eq(schema.lagerRolleRecht.lagerId, id),
+          eq(schema.lagerRolleRecht.recht, "aufgaben.lesen_alle"),
+        ),
+      );
     expect((await liste()).sort()).toEqual(
       [eigene.body.id, fremde.body.id].sort(),
     );
@@ -872,16 +906,16 @@ describe("Team: nur Eigenes", () => {
       .where(
         and(
           eq(schema.lagerRolleRecht.lagerId, id),
-          eq(schema.lagerRolleRecht.rolle, "team"),
+          eq(schema.lagerRolleRecht.rolle, "leitung"),
         ),
       );
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: id,
-      rolle: "team",
+      rolle: "leitung",
       recht: "aufgaben.eigene",
       erlaubt: false,
     });
-    expect((await anfrage(team(), "GET", `${L(id)}/aufgaben`)).status).toBe(
+    expect((await anfrage(leitung(), "GET", `${L(id)}/aufgaben`)).status).toBe(
       403,
     );
     // Die Lagerleitung lässt sich nicht aussperren
@@ -1246,13 +1280,13 @@ describe("Löschen", () => {
 });
 
 describe("Änderungsfeed", () => {
-  test("das Team bekommt nur die Einträge eigener Aufgaben, Lesen alle", async () => {
+  test("nur eigene Einträge mit aufgaben.eigene, alle mit lesen_alle", async () => {
     const id = await neuesLager();
     const [vorher] = await db
       .select({ seq: schema.lager.seq })
       .from(schema.lager)
       .where(eq(schema.lager.id, id));
-    const eigene = await neu({ verantwortlichPersonId: team().id }, id);
+    const eigene = await neu({ verantwortlichPersonId: leitung().id }, id);
     const fremde = await neu({}, id);
     await anfrage(leiter(), "PATCH", `${L(id)}/aufgaben/${fremde.id}`, {
       version: 1,
@@ -1262,26 +1296,20 @@ describe("Änderungsfeed", () => {
       (
         await anfrage(konto, "GET", `${L(id)}/aenderungen?seit=${vorher!.seq}`)
       ).body.eintraege.map((e: { id: string }) => e.id);
-    expect(await feed(team())).toEqual([eigene.id]);
-    expect((await feed(konten.lesen)).sort()).toEqual(
+    expect((await feed(leitung())).sort()).toEqual(
       [eigene.id, fremde.id, fremde.id].sort(),
     );
-    // Ohne seit: Das Team sieht den Typ, weil es eigene Aufgaben lesen darf
-    const typen = await anfrage(team(), "GET", `${L(id)}/aenderungen`);
+    await entziehe(id, ...NUR_EIGENE);
+    expect(await feed(leitung())).toEqual([eigene.id]);
+    // Ohne seit: Der Typ bleibt sichtbar, weil eigene Aufgaben lesbar sind
+    const typen = await anfrage(leitung(), "GET", `${L(id)}/aenderungen`);
     expect(typen.body.objekttypen).toContain("aufgabe");
   });
 
-  test("Lesen ohne Aufgabenrecht sieht den Typ nicht", async () => {
+  test("ohne Aufgabenrecht ist der Typ nicht sichtbar", async () => {
     const id = await neuesLager();
-    await db.insert(schema.lagerRolleRecht).values([
-      {
-        lagerId: id,
-        rolle: "lesen",
-        recht: "aufgaben.lesen_alle",
-        erlaubt: false,
-      },
-    ]);
-    const typen = await anfrage(konten.lesen, "GET", `${L(id)}/aenderungen`);
+    await entziehe(id, ...NUR_EIGENE, "aufgaben.eigene");
+    const typen = await anfrage(leitung(), "GET", `${L(id)}/aenderungen`);
     expect(typen.body.objekttypen).not.toContain("aufgabe");
   });
 });
@@ -1416,23 +1444,30 @@ describe("Benachrichtigungen", () => {
     expect(JSON.stringify(gesendet)).not.toContain("Anderer Titel");
   });
 
-  test("Team setzt den Status der eigenen Aufgabe: die anderen Beteiligten erfahren es, es selbst nicht", async () => {
+  test("wer den Status der eigenen Aufgabe setzt, erfährt es selbst nicht, die anderen Beteiligten schon", async () => {
     const u = await mitglied();
     const a = await neu({
-      verantwortlichPersonId: team().id,
+      verantwortlichPersonId: leitung().id,
       unterstuetzungPersonIds: [u],
     });
-    const s = await anfrage(team(), "PUT", `${L()}/aufgaben/${a.id}/status`, {
-      version: 1,
-      status: "erledigt",
-    });
+    const s = await anfrage(
+      leitung(),
+      "PUT",
+      `${L()}/aufgaben/${a.id}/status`,
+      {
+        version: 1,
+        status: "erledigt",
+      },
+    );
     expect(s.status).toBe(200);
     expect(await arten(u, a.id)).toEqual([
       "aufgabe_geaendert",
       "aufgabe_zugeteilt",
     ]);
     expect(
-      (await arten(team().id!, a.id)).filter((x) => x === "aufgabe_geaendert"),
+      (await arten(leitung().id!, a.id)).filter(
+        (x) => x === "aufgabe_geaendert",
+      ),
     ).toEqual([]);
   });
 
@@ -1606,10 +1641,12 @@ describe("Warteschlange für Offline-Änderungen", () => {
   });
 
   test("die Rechte der Rolle gelten wie an den Routen", async () => {
-    const eigene = await neu({ verantwortlichPersonId: team().id });
+    await entziehe(lagerId, ...NUR_EIGENE);
+    onTestFinished(() => standardRechte(lagerId));
+    const eigene = await neu({ verantwortlichPersonId: leitung().id });
     const fremde = await neu();
     const [anlegen, aendern, statusEigene, statusFremde, loeschen] =
-      await sende(team(), [
+      await sende(leitung(), [
         { typ: "aufgabe.anlegen", nutzlast: { titel: "X" } },
         {
           typ: "aufgabe.aendern",
@@ -1636,14 +1673,15 @@ describe("Warteschlange für Offline-Änderungen", () => {
       code: "NICHT_GEFUNDEN",
     });
     expect(loeschen!.code).toBe("KEINE_BERECHTIGUNG");
-    // Lesen hat weder bearbeiten noch eigene
-    const [lesen] = await sende(konten.lesen, [
+    // Weder bearbeiten noch eigene
+    await entziehe(lagerId, "aufgaben.eigene");
+    const [ohneRecht] = await sende(leitung(), [
       {
         typ: "aufgabe.status",
         nutzlast: { id: fremde.id, version: 1, status: "laeuft" },
       },
     ]);
-    expect(lesen!.code).toBe("KEINE_BERECHTIGUNG");
+    expect(ohneRecht!.code).toBe("KEINE_BERECHTIGUNG");
     const get = await anfrage(leiter(), "GET", `${L()}/aufgaben/${fremde.id}`);
     expect(get.body.status).toBe("offen");
   });

@@ -177,12 +177,12 @@ beforeAll(async () => {
     {
       lagerId: lagerIds.aktiv,
       personId: ids.mitCeviName,
-      rolle: "team",
+      rolle: "leitung",
       sanitaet: true,
     },
     { lagerId: lagerIds.aktiv, personId: ids.gesperrt, rolle: "leitung" },
     { lagerId: lagerIds.aktiv, personId: ids.deaktiviert, rolle: "leitung" },
-    { lagerId: lagerIds.aktiv, personId: ids.kind, rolle: "lesen" },
+    { lagerId: lagerIds.aktiv, personId: ids.kind, rolle: "leitung" },
     // Eine falsche Zeile einer fremden Abteilung gibt nichts frei
     { lagerId: lagerIds.aktiv, personId: ids.fremd, rolle: "lagerleitung" },
   ]);
@@ -397,7 +397,7 @@ describe("GET /api/v1/koffer/lager", () => {
     expect(liste).toEqual(
       [
         { personId: leitende.id!, rolle: "lagerleitung", sanitaet: false },
-        { personId: ids.mitCeviName, rolle: "team", sanitaet: true },
+        { personId: ids.mitCeviName, rolle: "leitung", sanitaet: true },
       ].sort((a, b) => a.personId.localeCompare(b.personId)),
     );
   });
@@ -414,12 +414,16 @@ describe("GET /api/v1/koffer/lager", () => {
     const dazu = await db
       .insert(schema.lagerMitglied)
       .values([
-        { lagerId: lagerIds.aktiv, personId: admin.id!, rolle: "team" },
-        { lagerId: lagerIds.aktiv, personId: ids.entwickler, rolle: "lesen" },
+        { lagerId: lagerIds.aktiv, personId: admin.id!, rolle: "leitung" },
+        {
+          lagerId: lagerIds.aktiv,
+          personId: ids.entwickler,
+          rolle: "lagerleitung",
+        },
       ])
       .returning({ personId: schema.lagerMitglied.personId });
-    expect(await rolleVon(admin.id!)).toBe("team");
-    expect(await rolleVon(ids.entwickler)).toBe("lesen");
+    expect(await rolleVon(admin.id!)).toBe("leitung");
+    expect(await rolleVon(ids.entwickler)).toBe("lagerleitung");
     for (const { personId } of dazu) {
       await db
         .delete(schema.lagerMitglied)
@@ -580,17 +584,17 @@ describe("Lagersanität in der Verwaltung", () => {
     ).toBe(400);
     expect((await setze(lagerIds.entwurf, person, {})).status).toBe(400);
     expect(
-      (await setze(lagerIds.entwurf, person, { rolle: "team" })).status,
+      (await setze(lagerIds.entwurf, person, { rolle: "leitung" })).status,
     ).toBe(204);
     expect(await zeile(person)).toMatchObject({ sanitaet: false });
     await setze(lagerIds.entwurf, person, { sanitaet: true });
     expect(await zeile(person)).toMatchObject({
-      rolle: "team",
+      rolle: "leitung",
       sanitaet: true,
     });
-    await setze(lagerIds.entwurf, person, { rolle: "leitung" });
+    await setze(lagerIds.entwurf, person, { rolle: "lagerleitung" });
     expect(await zeile(person)).toMatchObject({
-      rolle: "leitung",
+      rolle: "lagerleitung",
       sanitaet: true,
     });
     const { mitglieder } = await json<{

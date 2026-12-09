@@ -39,7 +39,7 @@ import { leseStrom } from "./sse.js";
 
 bereiteAuthTestsVor();
 
-// Server-Sent Events des Lagers (#367) gegen die ganze App mit echten Sitzungen. Zwei Tabellen nur dieses Tests (Schema lager_ereignisse_test): «objekt» mit Leserecht aufgaben.lesen_alle (das Team hat es nicht) und «offen» mit pinnwand.lesen (alle Rollen)
+// Server-Sent Events des Lagers (#367) gegen die ganze App mit echten Sitzungen. Zwei Tabellen nur dieses Tests (Schema lager_ereignisse_test): «objekt» mit Leserecht aufgaben.lesen_alle (der Leitung hier entzogen) und «offen» mit pinnwand.lesen (beide Rollen)
 const sql = postgres(API_URL);
 const besitzer = postgres(BESITZER_URL, { max: 1, onnotice: () => {} });
 const db = erstelleDb(sql);
@@ -86,8 +86,7 @@ let welt: Welt;
 let admin: PersonaKonto;
 let lagerleitung: PersonaKonto;
 let leitung: PersonaKonto;
-let team: PersonaKonto;
-let lesen: PersonaKonto;
+let zweite: PersonaKonto;
 let ohneMitgliedschaft: PersonaKonto;
 let fremd: PersonaKonto;
 let ohneLogin: PersonaKonto;
@@ -106,18 +105,10 @@ beforeAll(async () => {
   registriereLagerTabelle({ tabelle: offen, recht: "pinnwand.lesen" });
 
   welt = await erstelleWelt(db, auth);
-  [admin, lagerleitung, leitung, team, lesen, ohneMitgliedschaft, fremd] =
+  [admin, lagerleitung, leitung, zweite, ohneMitgliedschaft, fremd] =
     await Promise.all(
       (
-        [
-          "admin",
-          "slA",
-          "slB",
-          "leitendeA",
-          "leitendeB",
-          "elternA",
-          "demoEltern",
-        ] as const
+        ["admin", "slA", "slB", "leitendeA", "elternA", "demoEltern"] as const
       ).map((p) =>
         // Die Lagerleitung braucht den zweiten Faktor (#423)
         p === "slA" ? legePersonaMitFaktorAn(welt, p) : legePersonaAn(welt, p),
@@ -138,18 +129,31 @@ beforeAll(async () => {
     for (const [konto, rolle] of [
       [lagerleitung, "lagerleitung"],
       [leitung, "leitung"],
-      [team, "team"],
-      [lesen, "lesen"],
+      [zweite, "leitung"],
     ] as const) {
       await db
         .insert(schema.lagerMitglied)
         .values({ lagerId: zeile.id, personId: konto.id!, rolle });
     }
+    await ohneObjektrecht(zeile.id);
     return zeile.id;
   };
   lagerId = await legeLager("aktiv");
   geschlossenId = await legeLager("abgeschlossen");
 });
+
+// Die Leitung liest «objekt» nicht
+const ohneObjektrecht = async (id: string) => {
+  await db
+    .delete(schema.lagerRolleRecht)
+    .where(eq(schema.lagerRolleRecht.lagerId, id));
+  await db.insert(schema.lagerRolleRecht).values({
+    lagerId: id,
+    rolle: "leitung",
+    recht: "aufgaben.lesen_alle",
+    erlaubt: false,
+  });
+};
 
 let ausgabe: MockInstance<typeof console.log>;
 beforeEach(() => {
@@ -250,8 +254,8 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
   });
 
   test("ein Schreibvorgang erreicht jede Verbindung des Lagers, gefiltert nach lesbaren Typen, ohne Inhalt", async () => {
-    const [l, t, ls] = await Promise.all(
-      [lagerleitung, team, lesen].map((k) => verbinde(k)),
+    const [l, t, al] = await Promise.all(
+      [lagerleitung, leitung, admin].map((k) => verbinde(k)),
     );
     const zeile = await schreibe(objekt, "Geheimer Titel");
 
@@ -260,10 +264,10 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
       event: "aenderung",
       data: { bis: await seq(), objekttypen: ["objekt"] },
     });
-    expect((await ls.strom.naechstesEreignis()) as object).toMatchObject({
+    expect((await al.strom.naechstesEreignis()) as object).toMatchObject({
       data: { objekttypen: ["objekt"] },
     });
-    // Das Team darf «objekt» nicht lesen: Es erfährt nichts, auch nicht, dass etwas geschah
+    // Die Leitung darf «objekt» nicht lesen: Es erfährt nichts, auch nicht, dass etwas geschah
     expect(await t.strom.naechstesEreignis(300)).toBeUndefined();
 
     // Nie Inhalt, ID oder Name; genau diese beiden Felder
@@ -277,12 +281,12 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
       expect(block.roh).not.toContain(zeile.id);
     }
 
-    // Ein Typ, den alle lesen, erreicht auch das Team
+    // Ein Typ, den alle lesen, erreicht auch die Leitung
     await schreibe(offen);
     expect(await t.strom.naechstesEreignis()).toMatchObject({
       data: { objekttypen: ["offen"] },
     });
-    await Promise.all([l, t, ls].map((x) => x.strom.schliesse()));
+    await Promise.all([l, t, al].map((x) => x.strom.schliesse()));
   });
 
   test("mehrere Schreibvorgänge in kurzer Zeit ergeben eine Meldung bis zur letzten Folgenummer", async () => {
@@ -338,19 +342,19 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
 
   describe("Wiederverbinden", () => {
     test("mit Last-Event-ID holt die Verbindung nach, was inzwischen geschah", async () => {
-      const erste = await verbinde(team);
+      const erste = await verbinde(leitung);
       const alt = Number(erste.erste.id);
       await erste.strom.schliesse();
       await schreibe(offen);
       await schreibe(objekt);
 
-      const neu = await verbinde(team, lagerId, {
+      const neu = await verbinde(leitung, lagerId, {
         "Last-Event-ID": String(alt),
       });
       expect(neu.erste).toMatchObject({
         event: "aenderung",
         id: String(await seq()),
-        // Alle Typen, die das Team lesen darf (auch die der echten Module, zum Beispiel Aufgaben), nicht mehr: nicht «objekt»
+        // Alle Typen, die die Leitung lesen darf (auch die der echten Module, zum Beispiel Aufgaben), nicht mehr: nicht «objekt»
         data: {
           bis: await seq(),
           objekttypen: expect.arrayContaining(["offen"]),
@@ -365,11 +369,11 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
     test("ist die Folgenummer aktuell, kommt «bereit»; auch mit ?seit=", async () => {
       await schreibe(offen);
       const jetzt = await seq();
-      const a = await verbinde(team, lagerId, {
+      const a = await verbinde(leitung, lagerId, {
         "Last-Event-ID": String(jetzt),
       });
       expect(a.erste).toMatchObject({ event: "bereit", data: { bis: jetzt } });
-      const b = await verbinde(team, lagerId, {}, `?seit=${jetzt - 1}`);
+      const b = await verbinde(leitung, lagerId, {}, `?seit=${jetzt - 1}`);
       expect(b.erste).toMatchObject({
         event: "aenderung",
         data: { bis: jetzt },
@@ -378,7 +382,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
     });
 
     test("eine Folgenummer aus der Zukunft heisst neu laden", async () => {
-      const { erste, strom } = await verbinde(team, lagerId, {
+      const { erste, strom } = await verbinde(leitung, lagerId, {
         "Last-Event-ID": String((await seq()) + 100),
       });
       expect(erste).toMatchObject({
@@ -389,7 +393,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
     });
 
     test("ein ungültiger Last-Event-ID zählt nicht", async () => {
-      const { erste, strom } = await verbinde(team, lagerId, {
+      const { erste, strom } = await verbinde(leitung, lagerId, {
         "Last-Event-ID": "abc",
       });
       expect(erste).toMatchObject({ event: "bereit" });
@@ -399,7 +403,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
 
   describe("Rechte", () => {
     test("jedes Mitglied und die Abteilungsleitung dürfen verbinden", async () => {
-      for (const konto of [admin, lagerleitung, leitung, team, lesen]) {
+      for (const konto of [admin, lagerleitung, leitung, zweite]) {
         const { strom } = await verbinde(konto);
         await strom.schliesse();
       }
@@ -409,15 +413,15 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
       expect((await oeffne(ohneMitgliedschaft)).status).toBe(404);
       expect((await oeffne(fremd)).status).toBe(404);
       expect((await oeffne(ohneLogin)).status).toBe(401);
-      expect((await oeffne(team, "keine-id")).status).toBe(400);
-      expect((await oeffne(team, lagerId, {}, "?seit=-1")).status).toBe(400);
-      expect((await oeffne(team, lagerId, {}, "?x=1")).status).toBe(400);
-      expect((await oeffne(team, randomUUID())).status).toBe(404);
+      expect((await oeffne(leitung, "keine-id")).status).toBe(400);
+      expect((await oeffne(leitung, lagerId, {}, "?seit=-1")).status).toBe(400);
+      expect((await oeffne(leitung, lagerId, {}, "?x=1")).status).toBe(400);
+      expect((await oeffne(leitung, randomUUID())).status).toBe(404);
       expect(ereignisverteiler.anzahl).toBe(0);
     });
 
     test("ein abgeschlossenes Lager ist lesbar", async () => {
-      const { erste, strom } = await verbinde(team, geschlossenId);
+      const { erste, strom } = await verbinde(leitung, geschlossenId);
       expect(erste).toMatchObject({ event: "bereit" });
       await strom.schliesse();
     });
@@ -425,12 +429,12 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
 
   describe("Obergrenzen", () => {
     test("das vierte Gerät eines Kontos beendet die älteste Verbindung", async () => {
-      const a = await verbinde(team);
-      const b = await verbinde(team);
-      const c = await verbinde(team);
-      expect(ereignisverteiler.anzahlKonto(team.id!)).toBe(3);
-      const d = await verbinde(team);
-      expect(ereignisverteiler.anzahlKonto(team.id!)).toBe(3);
+      const a = await verbinde(leitung);
+      const b = await verbinde(leitung);
+      const c = await verbinde(leitung);
+      expect(ereignisverteiler.anzahlKonto(leitung.id!)).toBe(3);
+      const d = await verbinde(leitung);
+      expect(ereignisverteiler.anzahlKonto(leitung.id!)).toBe(3);
       // Die älteste endet mit der Aufforderung, neu zu verbinden
       expect(await a.strom.naechstesEreignis()).toMatchObject({
         event: "ende",
@@ -445,8 +449,8 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
         });
       }
       // Eine zweite Person ist davon nicht betroffen
-      const andere = await verbinde(lesen);
-      expect(ereignisverteiler.anzahlKonto(lesen.id!)).toBe(1);
+      const andere = await verbinde(zweite);
+      expect(ereignisverteiler.anzahlKonto(zweite.id!)).toBe(1);
       await Promise.all([b, c, d, andere].map((x) => x.strom.schliesse()));
     });
 
@@ -456,7 +460,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
         proInstanz: 3,
         kontrolleMs: 3_600_000,
       });
-      const mini = miniApp(klein, { l: lagerleitung, t: team, le: lesen });
+      const mini = miniApp(klein, { l: lagerleitung, t: leitung, le: zweite });
       const frage = (konto: string, id = lagerId) =>
         mini.request(`/${id}/ereignisse`, { headers: { "x-konto": konto } });
       const a = await frage("l");
@@ -502,7 +506,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
         herzschlagMs: 20,
         kontrolleMs: 3_600_000,
       });
-      const mini = miniApp(klein, { t: team });
+      const mini = miniApp(klein, { t: leitung });
       const antwort = await mini.request(`/${lagerId}/ereignisse`);
       const strom = leseStrom(antwort);
       expect(await strom.naechster()).toMatchObject({ event: "bereit" });
@@ -538,42 +542,42 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
     }
 
     test("ein Rollenwechsel durch die Verwaltung beendet nur die Verbindungen dieser Person", async () => {
-      const t = await verbinde(team);
-      const l = await verbinde(lesen);
-      expect((await setzeRolle(team.id!, "leitung")).status).toBe(204);
+      const t = await verbinde(leitung);
+      const l = await verbinde(zweite);
+      expect((await setzeRolle(leitung.id!, "lagerleitung")).status).toBe(204);
       await endet(t.strom);
-      expect(ereignisverteiler.anzahlKonto(team.id!)).toBe(0);
-      // Beim Neuverbinden gilt die neue Rolle: Leitung liest «objekt»
-      const neu = await verbinde(team);
+      expect(ereignisverteiler.anzahlKonto(leitung.id!)).toBe(0);
+      // Beim Neuverbinden gilt die neue Rolle: Die Lagerleitung liest «objekt»
+      const neu = await verbinde(leitung);
       await schreibe(objekt);
       expect(await neu.strom.naechstesEreignis()).toMatchObject({
         data: { objekttypen: ["objekt"] },
       });
       // Eine andere Person bleibt verbunden
-      expect(ereignisverteiler.anzahlKonto(lesen.id!)).toBe(1);
-      await setzeRolle(team.id!, "team");
+      expect(ereignisverteiler.anzahlKonto(zweite.id!)).toBe(1);
+      await setzeRolle(leitung.id!, "leitung");
       await Promise.all([l.strom.schliesse(), neu.strom.schliesse()]);
     });
 
     test("Entfernen beendet die Verbindung, das Neuverbinden endet mit 404", async () => {
       // Das Konto wird entfernt und danach wiederhergestellt
-      const t = await verbinde(team);
+      const t = await verbinde(leitung);
       const antwort = await app.request(
-        `/api/v1/admin/lager/${lagerId}/mitglieder/${team.id}`,
+        `/api/v1/admin/lager/${lagerId}/mitglieder/${leitung.id}`,
         { method: "DELETE", headers: admin.headers },
       );
       expect(antwort.status).toBe(204);
       await endet(t.strom);
-      expect((await oeffne(team)).status).toBe(404);
+      expect((await oeffne(leitung)).status).toBe(404);
       await db
         .insert(schema.lagerMitglied)
-        .values({ lagerId, personId: team.id!, rolle: "team" });
+        .values({ lagerId, personId: leitung.id!, rolle: "leitung" });
     });
 
     test("eine Änderung der Rechte beendet alle Verbindungen des Lagers, danach gelten die neuen", async () => {
-      const t = await verbinde(team);
+      const t = await verbinde(leitung);
       const l = await verbinde(lagerleitung);
-      const andereLager = await verbinde(team, geschlossenId);
+      const andereLager = await verbinde(leitung, geschlossenId);
       const antwort = await app.request(`/api/v1/lager/${lagerId}/rechte`, {
         method: "PUT",
         headers: {
@@ -582,14 +586,14 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
         },
         body: JSON.stringify({
           rechte: [
-            { rolle: "team", recht: "aufgaben.lesen_alle", erlaubt: true },
+            { rolle: "leitung", recht: "aufgaben.lesen_alle", erlaubt: true },
           ],
         }),
       });
       expect(antwort.status).toBe(204);
       await endet(t.strom);
       await endet(l.strom);
-      const neu = await verbinde(team);
+      const neu = await verbinde(leitung);
       await schreibe(objekt);
       expect(await neu.strom.naechstesEreignis()).toMatchObject({
         data: { objekttypen: ["objekt"] },
@@ -597,25 +601,23 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
       expect(ereignisverteiler.anzahlLager(geschlossenId)).toBe(1);
       await andereLager.strom.schliesse();
       await neu.strom.schliesse();
-      await db
-        .delete(schema.lagerRolleRecht)
-        .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+      await ohneObjektrecht(lagerId);
     });
 
     test("die Kontrolle beendet Verbindungen, deren Sitzung weg ist, und lässt gültige in Ruhe", async () => {
       const wegwerf = await legePersonaAn(welt, "leitendeB");
       await db
         .insert(schema.lagerMitglied)
-        .values({ lagerId, personId: wegwerf.id!, rolle: "lesen" });
+        .values({ lagerId, personId: wegwerf.id!, rolle: "leitung" });
       const w = await verbinde(wegwerf);
-      const t = await verbinde(team);
+      const t = await verbinde(leitung);
       await db
         .delete(schema.session)
         .where(eq(schema.session.userId, wegwerf.id!));
       await ereignisverteiler.kontrolliere();
       await endet(w.strom);
       expect(await t.strom.naechstesEreignis(300)).toBeUndefined();
-      expect(ereignisverteiler.anzahlKonto(team.id!)).toBe(1);
+      expect(ereignisverteiler.anzahlKonto(leitung.id!)).toBe(1);
       await t.strom.schliesse();
     });
 
@@ -638,7 +640,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
         (id: string) =>
           db
             .update(schema.lagerMitglied)
-            .set({ rolle: "lesen" })
+            .set({ rolle: "lagerleitung" })
             .where(eq(schema.lagerMitglied.personId, id)),
         (id: string) =>
           db
@@ -677,7 +679,7 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
     });
 
     test("scheitert die Kontrolle selbst, enden alle Verbindungen (SR-54)", async () => {
-      const v = await verbinde(team);
+      const v = await verbinde(leitung);
       const kaputt = vi.spyOn(db, "select").mockImplementation(() => {
         throw new Error("Datenbank weg");
       });
@@ -699,11 +701,11 @@ describe("GET /api/v1/lager/{id}/ereignisse", () => {
   });
 
   test("der Client legt auf: Die Verbindung verschwindet", async () => {
-    const { strom } = await verbinde(team);
-    expect(ereignisverteiler.anzahlKonto(team.id!)).toBe(1);
+    const { strom } = await verbinde(leitung);
+    expect(ereignisverteiler.anzahlKonto(leitung.id!)).toBe(1);
     await strom.schliesse();
     await vi.waitFor(() =>
-      expect(ereignisverteiler.anzahlKonto(team.id!)).toBe(0),
+      expect(ereignisverteiler.anzahlKonto(leitung.id!)).toBe(0),
     );
   });
 });

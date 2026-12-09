@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1g (#377): Lager-Check. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Die Rechte (Standard): check.lesen Lagerleitung, Abteilungsleitung, Leitung und Lesen (nicht das Team); die eigenen Punkte ändern zeitplan.bearbeiten (nur Lagerleitung und Abteilungsleitung) und check.lesen. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
+// Die Rechte (Standard): check.lesen Lagerleitung, Abteilungsleitung, Leitung; die eigenen Punkte ändern zeitplan.bearbeiten (nur Lagerleitung und Abteilungsleitung) und check.lesen. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

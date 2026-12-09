@@ -66,7 +66,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 
 beforeEach(() => {
   jetzt = new Date("2041-06-12T08:00:00Z");
@@ -77,8 +79,8 @@ beforeEach(() => {
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
+  ["mitglied", "leitung"],
+  ["zweite", "leitung"],
 ] as const;
 
 type Lager = Awaited<ReturnType<typeof neuesLager>>;
@@ -106,7 +108,7 @@ async function neuesLager(
       rolle,
     })),
   );
-  const person = (p: LagerPersona) => konten[p].id!;
+  const person = (p: Wer) => konten[p].id!;
 
   const [abschnitt] = await db
     .insert(schema.tagesabschnitt)
@@ -151,7 +153,7 @@ async function neuesLager(
       tagesabschnittId: abschnitt!.id,
     })
     .returning({ id: schema.dienst.id });
-  const schicht = (datum: string, p: LagerPersona) => ({
+  const schicht = (datum: string, p: Wer) => ({
     lagerId: id,
     lagerSeq: 0,
     lagertagId: tag(datum),
@@ -162,14 +164,14 @@ async function neuesLager(
   await db
     .insert(schema.schicht)
     .values([
-      schicht(HEUTE, "team"),
+      schicht(HEUTE, "mitglied"),
       schicht(HEUTE, "leitung"),
-      schicht(addiereTage(HEUTE, 2), "team"),
-      schicht(addiereTage(HEUTE, 10), "team"),
+      schicht(addiereTage(HEUTE, 2), "mitglied"),
+      schicht(addiereTage(HEUTE, 10), "mitglied"),
     ]);
 
   await db.insert(schema.anwesenheit).values(
-    (["lagerleitung", "team", "lesen"] as const).map((p) => ({
+    (["lagerleitung", "mitglied", "zweite"] as const).map((p) => ({
       lagerId: id,
       lagerSeq: 0,
       lagertagId: tag(HEUTE),
@@ -216,7 +218,7 @@ async function neuesLager(
 
   const aufgabe = (
     titel: string,
-    wer: LagerPersona,
+    wer: Wer,
     frist: string | null,
     extra: Partial<typeof schema.aufgabe.$inferInsert> = {},
   ) => ({
@@ -229,13 +231,13 @@ async function neuesLager(
   });
   await db.insert(schema.aufgabe).values([
     aufgabe("Zelte", "lagerleitung", addiereTage(HEUTE, -2)),
-    aufgabe("Küchenplan", "team", addiereTage(HEUTE, -5), {
+    aufgabe("Küchenplan", "mitglied", addiereTage(HEUTE, -5), {
       status: "erledigt",
       erledigtAm: new Date(),
     }),
-    aufgabe("Material", "team", addiereTage(HEUTE, 3)),
-    aufgabe("Wasser", "team", addiereTage(HEUTE, 20), { status: "laeuft" }),
-    aufgabe("Ohne Frist", "team", null),
+    aufgabe("Material", "mitglied", addiereTage(HEUTE, 3)),
+    aufgabe("Wasser", "mitglied", addiereTage(HEUTE, 20), { status: "laeuft" }),
+    aufgabe("Ohne Frist", "mitglied", null),
     aufgabe("Elternbrief", "leitung", addiereTage(HEUTE, 1)),
     aufgabe("Heutiges", "leitung", HEUTE),
   ]);
@@ -249,7 +251,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -259,28 +263,43 @@ async function lies(konto: PersonaKonto, pfad: string): Promise<Antwort> {
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-const heute = (l: Lager, p: LagerPersona) =>
+const heute = (l: Lager, p: Wer) =>
   lies(konten[p], `/api/v1/lager/${l.id}/heute`);
-const woche = (l: Lager, p: LagerPersona) =>
+const woche = (l: Lager, p: Wer) =>
   lies(konten[p], `/api/v1/lager/${l.id}/meine-woche`);
-const start = (l: Lager, p: LagerPersona) =>
+const start = (l: Lager, p: Wer) =>
   lies(konten[p], `/api/v1/lager/${l.id}/start`);
-const widget = (l: Lager, p: LagerPersona) =>
+const widget = (l: Lager, p: Wer) =>
   lies(konten[p], `/api/v1/lager/${l.id}/widget`);
 const titel = (liste: { titel: string }[]) => liste.map((x) => x.titel).sort();
 
-// Entzieht einer Rolle Rechte (Zeile in lager_rolle_recht)
-async function entziehe(
-  l: Lager,
-  rolle: "leitung" | "team" | "lesen",
-  rechte: string[],
-) {
-  await db
-    .insert(schema.lagerRolleRecht)
-    .values(
-      rechte.map((recht) => ({ lagerId: l.id, rolle, recht, erlaubt: false })),
-    );
+// Entzieht der Leitung Rechte (Zeile in lager_rolle_recht)
+async function entziehe(l: Lager, rechte: string[]) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: l.id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
 }
+const freigeben = (l: Lager) =>
+  db
+    .delete(schema.lagerRolleRecht)
+    .where(eq(schema.lagerRolleRecht.lagerId, l.id));
+
+// Ohne diese Rechte liest die Leitung nur das Eigene und das, was an alle geht
+const ALLES_LESEN = [
+  "aufgaben.lesen_alle",
+  "aufgaben.bearbeiten",
+  "check.lesen",
+  "hoecks.lesen_alle",
+  "hoecks.bearbeiten",
+  "anwesenheit.lesen_alle",
+  "tagesseiten.lesen",
+  "tagesseiten.bearbeiten",
+];
 
 describe("Hilfen für die Zeit", () => {
   test("Zürcher Datum, Tage addieren und zählen", () => {
@@ -299,8 +318,6 @@ describe("Rechte", () => {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -319,27 +336,32 @@ describe("Rechte", () => {
 
   test("ein abgeschlossenes Lager lässt sich lesen", async () => {
     const l = await neuesLager({ status: "abgeschlossen" });
-    expect((await heute(l, "team")).status).toBe(200);
+    expect((await heute(l, "mitglied")).status).toBe(200);
     expect((await start(l, "leitung")).status).toBe(200);
   });
 
   test("fehlt der Rolle jeder Teil, ist es 403; ein Teil genügt für 200", async () => {
     const l = await neuesLager();
-    await entziehe(l, "team", ["wetter.lesen", "einteilung.lesen"]);
-    // Team: Tagesseiten, Anwesenheit (alle) fehlen ohnehin; Höcks der Art team bleiben
-    const a = await heute(l, "team");
+    await entziehe(l, [
+      ...ALLES_LESEN,
+      "wetter.lesen",
+      "einteilung.lesen",
+      "einteilung.bearbeiten",
+    ]);
+    // Höcks der Art team bleiben
+    const a = await heute(l, "mitglied");
     expect(a.status).toBe(200);
     expect(a.body.wetter).toBeNull();
     expect(a.body.schichten).toBeNull();
     expect(a.body.tagesseite).toBeNull();
     expect(a.body.anwesenheit).toBeNull();
     expect(titel(a.body.hoecks)).toEqual(["Teamhöck"]);
-    await entziehe(l, "team", ["hoecks.team_lesen"]);
-    expect((await heute(l, "team")).status).toBe(403);
+    await entziehe(l, ["hoecks.team_lesen"]);
+    expect((await heute(l, "mitglied")).status).toBe(403);
     // Meine Woche: die eigenen Aufgaben (aufgaben.eigene) sind noch da
-    expect((await woche(l, "team")).status).toBe(200);
-    await entziehe(l, "team", ["aufgaben.eigene"]);
-    expect((await woche(l, "team")).status).toBe(403);
+    expect((await woche(l, "mitglied")).status).toBe(200);
+    await entziehe(l, ["aufgaben.eigene"]);
+    expect((await woche(l, "mitglied")).status).toBe(403);
   });
 });
 
@@ -375,11 +397,12 @@ describe("Heute", () => {
     expect(JSON.stringify(a.body)).not.toMatch(/notfall/i);
   });
 
-  test("das Team sieht nur, was es lesen darf", async () => {
+  test("ohne die Rechte auf alles nur, was an alle geht", async () => {
     const l = await neuesLager({ ort: true });
-    const a = await heute(l, "team");
+    await entziehe(l, ALLES_LESEN);
+    const a = await heute(l, "mitglied");
     expect(a.status).toBe(200);
-    // Tagesseiten und Anwesenheit aller sind nicht Teil der Team-Rechte
+    // Tagesseiten und Anwesenheit aller fehlen
     expect(a.body.tagesseite).toBeNull();
     expect(a.body.anwesenheit).toBeNull();
     expect(a.body.wetter.tag).toMatchObject({ datum: HEUTE });
@@ -393,13 +416,13 @@ describe("Heute", () => {
     expect(JSON.stringify(a.body)).not.toContain("Leitungshöck");
   });
 
-  test("Lesen sieht Tagesseite, Anwesenheit, alle Höcks und die Aufgaben des Tages", async () => {
+  test("die Leitung sieht Tagesseite, Anwesenheit, alle Höcks und die Aufgaben des Tages", async () => {
     const l = await neuesLager();
-    const a = await heute(l, "lesen");
+    const a = await heute(l, "zweite");
     expect(a.body.tagesseite.seite.notiz).toBe("Ausflugstag");
     expect(a.body.anwesenheit.zeilen).toHaveLength(1);
     expect(titel(a.body.hoecks)).toEqual(["Leitungshöck", "Teamhöck"]);
-    // «Lesen» hat aufgaben.lesen_alle: die Aufgabe des Tages gehört dazu
+    // Die Leitung hat aufgaben.lesen_alle: die Aufgabe des Tages gehört dazu
     expect(titel(a.body.tagesseite.aufgaben)).toEqual(["Heutiges"]);
   });
 
@@ -423,8 +446,8 @@ describe("Heute", () => {
   test("das Wetter wird höchstens einmal abgerufen, auch mit Tagesseite", async () => {
     const l = await neuesLager({ ort: true });
     await heute(l, "lagerleitung");
-    await heute(l, "team");
-    await heute(l, "lesen");
+    await heute(l, "mitglied");
+    await heute(l, "zweite");
     expect(wetterAbrufe).toBe(1);
   });
 
@@ -436,9 +459,10 @@ describe("Heute", () => {
 });
 
 describe("Meine Woche", () => {
-  test("das Team sieht nur Eigenes", async () => {
+  test("ein Mitglied ohne die Rechte auf alles sieht nur Eigenes", async () => {
     const l = await neuesLager();
-    const a = await woche(l, "team");
+    await entziehe(l, ALLES_LESEN);
+    const a = await woche(l, "mitglied");
     expect(a.status).toBe(200);
     expect(a.body).toMatchObject({ von: HEUTE, bis: "2041-06-18" });
     // Offen, eigene, Frist bis Ende der Woche (auch Überfälliges); nicht: erledigt, später, ohne Frist, fremde
@@ -450,7 +474,7 @@ describe("Meine Woche", () => {
     expect(a.body.schichten[0].dienst).toMatchObject({ name: "Küche" });
     expect(
       a.body.schichten.every(
-        (s: { personId: string }) => s.personId === konten.team.id,
+        (s: { personId: string }) => s.personId === konten.mitglied.id,
       ),
     ).toBe(true);
     // Team-Höcks der Woche, reduziert
@@ -477,13 +501,17 @@ describe("Meine Woche", () => {
 
   test("Teile ohne Recht sind null", async () => {
     const l = await neuesLager();
-    await entziehe(l, "lesen", ["aufgaben.eigene", "einteilung.lesen"]);
-    // «lesen» hat aufgaben.lesen_alle: Aufgaben bleiben, Schichten fallen weg
-    const a = await woche(l, "lesen");
+    await entziehe(l, [
+      "aufgaben.eigene",
+      "einteilung.lesen",
+      "einteilung.bearbeiten",
+    ]);
+    // Mit aufgaben.lesen_alle bleiben die Aufgaben, die Schichten fallen weg
+    const a = await woche(l, "zweite");
     expect(a.body.schichten).toBeNull();
     expect(a.body.aufgaben).not.toBeNull();
-    await entziehe(l, "team", ["aufgaben.eigene", "einteilung.lesen"]);
-    const t = await woche(l, "team");
+    await entziehe(l, ALLES_LESEN);
+    const t = await woche(l, "mitglied");
     expect(t.body.aufgaben).toBeNull();
     expect(t.body.schichten).toBeNull();
     expect(t.body.hoecks).toHaveLength(2);
@@ -492,7 +520,7 @@ describe("Meine Woche", () => {
   test("die Woche rückt mit der Uhr", async () => {
     const l = await neuesLager();
     jetzt = new Date("2041-06-14T08:00:00Z");
-    const a = await woche(l, "team");
+    const a = await woche(l, "mitglied");
     expect(a.body).toMatchObject({ von: "2041-06-14", bis: "2041-06-20" });
     // Die Schicht von heute (12.) fällt weg, die vom 14. bleibt
     expect(a.body.schichten.map((s: { datum: string }) => s.datum)).toEqual([
@@ -542,7 +570,7 @@ describe("Start", () => {
     expect(alle.body.fortschritt.aufgaben.gesamt).toBe(7);
     expect(titel(alle.body.ueberfaellig)).toEqual(["Zelte"]);
     expect(titel(alle.body.eigene)).toEqual(["Elternbrief", "Heutiges"]);
-    await entziehe(l, "leitung", [
+    await entziehe(l, [
       "aufgaben.lesen_alle",
       "aufgaben.bearbeiten",
       "zeitplan.lesen",
@@ -563,7 +591,7 @@ describe("Start", () => {
 
   test("ohne Leserecht auf Aufgaben sind deren Teile null", async () => {
     const l = await neuesLager();
-    await entziehe(l, "leitung", [
+    await entziehe(l, [
       "aufgaben.lesen_alle",
       "aufgaben.bearbeiten",
       "aufgaben.eigene",
@@ -576,10 +604,10 @@ describe("Start", () => {
 });
 
 describe("Start und Mein Bereich für alle Rollen (#919)", () => {
-  // Ein Zimmer, eine Fahrt und eine Gruppe mit dem Team und einem Kind, eine Packliste, To-dos und eine Umfrage
+  // Ein Zimmer, eine Fahrt und eine Gruppe mit dem Mitglied und einem Kind, eine Packliste, To-dos und eine Umfrage
   async function bestuecke(l: Lager) {
     const basis = { lagerId: l.id, lagerSeq: 0 };
-    const team = konten.team.id!;
+    const team = konten.mitglied.id!;
     const [kind] = await db
       .insert(schema.teilnehmer)
       .values({ ...basis, vorname: "Bereichkind", nachname: "Geheimname" })
@@ -653,13 +681,18 @@ describe("Start und Mein Bereich für alle Rollen (#919)", () => {
     return { beitragId: beitrag!.id };
   }
 
-  test("das Team bekommt den Start mit dem Eigenen, ohne Zahlen aller, ohne Check, nie ein Kind", async () => {
+  test("ohne die Rechte auf alles: Start mit dem Eigenen, Zahlen nur der eigenen, ohne Check, nie ein Kind", async () => {
     const l = await neuesLager();
+    await entziehe(l, ALLES_LESEN);
     const { beitragId } = await bestuecke(l);
-    const a = await start(l, "team");
+    const a = await start(l, "mitglied");
     expect(a.status).toBe(200);
-    expect(a.body.fortschritt.aufgaben).toBeNull();
-    expect(a.body.ueberfaellig).toBeNull();
+    // Ohne das Recht auf alle zählt die Leitung nur die eigenen
+    expect(a.body.fortschritt.aufgaben).toEqual({
+      gesamt: 4,
+      erledigt: 1,
+      ueberfaellig: 0,
+    });
     expect(a.body.check).toBeNull();
     expect(titel(a.body.eigene)).toEqual(["Material", "Ohne Frist", "Wasser"]);
     expect(a.body).toMatchObject({
@@ -669,16 +702,16 @@ describe("Start und Mein Bereich für alle Rollen (#919)", () => {
       packliste: { punkte: 2, gepackt: 1 },
       todos: { offen: 1 },
       naechsterDienst: { datum: HEUTE, dienst: "Küche", ende: null },
-      // Lagerleitung, Leitung und Team dürfen abstimmen, Lesen nicht
+      // Alle vier Mitglieder dürfen abstimmen
       umfrage: { beitragId, titel: "Lagerlied", teilnehmende: 1 },
     });
-    expect(a.body.umfrage.berechtigte).toBe(3);
+    expect(a.body.umfrage.berechtigte).toBe(4);
     expect(JSON.stringify(a.body)).not.toMatch(/Bereichkind|Geheimname/);
     expect(
       antwortVerletzungen("/api/v1/lager/{id}/start", "get", 200, a.body),
     ).toEqual([]);
 
-    const w = await woche(l, "team");
+    const w = await woche(l, "mitglied");
     expect(w.body).toMatchObject({
       zimmer: { name: "Eiger" },
       gruppe: { name: "Wölfe" },
@@ -698,12 +731,14 @@ describe("Start und Mein Bereich für alle Rollen (#919)", () => {
   test("ohne das Recht der Quelle ist der Teil null; ohne start.lesen 403", async () => {
     const l = await neuesLager();
     await bestuecke(l);
-    await entziehe(l, "team", [
+    await entziehe(l, [
       "einteilung.lesen",
+      "einteilung.bearbeiten",
       "packliste.lesen",
       "pinnwand.lesen",
+      "pinnwand.bearbeiten",
     ]);
-    expect((await start(l, "team")).body).toMatchObject({
+    expect((await start(l, "mitglied")).body).toMatchObject({
       zimmer: null,
       fahrten: null,
       gruppe: null,
@@ -712,8 +747,8 @@ describe("Start und Mein Bereich für alle Rollen (#919)", () => {
       umfrage: null,
       todos: { offen: 1 },
     });
-    await entziehe(l, "team", ["start.lesen"]);
-    expect((await start(l, "team")).status).toBe(403);
+    await entziehe(l, ["start.lesen"]);
+    expect((await start(l, "mitglied")).status).toBe(403);
   });
 
   test("Lagerleitung: Check-Stand in Zahlen; Heute nennt Fälliges und To-dos", async () => {
@@ -733,7 +768,7 @@ describe("Start und Mein Bereich für alle Rollen (#919)", () => {
 describe("Datenbanklast", () => {
   test("die Zahl der Abfragen hängt nicht von der Datenmenge ab", async () => {
     const l = await neuesLager({ ort: true });
-    const zaehle = async (pfad: string, p: LagerPersona) => {
+    const zaehle = async (pfad: string, p: Wer) => {
       const vor = abfragen;
       expect((await lies(konten[p], pfad)).status).toBe(200);
       return abfragen - vor;
@@ -791,8 +826,6 @@ describe("Widget-Stand (#848)", () => {
       abteilungsleitung: 200,
       lagerleitung: 200,
       leitung: 200,
-      team: 200,
-      lesen: 200,
       ohneMitgliedschaft: 404,
       fremdeAbteilung: 404,
       ohneLogin: 401,
@@ -810,7 +843,7 @@ describe("Widget-Stand (#848)", () => {
       ).status,
     ).toBe(404);
     const l = await neuesLager({ status: "abgeschlossen" });
-    expect((await widget(l, "team")).status).toBe(200);
+    expect((await widget(l, "mitglied")).status).toBe(200);
   });
 
   test("nur Zahlen und Daten, je Rolle mit dem Leserecht der Quelle", async () => {
@@ -818,7 +851,7 @@ describe("Widget-Stand (#848)", () => {
     await db.insert(schema.lagerBenachrichtigung).values(
       [null, null, new Date()].map((gelesenAm) => ({
         lagerId: l.id,
-        personId: konten.team.id!,
+        personId: konten.mitglied.id!,
         art: "pinnwand",
         objektTyp: "pinnwand",
         objektId: l.id,
@@ -847,7 +880,8 @@ describe("Widget-Stand (#848)", () => {
       dienstId: kueche!.id,
       teilnehmerId: kind!.id,
     });
-    const team = await widget(l, "team");
+    await entziehe(l, ["tagesseiten.lesen", "tagesseiten.bearbeiten"]);
+    const team = await widget(l, "mitglied");
     expect(team.body).toEqual({
       heute: HEUTE,
       tageBisBeginn: 8,
@@ -856,7 +890,7 @@ describe("Widget-Stand (#848)", () => {
       eigeneDienste: [
         { dienst: "Küche", abschnitt: "Tag", zeit: null, ende: null },
       ],
-      // Team liest keine Tagesseiten
+      // Ohne tagesseiten.lesen
       wichtigHeute: null,
       wichtigTitel: null,
       eigeneAufgaben: {
@@ -889,6 +923,7 @@ describe("Widget-Stand (#848)", () => {
       /Widgetkind|Geheimname|Küchenplan|Tag 20|Aggregatelager|Ausflugstag|personId|teilnehmer/,
     );
 
+    await freigeben(l);
     const leitung = await widget(l, "leitung");
     expect(leitung.body).toMatchObject({
       eigeneDiensteHeute: 1,
@@ -918,18 +953,17 @@ describe("Widget-Stand (#848)", () => {
       },
       naechsteAufgaben: [{ titel: "Zelte", frist: addiereTage(HEUTE, -2) }],
     });
-    const lesen = await widget(l, "lesen");
-    expect(lesen.body).toMatchObject({
-      eigeneDienste: [],
-      wichtigTitel: ["Sonnencreme"],
-      naechsteAufgaben: [],
-    });
   });
 
   test("ohne Leserecht der Quelle ist der Teil null", async () => {
     const l = await neuesLager();
-    await entziehe(l, "team", ["einteilung.lesen", "aufgaben.eigene"]);
-    const a = await widget(l, "team");
+    await entziehe(l, [
+      ...ALLES_LESEN,
+      "einteilung.lesen",
+      "einteilung.bearbeiten",
+      "aufgaben.eigene",
+    ]);
+    const a = await widget(l, "mitglied");
     expect(a.status).toBe(200);
     expect(a.body).toMatchObject({
       eigeneDiensteHeute: null,
@@ -943,7 +977,8 @@ describe("Widget-Stand (#848)", () => {
     });
 
     // Ohne Tagesseiten fehlt «Wichtig heute» auch der Leitung, der Rest bleibt
-    await entziehe(l, "leitung", ["tagesseiten.lesen"]);
+    await freigeben(l);
+    await entziehe(l, ["tagesseiten.lesen", "tagesseiten.bearbeiten"]);
     const b = await widget(l, "leitung");
     expect(b.body).toMatchObject({
       wichtigHeute: null,

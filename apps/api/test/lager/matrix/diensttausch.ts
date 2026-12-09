@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L4f (#389): Diensttausch. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Die Rechte (Standard): diensttausch.anfragen Lagerleitung, Abteilungsleitung, Leitung und Team; diensttausch.entscheiden Lagerleitung, Abteilungsleitung und Leitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
+// Die Rechte (Standard): diensttausch.anfragen Lagerleitung, Abteilungsleitung, Leitung; diensttausch.entscheiden Lagerleitung, Abteilungsleitung und Leitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
 // Die Abteilungsleitung ist kein Mitglied: Anfragen stellt sie nicht (403 KEIN_MITGLIED, im abgeschlossenen Lager greift davor der Schreibschutz 409). Erfolge, die einen Stand brauchen (Anfrage stellen, entscheiden, zurückziehen), stehen in diensttausch.test.ts: Hier trifft jede Anfrage eine unbekannte Schicht oder Tauschanfrage (404).
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
@@ -28,7 +28,7 @@ const alleLesen = (erfolg: number) => {
   const e = status({ ...nichtMitglied }, erfolg);
   return { aktiv: e, abgeschlossen: e };
 };
-// diensttausch.anfragen lesen (Lagerleitung, Abteilungsleitung, Leitung, Team)
+// diensttausch.anfragen lesen (Lagerleitung, Abteilungsleitung, Leitung)
 const eigeneLesen = (erfolg: number) => {
   const e = status({ ...nichtMitglied }, erfolg);
   return { aktiv: e, abgeschlossen: e };

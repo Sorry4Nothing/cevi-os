@@ -48,7 +48,7 @@ const offenAbfrage = z.strictObject({
   limit: z.coerce.number().int().min(1).max(200).default(SEITE),
 });
 
-// Zimmer und Zelte des Lagers (#385). Lesen braucht einteilung.lesen: Lagerleitung, Leitung und Lesen sehen alle Zimmer mit Plätzen, Belegung und Namen, das Team nur das eigene Zimmer mit den Namen der Mitbewohner (nur Namen, keine Plätze, keine Notiz). Einteilen und Zimmer ändern braucht einteilung.bearbeiten (Standard: Lagerleitung und Leitung). Mehr Personen als Plätze ist erlaubt: Die Antworten melden belegt, plaetze und ueberbelegt, die App warnt, die Route sperrt nicht. Jede Schreibroute geht durch lager/sync.ts (Version, Folgenummer, Feed); Zimmer löschen ist endgültig samt seinen Zuordnungen
+// Zimmer und Zelte des Lagers (#385). Lesen braucht einteilung.lesen und zeigt alle Zimmer mit Plätzen, Belegung und Namen. Einteilen und Zimmer ändern braucht einteilung.bearbeiten (Standard: Lagerleitung und Leitung). Mehr Personen als Plätze ist erlaubt: Die Antworten melden belegt, plaetze und ueberbelegt, die App warnt, die Route sperrt nicht. Jede Schreibroute geht durch lager/sync.ts (Version, Folgenummer, Feed); Zimmer löschen ist endgültig samt seinen Zuordnungen
 export function erstelleZimmerRouten({ db }: { db: Db }) {
   const lesen = lagerZugriff(db, { recht: "einteilung.lesen" });
   const bearbeiten = lagerZugriff(db, { recht: "einteilung.bearbeiten" });

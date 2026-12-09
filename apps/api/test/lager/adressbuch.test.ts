@@ -63,7 +63,7 @@ const TAG = 24 * 60 * 60 * 1000;
 const plusTage = (datum: string, tage: number) =>
   new Date(Date.parse(`${datum}T00:00:00Z`) + tage * TAG);
 
-// Lager der Testabteilung mit den Lager-Personas als Mitglieder (Lagerleitung, Leitung, Team, Lesen)
+// Lager der Testabteilung mit den Lager-Personas als Mitglieder (Lagerleitung, Leitung)
 async function legeLager(
   bis = "2027-07-24",
   status: "aktiv" | "abgeschlossen" = "aktiv",
@@ -91,8 +91,6 @@ async function mitglieder(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -186,13 +184,11 @@ const vorhanden = async (id: string) =>
   ).length === 1;
 
 describe("Rechte je Lager-Persona", () => {
-  // Im Standard hat nur die Lagerleitung (und als solche die Abteilungsleitung) das Adressbuch; Leitung, Team und Lesen bekommen 403
+  // Im Standard hat nur die Lagerleitung (und als solche die Abteilungsleitung) das Adressbuch; die Leitung bekommt 403
   const nur = (erfolg: number): Record<LagerPersona, number> => ({
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: 403,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -271,14 +267,19 @@ describe("Rechte je Lager-Persona", () => {
     // Das Recht gilt vor dem Schreibschutz: Wer nicht lesen darf, bekommt 403, nicht 409
     expect(
       (
-        await anfrage(konten.team, "POST", `${L(geschlossenId)}/adressbuch`, {
-          name: "X",
-        })
+        await anfrage(
+          konten.leitung,
+          "POST",
+          `${L(geschlossenId)}/adressbuch`,
+          {
+            name: "X",
+          },
+        )
       ).status,
     ).toBe(403);
   });
 
-  test("ein eingestelltes Recht gilt: die Leitung liest, schreibt aber nicht; das Team bleibt draussen", async () => {
+  test("ein eingestelltes Recht gilt: die Leitung liest, schreibt aber nicht", async () => {
     const id = await legeLager();
     await mitglieder(id);
     await neu({ name: "Eingestellt" }, id);
@@ -295,9 +296,6 @@ describe("Rechte je Lager-Persona", () => {
           name: "X",
         })
       ).status,
-    ).toBe(403);
-    expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/adressbuch`)).status,
     ).toBe(403);
     // Wird das Recht wieder entzogen, sieht die Leitung nichts mehr
     await db
@@ -316,13 +314,13 @@ describe("Rechte je Lager-Persona", () => {
 });
 
 describe("kein Leck an Dritte", () => {
-  test("Änderungsfeed: Leitung, Team und Lesen sehen weder Typ noch Zeilen-ID des Adressbuchs", async () => {
+  test("Änderungsfeed: die Leitung sieht weder Typ noch Zeilen-ID des Adressbuchs", async () => {
     const id = await legeLager();
     await mitglieder(id);
     const vor = (await anfrage(leiter(), "GET", `${L(id)}/aenderungen`)).body
       .seq as number;
     const k = await neu({ name: "Geheim" }, id);
-    for (const p of ["leitung", "team", "lesen"] as const) {
+    for (const p of ["leitung"] as const) {
       const typen = (await anfrage(konten[p], "GET", `${L(id)}/aenderungen`))
         .body.objekttypen as string[];
       expect(typen).not.toContain("adressbuch_kontakt");
@@ -348,7 +346,7 @@ describe("kein Leck an Dritte", () => {
   test("Benachrichtigungsauflösung gibt kein Adressbuch frei", async () => {
     const k = await neu();
     const a = await anfrage(
-      konten.team,
+      konten.leitung,
       "GET",
       `/api/v1/lager/aufloesen/lager_pinnwand/${k.id}`,
     );
@@ -420,7 +418,7 @@ describe("Audit-Log", () => {
     const id = await legeLager();
     await mitglieder(id);
     const k = await neu({ name: "Einzeln" }, id);
-    await anfrage(konten.team, "GET", `${L(id)}/adressbuch/${k.id}`);
+    await anfrage(konten.leitung, "GET", `${L(id)}/adressbuch/${k.id}`);
     expect(await eintraege("lager_adressbuch_gelesen", k.id)).toHaveLength(0);
     await anfrage(leiter(), "GET", `${L(id)}/adressbuch/${k.id}`);
     const zeilen = await eintraege("lager_adressbuch_gelesen", k.id);

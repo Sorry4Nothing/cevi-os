@@ -18,7 +18,7 @@ const gleich = (e: Record<LagerPersona, number>) => ({
   abgeschlossen: e,
 });
 
-// Lager-Route: Lagerleitung und Abteilungsleitung kommen durch, Leitung, Team und Lesen bekommen 403 (vor dem Schreibschutz), Nicht-Mitglieder und die fremde Abteilung 404
+// Lager-Route: Lagerleitung und Abteilungsleitung kommen durch, die Leitung bekommt 403 (vor dem Schreibschutz), Nicht-Mitglieder und die fremde Abteilung 404
 const leitung = (erfolg: number) =>
   status(
     {

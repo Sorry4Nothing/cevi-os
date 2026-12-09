@@ -40,7 +40,7 @@ afterAll(async () => {
   await sql_.end();
 });
 
-// Zwei Tabellen, die auf lager_datei zeigen und nur dieser Test kennt (eigenes Schema, nicht in einer Migration): «beitrag» mit pinnwand.lesen (Team darf lesen), «intern» mit dokumente.lesen_alle (Team darf nicht)
+// Zwei Tabellen, die auf lager_datei zeigen und nur dieser Test kennt (eigenes Schema, nicht in einer Migration): «beitrag» mit pinnwand.lesen (im Test nie entzogen), «intern» mit dokumente.lesen_alle (im Test der Leitung entzogen)
 const testSchema = pgSchema(SCHEMA);
 const beitrag = testSchema.table("beitrag", {
   ...lagerSpalten(),
@@ -180,7 +180,7 @@ beforeAll(async () => {
     };
   };
   await Promise.all(
-    ["lagerleitung", "leitung", "team", "lesen", "ohne", "viel"].map((n) =>
+    ["lagerleitung", "leitung", "zweite", "ohne", "viel"].map((n) =>
       konto(n, abteilungId),
     ),
   );
@@ -206,10 +206,14 @@ beforeAll(async () => {
   zuId = await legeLager(abteilungId, "abgeschlossen");
   fremdLagerId = await legeLager(fremdeAbteilungId, "aktiv");
   for (const l of [lagerId, zuId]) {
-    for (const rolle of ["lagerleitung", "leitung", "team", "lesen"] as const) {
+    for (const [name, rolle] of [
+      ["lagerleitung", "lagerleitung"],
+      ["leitung", "leitung"],
+      ["zweite", "leitung"],
+    ] as const) {
       await db
         .insert(schema.lagerMitglied)
-        .values({ lagerId: l, personId: personen[rolle]!.id, rolle });
+        .values({ lagerId: l, personId: personen[name]!.id, rolle });
     }
   }
   await db
@@ -296,6 +300,29 @@ describe("Link-Prüfung mit bösen Eingaben", () => {
   });
 });
 
+// Entzieht der Leitung im Lager die Rechte für die Dauer von fn
+async function ohneRechte(
+  rechte: readonly string[],
+  fn: () => Promise<void>,
+  id = lagerId,
+) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+  try {
+    await fn();
+  } finally {
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, id));
+  }
+}
+
 describe("Anlegen: Rechte je Rolle", () => {
   test("Lagerleitung und Leitung legen an, die Antwort zeigt nur die Ansicht", async () => {
     for (const person of ["lagerleitung", "leitung"]) {
@@ -317,9 +344,7 @@ describe("Anlegen: Rechte je Rolle", () => {
     }
   });
 
-  test("Team und Lesen bekommen 403, Nicht-Mitglied und fremde Abteilung 404", async () => {
-    expect((await anlegen("team")).status).toBe(403);
-    expect((await anlegen("lesen")).status).toBe(403);
+  test("Nicht-Mitglied und fremde Abteilung bekommen 404", async () => {
     expect((await anlegen("ohne")).status).toBe(404);
     expect((await anlegen("fremd", {}, lagerId)).status).toBe(404);
   });
@@ -332,7 +357,13 @@ describe("Anlegen: Rechte je Rolle", () => {
 
   test("abgeschlossenes Lager: 409, Recht fehlt: 403 vor 409", async () => {
     expect((await anlegen("leitung", {}, zuId)).status).toBe(409);
-    expect((await anlegen("team", {}, zuId)).status).toBe(403);
+    await ohneRechte(
+      DATEI_RECHTE,
+      async () => {
+        expect((await anlegen("leitung", {}, zuId)).status).toBe(403);
+      },
+      zuId,
+    );
   });
 
   test("eine Einstellung der Lagerleitung wirkt: Leitung ohne Bearbeitungsrechte bekommt 403", async () => {
@@ -501,7 +532,7 @@ describe("Lesen: sichtbar nur über einen lesbaren Datensatz", () => {
     const lesen = (p: string) =>
       rufe(p, "GET", `/${lagerId}/dateien/${datei.id}`);
     expect((await lesen("leitung")).status).toBe(200);
-    for (const p of ["lagerleitung", "team", "lesen", "ohne", "fremd"]) {
+    for (const p of ["lagerleitung", "zweite", "ohne", "fremd"]) {
       expect((await lesen(p)).status).toBe(404);
     }
     // Nach 24 Stunden sieht auch die Person ihn nicht mehr
@@ -517,7 +548,7 @@ describe("Lesen: sichtbar nur über einen lesbaren Datensatz", () => {
     await binde(beitrag, datei.id);
     const lesen = (p: string, id = lagerId) =>
       rufe(p, "GET", `/${id}/dateien/${datei.id}`);
-    for (const p of ["lagerleitung", "leitung", "team", "lesen"]) {
+    for (const p of ["lagerleitung", "leitung", "zweite"]) {
       expect((await lesen(p)).status).toBe(200);
     }
     expect((await lesen("ohne")).status).toBe(404);
@@ -527,14 +558,16 @@ describe("Lesen: sichtbar nur über einen lesbaren Datensatz", () => {
     expect((await lesen("leitung", fremdLagerId)).status).toBe(404);
   });
 
-  test("ein Datensatz mit strengerem Recht zeigt den Eintrag dem Team nicht", async () => {
+  test("ein Datensatz mit strengerem Recht zeigt den Eintrag ohne dieses Recht nicht", async () => {
     const datei = await neueDatei("leitung");
     await binde(intern, datei.id);
     const lesen = (p: string) =>
       rufe(p, "GET", `/${lagerId}/dateien/${datei.id}`);
-    expect((await lesen("team")).status).toBe(404);
-    expect((await lesen("lesen")).status).toBe(200);
-    expect((await lesen("lagerleitung")).status).toBe(200);
+    expect((await lesen("zweite")).status).toBe(200);
+    await ohneRechte(["dokumente.lesen_alle"], async () => {
+      expect((await lesen("zweite")).status).toBe(404);
+      expect((await lesen("lagerleitung")).status).toBe(200);
+    });
   });
 
   test("ein gelöschter Datensatz gibt den Eintrag nicht mehr frei", async () => {
@@ -542,7 +575,7 @@ describe("Lesen: sichtbar nur über einen lesbaren Datensatz", () => {
     const [zeile] = await binde(beitrag, datei.id);
     await db.delete(beitrag).where(eq(beitrag.id, zeile!.id));
     expect(
-      (await rufe("team", "GET", `/${lagerId}/dateien/${datei.id}`)).status,
+      (await rufe("zweite", "GET", `/${lagerId}/dateien/${datei.id}`)).status,
     ).toBe(404);
   });
 
@@ -554,7 +587,7 @@ describe("Lesen: sichtbar nur über einen lesbaren Datensatz", () => {
       .returning({ id: beitrag.id });
     expect(fremd).toBeDefined();
     expect(
-      (await rufe("team", "GET", `/${lagerId}/dateien/${datei.id}`)).status,
+      (await rufe("zweite", "GET", `/${lagerId}/dateien/${datei.id}`)).status,
     ).toBe(404);
   });
 
@@ -580,17 +613,19 @@ describe("Änderungsfeed", () => {
       };
     const ids = (f: Awaited<ReturnType<typeof feed>>) =>
       f.eintraege.filter((e) => e.objekttyp === "lager_datei").map((e) => e.id);
-    const team = ids(await feed("team"));
-    expect(team).toContain(verwiesen.id);
-    expect(team).not.toContain(frei.id);
-    expect(team).not.toContain(nurLesen.id);
-    const lesen = ids(await feed("lesen"));
-    expect(lesen).toContain(verwiesen.id);
-    expect(lesen).toContain(nurLesen.id);
-    expect(lesen).not.toContain(frei.id);
+    await ohneRechte(["dokumente.lesen_alle"], async () => {
+      const eng = ids(await feed("zweite"));
+      expect(eng).toContain(verwiesen.id);
+      expect(eng).not.toContain(frei.id);
+      expect(eng).not.toContain(nurLesen.id);
+    });
+    const alle = ids(await feed("zweite"));
+    expect(alle).toContain(verwiesen.id);
+    expect(alle).toContain(nurLesen.id);
+    expect(alle).not.toContain(frei.id);
     // Der Typ steht in der Liste der lesbaren Objekttypen, auch ohne eigenes Recht
     const stand = (await (
-      await rufe("lesen", "GET", `/${lagerId}/aenderungen`)
+      await rufe("zweite", "GET", `/${lagerId}/aenderungen`)
     ).json()) as {
       objekttypen: string[];
     };
@@ -606,7 +641,11 @@ describe("Löschen entfernt nur die Verknüpfung", () => {
     expect((await rufe("leitung", "DELETE", `${url}?version=2`)).status).toBe(
       409,
     );
-    expect((await rufe("team", "DELETE", `${url}?version=1`)).status).toBe(403);
+    await ohneRechte(DATEI_RECHTE, async () => {
+      expect((await rufe("zweite", "DELETE", `${url}?version=1`)).status).toBe(
+        403,
+      );
+    });
     expect((await rufe("ohne", "DELETE", `${url}?version=1`)).status).toBe(404);
     expect(
       (
@@ -653,15 +692,17 @@ describe("Löschen entfernt nur die Verknüpfung", () => {
 
   test("ein Eintrag, den die Person nicht sieht, lässt sich nicht löschen (404 vor 403)", async () => {
     const datei = await neueDatei("leitung");
-    expect(
-      (
-        await rufe(
-          "team",
-          "DELETE",
-          `/${lagerId}/dateien/${datei.id}?version=1`,
-        )
-      ).status,
-    ).toBe(403);
+    await ohneRechte(DATEI_RECHTE, async () => {
+      expect(
+        (
+          await rufe(
+            "zweite",
+            "DELETE",
+            `/${lagerId}/dateien/${datei.id}?version=1`,
+          )
+        ).status,
+      ).toBe(403);
+    });
     expect(
       (
         await rufe(
@@ -862,7 +903,7 @@ describe("Verweisregister", () => {
       const lesen = (p: string) =>
         rufe(p, "GET", `/${lagerId}/dateien/${datei.id}`);
       expect((await lesen("lagerleitung")).status).toBe(200);
-      expect((await lesen("team")).status).toBe(404);
+      expect((await lesen("zweite")).status).toBe(404);
     } finally {
       entferneDateiVerweis(beitrag.datei);
       registriereDateiVerweis({

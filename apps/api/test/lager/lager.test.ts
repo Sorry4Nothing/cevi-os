@@ -424,13 +424,15 @@ describe("PATCH /api/v1/admin/lager/{id}", () => {
 describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
   test("setzt, ändert und entfernt ein Mitglied und schreibt das Audit-Log ohne Namen", async () => {
     const id = await legeLager("entwurf");
-    expect((await setzeRolle(id, leitende.id!, "team")).status).toBe(204);
-    expect(await mitgliedZeile(id, leitende.id!)).toMatchObject({
-      rolle: "team",
-    });
     expect((await setzeRolle(id, leitende.id!, "leitung")).status).toBe(204);
     expect(await mitgliedZeile(id, leitende.id!)).toMatchObject({
       rolle: "leitung",
+    });
+    expect((await setzeRolle(id, leitende.id!, "lagerleitung")).status).toBe(
+      204,
+    );
+    expect(await mitgliedZeile(id, leitende.id!)).toMatchObject({
+      rolle: "lagerleitung",
     });
     expect(
       (
@@ -446,20 +448,20 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
     expect(audit.map((a) => [a.aktion, a.details])).toEqual([
       [
         "mitglied_gesetzt",
-        { personId: leitende.id, rolle: "team", vorher: null },
+        { personId: leitende.id, rolle: "leitung", vorher: null },
       ],
       [
         "mitglied_gesetzt",
-        { personId: leitende.id, rolle: "leitung", vorher: "team" },
+        { personId: leitende.id, rolle: "lagerleitung", vorher: "leitung" },
       ],
-      ["mitglied_entfernt", { personId: leitende.id, rolle: "leitung" }],
+      ["mitglied_entfernt", { personId: leitende.id, rolle: "lagerleitung" }],
     ]);
   });
 
   test("die Liste nennt Name und Rolle, nie Zugangsdaten", async () => {
     const id = await legeLager("aktiv", [
       [sl, "lagerleitung"],
-      [leitende, "team"],
+      [leitende, "leitung"],
     ]);
     const antwort = await anfrage(admin, "GET", `${ADMIN}/${id}/mitglieder`);
     expect(antwort.status).toBe(200);
@@ -484,7 +486,7 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
   test("die Liste nennt den Pfad des Profilbilds, ohne Bild null (#668)", async () => {
     const id = await legeLager("aktiv", [
       [sl, "lagerleitung"],
-      [leitende, "team"],
+      [leitende, "leitung"],
     ]);
     await db
       .insert(schema.profilbild)
@@ -513,7 +515,7 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
     const nurGesperrt = await wegwerfPerson({ banned: true });
     const fremd = await wegwerfPerson({ abteilungId: welt.demoAbteilungId });
     for (const personId of [randomUUID(), deaktiviert, nurGesperrt, fremd]) {
-      expect((await setzeRolle(id, personId, "team")).status).toBe(404);
+      expect((await setzeRolle(id, personId, "leitung")).status).toBe(404);
       expect(await mitgliedZeile(id, personId)).toBeUndefined();
     }
   });
@@ -521,11 +523,13 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
   test.each([
     ["unbekannte Rolle", { rolle: "admin" }],
     ["fehlende Rolle", {}],
+    ["entfallene Rolle team", { rolle: "team" }],
+    ["entfallene Rolle lesen", { rolle: "lesen" }],
     [
       "ressortId (kommt mit den Ressorts)",
-      { rolle: "team", ressortId: randomUUID() },
+      { rolle: "leitung", ressortId: randomUUID() },
     ],
-    ["unbekanntes Feld", { rolle: "team", lagerId: randomUUID() }],
+    ["unbekanntes Feld", { rolle: "leitung", lagerId: randomUUID() }],
   ])("%s ist 400", async (_name, body) => {
     const id = await legeLager("entwurf");
     expect(
@@ -543,7 +547,7 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
   test("ein aktives Lager behält seine letzte Lagerleitung (Rolle ändern und Entfernen), ein Entwurf nicht", async () => {
     const aktiv = await legeLager("aktiv", [
       [sl, "lagerleitung"],
-      [leitende, "team"],
+      [leitende, "leitung"],
     ]);
     const herabstufen = await setzeRolle(aktiv, sl.id!, "leitung");
     expect(herabstufen.status).toBe(409);
@@ -588,8 +592,8 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
       [leitende, "lagerleitung"],
     ]);
     const antworten = await Promise.all([
-      setzeRolle(id, sl.id!, "lesen"),
-      setzeRolle(id, leitende.id!, "lesen"),
+      setzeRolle(id, sl.id!, "leitung"),
+      setzeRolle(id, leitende.id!, "leitung"),
     ]);
     expect(antworten.map((a) => a.status).sort()).toEqual([204, 409]);
     const rollen = await db
@@ -601,7 +605,7 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
 
   test("in einem abgeschlossenen Lager ändert sich kein Mitglied (409), ein fremdes Lager ist 404", async () => {
     const zu = await legeLager("abgeschlossen", [[sl, "lagerleitung"]]);
-    const setzen = await setzeRolle(zu, leitende.id!, "team");
+    const setzen = await setzeRolle(zu, leitende.id!, "leitung");
     expect(setzen.status).toBe(409);
     expect(await setzen.json()).toMatchObject({ code: "LAGER_GESCHLOSSEN" });
     expect(
@@ -615,7 +619,7 @@ describe("Mitglieder: /api/v1/admin/lager/{id}/mitglieder", () => {
           demoAdmin,
           "PUT",
           `${ADMIN}/${zu}/mitglieder/${leitende.id}`,
-          { rolle: "team" },
+          { rolle: "leitung" },
         )
       ).status,
     ).toBe(404);
@@ -639,7 +643,7 @@ describe("Rolle bei jeder Anfrage: /api/v1/lager", () => {
   test("Rollenwechsel und Entfernen wirken bei der nächsten Anfrage, ohne neue Anmeldung", async () => {
     const id = await legeLager("aktiv", [
       [sl, "lagerleitung"],
-      [leitende, "team"],
+      [leitende, "leitung"],
     ]);
     const lies = async () => {
       const antwort = await anfrage(leitende, "GET", `${LAGER}/${id}`);
@@ -650,9 +654,11 @@ describe("Rolle bei jeder Anfrage: /api/v1/lager", () => {
           : null,
       ];
     };
-    expect(await lies()).toEqual([200, "team"]);
-    expect((await setzeRolle(id, leitende.id!, "lesen")).status).toBe(204);
-    expect(await lies()).toEqual([200, "lesen"]);
+    expect(await lies()).toEqual([200, "leitung"]);
+    expect((await setzeRolle(id, leitende.id!, "lagerleitung")).status).toBe(
+      204,
+    );
+    expect(await lies()).toEqual([200, "lagerleitung"]);
     expect(
       (
         await anfrage(
@@ -670,7 +676,7 @@ describe("Rolle bei jeder Anfrage: /api/v1/lager", () => {
   });
 
   test("die Liste zeigt nur Lager mit Mitgliedschaft, mit der eigenen Rolle; die Abteilungsleitung alle der Abteilung", async () => {
-    const mitglied = await legeLager("aktiv", [[eltern, "lesen"]]);
+    const mitglied = await legeLager("aktiv", [[eltern, "leitung"]]);
     const keinMitglied = await legeLager("aktiv", [[sl, "lagerleitung"]]);
     const fremdes = await legeLager("aktiv", [], welt.demoAbteilungId);
     const ids = async (konto: PersonaKonto) =>
@@ -682,7 +688,7 @@ describe("Rolle bei jeder Anfrage: /api/v1/lager", () => {
     const meine = await ids(eltern);
     expect(meine.map((l) => l.id)).toContain(mitglied);
     expect(meine.map((l) => l.id)).not.toContain(keinMitglied);
-    expect(meine.find((l) => l.id === mitglied)?.rolle).toBe("lesen");
+    expect(meine.find((l) => l.id === mitglied)?.rolle).toBe("leitung");
     const alle = await ids(admin);
     expect(alle.map((l) => l.id)).toEqual(
       expect.arrayContaining([mitglied, keinMitglied]),
@@ -695,7 +701,7 @@ describe("Rolle bei jeder Anfrage: /api/v1/lager", () => {
   });
 
   test("das Lager gibt den Schreibschutz an und liefert weder Zugangsdaten noch interne Felder", async () => {
-    const id = await legeLager("archiviert", [[sl, "team"]]);
+    const id = await legeLager("archiviert", [[sl, "leitung"]]);
     const antwort = await anfrage(sl, "GET", `${LAGER}/${id}`);
     expect(antwort.status).toBe(200);
     const text = await antwort.text();
@@ -712,7 +718,7 @@ describe("Rolle bei jeder Anfrage: /api/v1/lager", () => {
       logoMediumId: null,
       wetterOrt: { status: "kein_ort", name: null },
       uebung: false,
-      rolle: "team",
+      rolle: "leitung",
       schreibgeschuetzt: true,
       rechte: expect.any(Array),
     });
@@ -747,22 +753,22 @@ describe("Datenbank", () => {
     const person = await wegwerfPerson();
     await db
       .insert(schema.lagerMitglied)
-      .values({ lagerId: id, personId: person, rolle: "team" });
+      .values({ lagerId: id, personId: person, rolle: "leitung" });
     await db.delete(schema.user).where(eq(schema.user.id, person));
     expect(await mitgliedZeile(id, person)).toBeUndefined();
     await db
       .insert(schema.lagerMitglied)
-      .values({ lagerId: id, personId: sl.id!, rolle: "team" });
+      .values({ lagerId: id, personId: sl.id!, rolle: "leitung" });
     await db.delete(schema.lager).where(eq(schema.lager.id, id));
     expect(await mitgliedZeile(id, sl.id!)).toBeUndefined();
   });
 
   test("eine Person ist je Lager nur einmal Mitglied", async () => {
-    const id = await legeLager("aktiv", [[sl, "team"]]);
+    const id = await legeLager("aktiv", [[sl, "leitung"]]);
     await expect(
       db
         .insert(schema.lagerMitglied)
-        .values({ lagerId: id, personId: sl.id!, rolle: "lesen" }),
+        .values({ lagerId: id, personId: sl.id!, rolle: "lagerleitung" }),
     ).rejects.toMatchObject({ cause: { code: "23505" } });
   });
 });
@@ -775,16 +781,7 @@ describe("Eigene Rechte, Übungslager und Neuigkeiten (#520)", () => {
     };
 
   test("das Lager nennt die Rechte der eigenen Rolle, nie die anderer Rollen", async () => {
-    const id = await legeLager("aktiv", [
-      [leitende, "team"],
-      [sl, "leitung"],
-    ]);
-    const team = (await detail(leitende, id)).rechte;
-    expect(team).toEqual(
-      expect.arrayContaining(["aufgaben.eigene", "einteilung.lesen"]),
-    );
-    expect(team).not.toContain("aufgaben.bearbeiten");
-    expect(team).not.toContain("ressorts.bearbeiten");
+    const id = await legeLager("aktiv", [[sl, "leitung"]]);
     const leitung = (await detail(sl, id)).rechte;
     expect(leitung).toContain("aufgaben.bearbeiten");
     expect(leitung).not.toContain("ressorts.bearbeiten");
@@ -796,11 +793,11 @@ describe("Eigene Rechte, Übungslager und Neuigkeiten (#520)", () => {
   });
 
   test("eine eingestellte Änderung wirkt bei der nächsten Anfrage ohne zusätzliche Abfrage der Rechte", async () => {
-    const id = await legeLager("aktiv", [[leitende, "team"]]);
+    const id = await legeLager("aktiv", [[leitende, "leitung"]]);
     expect((await detail(leitende, id)).rechte).toContain("einteilung.lesen");
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: id,
-      rolle: "team",
+      rolle: "leitung",
       recht: "einteilung.lesen",
       erlaubt: false,
     });
@@ -810,7 +807,7 @@ describe("Eigene Rechte, Übungslager und Neuigkeiten (#520)", () => {
   });
 
   test("die Liste und das Detail nennen uebung", async () => {
-    const id = await legeLager("aktiv", [[leitende, "team"]]);
+    const id = await legeLager("aktiv", [[leitende, "leitung"]]);
     await db
       .update(schema.lager)
       .set({ uebung: true })
@@ -823,8 +820,8 @@ describe("Eigene Rechte, Übungslager und Neuigkeiten (#520)", () => {
   });
 
   test("Neuigkeiten: je Lager ein Punkt bei ungelesenen Benachrichtigungen, ohne Inhalte", async () => {
-    const mitNeuem = await legeLager("aktiv", [[leitende, "team"]]);
-    const ohneNeues = await legeLager("aktiv", [[leitende, "team"]]);
+    const mitNeuem = await legeLager("aktiv", [[leitende, "leitung"]]);
+    const ohneNeues = await legeLager("aktiv", [[leitende, "leitung"]]);
     const fremd = await legeLager("aktiv", [[sl, "lagerleitung"]]);
     const [b] = await db
       .insert(schema.lagerBenachrichtigung)
