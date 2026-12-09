@@ -9862,7 +9862,7 @@ paths:
       operationId: setzeAdminLagerMitglied
       summary: Mitglied setzen oder Rolle ändern
       description: |
-        Nur die Abteilungsleitung. Macht ein aktives Konto der Abteilung zum Mitglied oder ändert die Rolle (`lagerleitung`, `leitung`, `team`, `lesen`); ohne Konto gibt es kein Mitglied. Ein unbekanntes, deaktiviertes oder fremdes Konto ist 404. Die Änderung gilt ab der nächsten Anfrage der Person. Ein aktives Lager behält mindestens eine Lagerleitung (409 `LAGERLEITUNG_FEHLT`); in einem abgeschlossenen oder archivierten Lager gibt es keine Änderung (409 `LAGER_GESCHLOSSEN`). `sanitaet` setzt die Lagersanität dieses Lagers, zusätzlich zur Rolle; sie gibt in Cevi OS kein Recht. Der Body braucht mindestens eines der beiden Felder, ein neues Mitglied braucht `rolle`; ohne Feld bleibt der gespeicherte Wert. Audit-Log: `mitglied_gesetzt` (Person, neue und alte Rolle, `sanitaet` nur bei einer Änderung).
+        Nur die Abteilungsleitung. Macht ein aktives Konto der Abteilung zum Mitglied oder ändert die Rolle (`lagerleitung`, `leitung`); ohne Konto gibt es kein Mitglied. Ein unbekanntes, deaktiviertes oder fremdes Konto ist 404. Die Änderung gilt ab der nächsten Anfrage der Person. Ein aktives Lager behält mindestens eine Lagerleitung (409 `LAGERLEITUNG_FEHLT`); in einem abgeschlossenen oder archivierten Lager gibt es keine Änderung (409 `LAGER_GESCHLOSSEN`). `sanitaet` setzt die Lagersanität dieses Lagers, zusätzlich zur Rolle; sie gibt in Cevi OS kein Recht. Der Body braucht mindestens eines der beiden Felder, ein neues Mitglied braucht `rolle`; ohne Feld bleibt der gespeicherte Wert. Audit-Log: `mitglied_gesetzt` (Person, neue und alte Rolle, `sanitaet` nur bei einer Änderung).
 
         Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe. 403 für alle anderen. 404, wenn Lager oder Person unbekannt sind. 409 bei `LAGER_GESCHLOSSEN` und `LAGERLEITUNG_FEHLT`.
       tags:
@@ -9964,9 +9964,9 @@ paths:
       operationId: holeLagerRechte
       summary: Rechte der Rollen lesen
       description: |
-        Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung). Liefert alle Rechte des Katalogs (49) mit Bedeutung, dem Standard und dem aktuellen Wert je Rolle (`leitung`, `team`, `lesen`). Die Lagerleitung steht nicht in der Liste: Sie hat immer alles und lässt sich nicht einstellen. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Lagerleitung (403 für Leitung, Team und Lesen).
+        Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung). Liefert alle Rechte des Katalogs (49) mit Bedeutung, dem Standard und dem aktuellen Wert je Rolle (`leitung`; `team` und `lesen` sind veraltet und immer `false`). Die Lagerleitung steht nicht in der Liste: Sie hat immer alles und lässt sich nicht einstellen. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Lagerleitung (403 für die Leitung).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für Leitung, Team und Lesen. 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für die Leitung. 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist.
       tags:
         - Lager
       parameters:
@@ -10003,9 +10003,9 @@ paths:
       operationId: setzeLagerRechte
       summary: Rechte der Rollen ändern
       description: |
-        Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung). Setzt einzelne Rechte von Leitung, Team und Lesen. Nur Rechte des Katalogs und nur diese drei Rollen sind zulässig (400 sonst, auch für `lagerleitung`); jedes Paar aus Rolle und Recht höchstens einmal; nicht genannte Rechte bleiben. Die Änderung gilt ab der nächsten Anfrage, nur in diesem Lager. Jeder Wert, der sich ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). **Achtung bei `adressbuch.lesen` und `adressbuch.bearbeiten`: Das Adressbuch enthält Personendaten Dritter (Name, Telefon, E-Mail, Notiz von Personen ohne Konto). Wer eines der Rechte bekommt, sieht oder ändert alle Kontakte des Lagers; im Standard hat nur die Lagerleitung sie. Gib sie nur Personen, die diese Daten wirklich brauchen.** Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), zweiter Faktor der Lagerleitung (403 `ZWEITER_FAKTOR_FEHLT`), Lagerleitung (403 für Leitung, Team und Lesen), Schreibschutz (409 `LAGER_GESCHLOSSEN`). Der zweite Faktor ist hier Pflicht, weil die Änderung am PC läuft; das Lesen der Rechte und alle anderen Lager-Routen brauchen ihn nicht.
+        Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung). Setzt einzelne Rechte der Leitung. Nur Rechte des Katalogs und nur die Rolle `leitung` sind zulässig (400 sonst, auch für `lagerleitung`); jedes Paar aus Rolle und Recht höchstens einmal; nicht genannte Rechte bleiben. Die Änderung gilt ab der nächsten Anfrage, nur in diesem Lager. Jeder Wert, der sich ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). **Achtung bei `adressbuch.lesen` und `adressbuch.bearbeiten`: Das Adressbuch enthält Personendaten Dritter (Name, Telefon, E-Mail, Notiz von Personen ohne Konto). Wer eines der Rechte bekommt, sieht oder ändert alle Kontakte des Lagers; im Standard hat nur die Lagerleitung sie. Gib sie nur Personen, die diese Daten wirklich brauchen.** Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), zweiter Faktor der Lagerleitung (403 `ZWEITER_FAKTOR_FEHLT`), Lagerleitung (403 für die Leitung), Schreibschutz (409 `LAGER_GESCHLOSSEN`). Der zweite Faktor ist hier Pflicht, weil die Änderung am PC läuft; das Lesen der Rechte und alle anderen Lager-Routen brauchen ihn nicht.
 
-        Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 für Leitung, Team und Lesen und für die Lagerleitung ohne zweiten Faktor (`ZWEITER_FAKTOR_FEHLT`). 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist. 409 bei `LAGER_GESCHLOSSEN`.
+        Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 für die Leitung und für die Lagerleitung ohne zweiten Faktor (`ZWEITER_FAKTOR_FEHLT`). 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist. 409 bei `LAGER_GESCHLOSSEN`.
       tags:
         - Lager
       parameters:
@@ -10047,9 +10047,9 @@ paths:
       operationId: setzeZurueckLagerRechte
       summary: Rechte auf den Standard zurücksetzen
       description: |
-        Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung). Setzt die Rechte von Leitung, Team und Lesen auf die Standardwerte des Katalogs zurück. Die Lagerleitung hat nie Einstellungen. Jeder Wert, der sich dadurch ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). Die Änderung gilt ab der nächsten Anfrage. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), zweiter Faktor der Lagerleitung (403 `ZWEITER_FAKTOR_FEHLT`), Lagerleitung (403 für Leitung, Team und Lesen), Schreibschutz (409 `LAGER_GESCHLOSSEN`). Der zweite Faktor ist hier Pflicht, weil die Änderung am PC läuft; das Lesen der Rechte und alle anderen Lager-Routen brauchen ihn nicht.
+        Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung). Setzt die Rechte der Leitung auf die Standardwerte des Katalogs zurück. Die Lagerleitung hat nie Einstellungen. Jeder Wert, der sich dadurch ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). Die Änderung gilt ab der nächsten Anfrage. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), zweiter Faktor der Lagerleitung (403 `ZWEITER_FAKTOR_FEHLT`), Lagerleitung (403 für die Leitung), Schreibschutz (409 `LAGER_GESCHLOSSEN`). Der zweite Faktor ist hier Pflicht, weil die Änderung am PC läuft; das Lesen der Rechte und alle anderen Lager-Routen brauchen ihn nicht.
 
-        Statuscodes: 204 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für Leitung, Team und Lesen und für die Lagerleitung ohne zweiten Faktor (`ZWEITER_FAKTOR_FEHLT`). 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist. 409 bei `LAGER_GESCHLOSSEN`.
+        Statuscodes: 204 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für die Leitung und für die Lagerleitung ohne zweiten Faktor (`ZWEITER_FAKTOR_FEHLT`). 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist. 409 bei `LAGER_GESCHLOSSEN`.
       tags:
         - Lager
       parameters:
@@ -10085,7 +10085,7 @@ paths:
       operationId: holeAdminLagerRechte
       summary: Rechte der Rollen lesen
       description: |
-        Nur die Abteilungsleitung. Liefert alle Rechte des Katalogs (49) mit Bedeutung, dem Standard und dem aktuellen Wert je Rolle (`leitung`, `team`, `lesen`). Die Lagerleitung steht nicht in der Liste: Sie hat immer alles und lässt sich nicht einstellen. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Recht der Abteilungsleitung (403).
+        Nur die Abteilungsleitung. Liefert alle Rechte des Katalogs (49) mit Bedeutung, dem Standard und dem aktuellen Wert je Rolle (`leitung`; `team` und `lesen` sind veraltet und immer `false`). Die Lagerleitung steht nicht in der Liste: Sie hat immer alles und lässt sich nicht einstellen. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Recht der Abteilungsleitung (403).
 
         Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für alle anderen. 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist.
       tags:
@@ -10124,7 +10124,7 @@ paths:
       operationId: setzeAdminLagerRechte
       summary: Rechte der Rollen ändern
       description: |
-        Nur die Abteilungsleitung. Setzt einzelne Rechte von Leitung, Team und Lesen. Nur Rechte des Katalogs und nur diese drei Rollen sind zulässig (400 sonst, auch für `lagerleitung`); jedes Paar aus Rolle und Recht höchstens einmal; nicht genannte Rechte bleiben. Die Änderung gilt ab der nächsten Anfrage, nur in diesem Lager. Jeder Wert, der sich ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Recht der Abteilungsleitung (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`).
+        Nur die Abteilungsleitung. Setzt einzelne Rechte der Leitung. Nur Rechte des Katalogs und nur die Rolle `leitung` sind zulässig (400 sonst, auch für `lagerleitung`); jedes Paar aus Rolle und Recht höchstens einmal; nicht genannte Rechte bleiben. Die Änderung gilt ab der nächsten Anfrage, nur in diesem Lager. Jeder Wert, der sich ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Recht der Abteilungsleitung (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`).
 
         Statuscodes: 204 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 für alle anderen. 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist. 409 bei `LAGER_GESCHLOSSEN`.
       tags:
@@ -10168,7 +10168,7 @@ paths:
       operationId: setzeZurueckAdminLagerRechte
       summary: Rechte auf den Standard zurücksetzen
       description: |
-        Nur die Abteilungsleitung. Setzt die Rechte von Leitung, Team und Lesen auf die Standardwerte des Katalogs zurück. Die Lagerleitung hat nie Einstellungen. Jeder Wert, der sich dadurch ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). Die Änderung gilt ab der nächsten Anfrage. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Recht der Abteilungsleitung (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`).
+        Nur die Abteilungsleitung. Setzt die Rechte der Leitung auf die Standardwerte des Katalogs zurück. Die Lagerleitung hat nie Einstellungen. Jeder Wert, der sich dadurch ändert, steht im Audit-Log (`lager_recht_geaendert`: Rolle, Recht, Wert, nie Inhalte). Die Änderung gilt ab der nächsten Anfrage. Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Recht der Abteilungsleitung (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`).
 
         Statuscodes: 204 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 für alle anderen. 404, wenn das Lager unbekannt ist, zu einer anderen Abteilung gehört oder (Lager-Route) die Person kein Mitglied ist. 409 bei `LAGER_GESCHLOSSEN`.
       tags:
@@ -10975,7 +10975,7 @@ paths:
       description: |
         Braucht das Recht `einteilung.lesen` (wie Zimmer, Gruppen und Schichtplan). Liefert je Mitglied mit aktivem Konto der Abteilung: `personId`, den Anzeigenamen (Regel der Aushänge: Cevi-Name, sonst Vorname, bei Gleichheit Vorname und Anfangsbuchstabe des Nachnamens; ein Cevi-Name von Teilnehmenden nur mit `teilnehmer.bearbeiten`), die Rolle und die Kürzel der Ressorts (zugeordnet, Leitung oder Stellvertretung). Keine Telefonnummer, keine E-Mail, kein Nachname ausser dem Anfangsbuchstaben. Sortiert nach Name, höchstens 500.
 
-        Wer sieht wen: Lagerleitung, Abteilungsleitung, Leitung und Lesen sehen alle Mitglieder. Das Team ohne `einteilung.bearbeiten` sieht nur sich selbst und die Mitglieder, die es schon in den Listen sieht: im selben Zimmer, in einer Gruppe oder im Schichtplan. Die Namen sind für Auswahllisten und das Auflösen von IDs gedacht (Schichtplan, Diensttausch, Gruppen, Einkäufer, Tageschef).
+        Wer sieht wen: Wer `einteilung.lesen` hat, sieht alle Mitglieder. Die Namen sind für Auswahllisten und das Auflösen von IDs gedacht (Schichtplan, Diensttausch, Gruppen, Einkäufer, Tageschef).
 
         Datenbank: Policy (2 Abfragen), Mitglieder mit Ressort-Kürzeln (1), Anzeigenamen des Lagers (1).
 
@@ -11488,13 +11488,13 @@ paths:
       operationId: holeLagerRessorts
       summary: Ressorts des Lagers auflisten
       description: |
-        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung, Leitung und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Alle Ressorts des Lagers als flache Liste, sortiert nach `reihenfolge` und ID; den Baum bauen die Apps aus `parentId`. Leitung und Stellvertretung kommen mit dem Namen der Person (beim Lesen aufgelöst, eine Umbenennung bricht nichts). Eine gebündelte Abfrage je Seite, Seitenwechsel über `nach` und `limit`.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht (Team im Standard). 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -11655,7 +11655,7 @@ paths:
       operationId: holeLagerRessort
       summary: Ressort lesen
       description: |
-        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung, Leitung und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -11827,7 +11827,7 @@ paths:
       operationId: holeLagerRessortLinks
       summary: Links eines Ressorts auflisten
       description: |
-        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung, Leitung und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Älteste zuerst, Seitenwechsel über `nach` und `limit`.
 
@@ -12083,7 +12083,7 @@ paths:
       operationId: holeLagerRessortNotizen
       summary: Notizen eines Ressorts auflisten
       description: |
-        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung, Leitung und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `ressorts.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Neueste zuerst, mit dem Namen der Autorin oder des Autors (beim Lesen aufgelöst). Seitenwechsel über `nach` und `limit`.
 
@@ -12340,7 +12340,7 @@ paths:
       operationId: holeLagerAufgaben
       summary: Aufgaben des Lagers auflisten
       description: |
-        Braucht `aufgaben.lesen_alle` (alle Aufgaben; Standard: Lagerleitung, Leitung und Lesen) oder `aufgaben.bearbeiten`, sonst `aufgaben.eigene` (nur die eigenen Aufgaben; Standard: Team). Eine eigene Aufgabe ist eine, bei der die Person Verantwortliche ist (ohne gesetzte Person gilt die Leitung des Ressorts) oder die sie unterstützt. Eine fremde Aufgabe ist für das Team unbekannt (404). Die Rechte lassen sich je Lager einstellen.
+        Braucht `aufgaben.lesen_alle` (alle Aufgaben; Standard: Lagerleitung und Leitung) oder `aufgaben.bearbeiten`, sonst `aufgaben.eigene` (nur die eigenen Aufgaben). Eine eigene Aufgabe ist eine, bei der die Person Verantwortliche ist (ohne gesetzte Person gilt die Leitung des Ressorts) oder die sie unterstützt. Eine fremde Aufgabe ist für wer nur `aufgaben.eigene` hat unbekannt (404). Die Rechte lassen sich je Lager einstellen.
 
         Eine Seite Aufgaben, sortiert nach `reihenfolge` und ID. Filter (alle kombinierbar): `ressortId`, `personId` (Verantwortliche, ohne gesetzte Person die Leitung des Ressorts, oder Unterstützung), `status`, `ueberfaellig` (Frist vorbei und nicht erledigt, Datum in der Schweiz), `stern`, `fristVon` und `fristBis`. Wer nicht alle Aufgaben lesen darf, bekommt nur die eigenen, auch mit Filtern. Zwei Abfragen je Seite (Aufgaben mit Ressort und Verantwortlicher in einem Join, dann die Unterstützung aller Aufgaben der Seite); Seitenwechsel über `nach` und `limit`.
 
@@ -12567,11 +12567,11 @@ paths:
       operationId: holeLagerAufgabe
       summary: Aufgabe lesen
       description: |
-        Braucht `aufgaben.lesen_alle` (alle Aufgaben; Standard: Lagerleitung, Leitung und Lesen) oder `aufgaben.bearbeiten`, sonst `aufgaben.eigene` (nur die eigenen Aufgaben; Standard: Team). Eine eigene Aufgabe ist eine, bei der die Person Verantwortliche ist (ohne gesetzte Person gilt die Leitung des Ressorts) oder die sie unterstützt. Eine fremde Aufgabe ist für das Team unbekannt (404). Die Rechte lassen sich je Lager einstellen.
+        Braucht `aufgaben.lesen_alle` (alle Aufgaben; Standard: Lagerleitung und Leitung) oder `aufgaben.bearbeiten`, sonst `aufgaben.eigene` (nur die eigenen Aufgaben). Eine eigene Aufgabe ist eine, bei der die Person Verantwortliche ist (ohne gesetzte Person gilt die Leitung des Ressorts) oder die sie unterstützt. Eine fremde Aufgabe ist für wer nur `aufgaben.eigene` hat unbekannt (404). Die Rechte lassen sich je Lager einstellen.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung, ohne Mitgliedschaft, und für das Team bei einer fremden Aufgabe.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung, ohne Mitgliedschaft, und bei einer fremden Aufgabe für wer nur `aufgaben.eigene` hat.
       tags:
         - Lager
       parameters:
@@ -12621,7 +12621,7 @@ paths:
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe, `KEIN_MITGLIED` oder `RESSORT_UNBEKANNT`. 401 ohne Anmeldung. 403 ohne das Recht (auch das Team: es setzt nur den Status). 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung oder ohne Mitgliedschaft. 409 bei `LAGER_GESCHLOSSEN` oder `VERSION_KONFLIKT`.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe, `KEIN_MITGLIED` oder `RESSORT_UNBEKANNT`. 401 ohne Anmeldung. 403 ohne das Recht (auch mit nur `aufgaben.eigene`: das erlaubt nur den Status). 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung oder ohne Mitgliedschaft. 409 bei `LAGER_GESCHLOSSEN` oder `VERSION_KONFLIKT`.
       tags:
         - Lager
       parameters:
@@ -12739,13 +12739,13 @@ paths:
       operationId: setzeLagerAufgabeStatus
       summary: Status einer Aufgabe setzen
       description: |
-        Braucht `aufgaben.bearbeiten` (jede Aufgabe) oder `aufgaben.eigene` (nur eine eigene Aufgabe: Verantwortliche oder Unterstützung; eine fremde Aufgabe ist 404). Das Team ändert nur diesen Status, sonst nichts an der Aufgabe. Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
+        Braucht `aufgaben.bearbeiten` (jede Aufgabe) oder `aufgaben.eigene` (nur eine eigene Aufgabe: Verantwortliche oder Unterstützung; eine fremde Aufgabe ist 404). Wer nur `aufgaben.eigene` hat, ändert nur diesen Status, sonst nichts an der Aufgabe. Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
 
         Mit dem Status `erledigt` setzt der Server `erledigtAm`, mit einem anderen Status leert er es; bleibt der Status, bleibt auch der Zeitpunkt. Benachrichtigt werden die übrigen Beteiligten (`aufgabe_geaendert`), nie die Person, die den Status setzt.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 ohne eines der beiden Rechte. 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung, ohne Mitgliedschaft, und für das Team bei einer fremden Aufgabe. 409 bei `LAGER_GESCHLOSSEN` oder `VERSION_KONFLIKT`.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 ohne eines der beiden Rechte. 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung, ohne Mitgliedschaft, und bei einer fremden Aufgabe für wer nur `aufgaben.eigene` hat. 409 bei `LAGER_GESCHLOSSEN` oder `VERSION_KONFLIKT`.
       tags:
         - Lager
       parameters:
@@ -12865,13 +12865,13 @@ paths:
       operationId: holeLagerAufgabeDetails
       summary: Checkliste, Links und Stichworte einer Aufgabe lesen
       description: |
-        Braucht `aufgaben.lesen_alle` oder `aufgaben.bearbeiten`, sonst `aufgaben.eigene` (nur an einer eigenen Aufgabe; Verantwortliche oder Unterstützung). Eine fremde Aufgabe ist für das Team unbekannt (404).
+        Braucht `aufgaben.lesen_alle` oder `aufgaben.bearbeiten`, sonst `aufgaben.eigene` (nur an einer eigenen Aufgabe; Verantwortliche oder Unterstützung). Eine fremde Aufgabe ist für wer nur `aufgaben.eigene` hat unbekannt (404).
 
         Drei Abfragen, unabhängig von der Zahl der Einträge: die Checkliste mit dem Namen dessen, der abgehakt hat, die Links und die Stichworte. Eine Aufgabe hat höchstens 100 Checkpunkte, 30 Links und 30 Stichworte, darum ohne Seitenwechsel. Die Version jedes Checkpunkts und Links steht dabei (für Änderungen und Löschen); die Version der Aufgabe steht in der Aufgabe.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Aufgabe im Lager und für die Rolle lesbar (404).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung, ohne Mitgliedschaft, und für das Team bei einer fremden Aufgabe.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Lager oder unbekannter Aufgabe, fremder Abteilung, ohne Mitgliedschaft, und bei einer fremden Aufgabe für wer nur `aufgaben.eigene` hat.
       tags:
         - Lager
       parameters:
@@ -12916,7 +12916,7 @@ paths:
       operationId: holeLagerAufgabeVerlauf
       summary: Verlauf einer Aufgabe lesen
       description: |
-        Braucht `verlauf.lesen` (Standard: Lagerleitung, Leitung und Lesen) und das Leserecht an der Aufgabe (`aufgaben.lesen_alle`, `aufgaben.bearbeiten` oder, für eigene Aufgaben, `aufgaben.eigene`).
+        Braucht `verlauf.lesen` (Standard: Lagerleitung und Leitung) und das Leserecht an der Aufgabe (`aufgaben.lesen_alle`, `aufgaben.bearbeiten` oder, für eigene Aufgaben, `aufgaben.eigene`).
 
         Der Verlauf besteht aus dem, was der Änderungsfeed über die Aufgabe, ihre Checkpunkte und ihre Links festhält: Art (`neu`, `geaendert`, `geloescht`), Version und Zeitpunkt, neueste zuerst, dazu wer die Aufgabe angelegt und zuletzt geändert hat. Der Feed hält Einträge 30 Tage; ältere Änderungen fehlen. Er speichert weder Inhalte noch Personen: Revisionen mit Inhalt gibt es nicht. Zwei Abfragen (Aufgabe mit den beiden Namen, Feed); Seitenwechsel über `vor` und `limit`.
 
@@ -13106,13 +13106,13 @@ paths:
       operationId: aendereLagerAufgabeCheckpunkt
       summary: Checkpunkt ändern oder abhaken
       description: |
-        Braucht `aufgaben.bearbeiten` (Text und Abhaken an jeder Aufgabe). Wer nur `aufgaben.eigene` hat (Standard: Team), darf an einer eigenen Aufgabe (Verantwortliche oder Unterstützung) abhaken und wieder öffnen, nichts sonst (`text` ergibt 403); eine fremde Aufgabe ist 404.
+        Braucht `aufgaben.bearbeiten` (Text und Abhaken an jeder Aufgabe). Wer nur `aufgaben.eigene` hat, darf an einer eigenen Aufgabe (Verantwortliche oder Unterstützung) abhaken und wieder öffnen, nichts sonst (`text` ergibt 403); eine fremde Aufgabe ist 404.
 
         Beim Abhaken setzt der Server die Person, die abgehakt hat; beim Öffnen leert er sie. Ein Punkt, der schon so steht, behält seine Person. Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`), Eingabe (400), Aufgabe und Punkt im Lager und für die Rolle erreichbar (404), Recht für den Text (403).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 ohne eines der Rechte oder mit `text` ohne `aufgaben.bearbeiten`. 404 bei unbekanntem Lager, unbekannter Aufgabe oder unbekanntem Punkt, fremder Abteilung, ohne Mitgliedschaft, und für das Team bei einer fremden Aufgabe. 409 bei `LAGER_GESCHLOSSEN` oder `VERSION_KONFLIKT`.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 ohne eines der Rechte oder mit `text` ohne `aufgaben.bearbeiten`. 404 bei unbekanntem Lager, unbekannter Aufgabe oder unbekanntem Punkt, fremder Abteilung, ohne Mitgliedschaft, und bei einer fremden Aufgabe für wer nur `aufgaben.eigene` hat. 409 bei `LAGER_GESCHLOSSEN` oder `VERSION_KONFLIKT`.
       tags:
         - Lager
       parameters:
@@ -14371,7 +14371,7 @@ paths:
       operationId: listeLagerTodos
       summary: Meine privaten To-dos im Lager
       description: |
-        Liefert die eigenen privaten To-dos der Person in diesem Lager nach Reihenfolge, höchstens 200. Jede Rolle führt ihre eigenen, auch «lesen»; ein eigenes Recht gibt es nicht. Kein anderes Konto sieht sie: Auch die Lagerleitung und die Abteilungsleitung lesen fremde To-dos nie, und sie erscheinen weder im Änderungsfeed noch in Ereignissen, Suche oder Verlauf.
+        Liefert die eigenen privaten To-dos der Person in diesem Lager nach Reihenfolge, höchstens 200. Jede Rolle führt ihre eigenen; ein eigenes Recht gibt es nicht. Kein anderes Konto sieht sie: Auch die Lagerleitung und die Abteilungsleitung lesen fremde To-dos nie, und sie erscheinen weder im Änderungsfeed noch in Ereignissen, Suche oder Verlauf.
 
         Datenbank: eine Abfrage (zusätzlich die Abfragen der Policy). Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404).
 
@@ -14903,7 +14903,7 @@ paths:
       operationId: holeLagerCheck
       summary: Lager-Check «Sind wir bereit?»
       description: |
-        Braucht das Recht `check.lesen` (Standard: Lagerleitung, Leitung und Lesen; das Team nur, wenn die Lagerleitung es einstellt). Der Server rechnet bei jeder Anfrage aus den Daten des Lagers und speichert nichts. Das Ergebnis hat einen Gesamtstand (`bereit`, `hinweise` oder `offen`) und je Prüfer seinen Stand mit Hinweisen. Ein Hinweis hat eine `schwere` (`offen`: das Lager ist nicht bereit; `hinweis`: gut zu wissen), einen Text, die Gesamtzahl und bis zu fünf Beispiele.
+        Braucht das Recht `check.lesen` (Standard: Lagerleitung und Leitung). Der Server rechnet bei jeder Anfrage aus den Daten des Lagers und speichert nichts. Das Ergebnis hat einen Gesamtstand (`bereit`, `hinweise` oder `offen`) und je Prüfer seinen Stand mit Hinweisen. Ein Hinweis hat eine `schwere` (`offen`: das Lager ist nicht bereit; `hinweis`: gut zu wissen), einen Text, die Gesamtzahl und bis zu fünf Beispiele.
 
         Prüfer: `aufgaben` (überfällige Aufgaben, Aufgaben ohne Verantwortliche; braucht das Recht auf alle Aufgaben), `meilensteine` (nah in den nächsten sieben Tagen, vorbei mit offenen Aufgaben; braucht `zeitplan.lesen`, die Aufgaben nur mit dem Recht auf alle Aufgaben), `packliste` (leer; `packliste.lesen`), `notfall` (kein Kontakt mit Telefonnummer; `notfall.lesen`), `adressbuch` (Kontakte ohne «behalten» in den 14 Tagen vor der Aufräumfrist; `adressbuch.lesen`) und `eigene` (offene eigene Check-Punkte). Ein Prüfer, dessen Quelle die Rolle nicht lesen darf, fehlt im Ergebnis und zählt nicht zum Gesamtstand. Die Daten sind Zürcher Daten (`JJJJ-MM-TT`).
 
@@ -15165,7 +15165,7 @@ paths:
       operationId: holeLagerHoecks
       summary: Höcks des Lagers auflisten
       description: |
-        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (alle Höcks; Standard: Lagerleitung, Leitung und Lesen), sonst `hoecks.team_lesen` (Standard: auch das Team). Wer nur `hoecks.team_lesen` hat, sieht nur Höcks der Art `team` und von diesen nur Datum, Zeit, Titel und Ort; ein Höck der Lagerleitung ist für ihn unbekannt (404). Die Rechte lassen sich je Lager einstellen.
+        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (alle Höcks; Standard: Lagerleitung und Leitung), sonst `hoecks.team_lesen`. Wer nur `hoecks.team_lesen` hat, sieht nur Höcks der Art `team` und von diesen nur Datum, Zeit, Titel und Ort; ein Höck der Lagerleitung ist für ihn unbekannt (404). Die Rechte lassen sich je Lager einstellen.
 
         Eine Seite Höcks, sortiert nach Datum und ID, in einer Abfrage (mit der Zahl der Traktanden und der Anwesenden je Höck). Filter: `von` und `bis` (Datum, einschliesslich). Wer nur Team-Höcks lesen darf, bekommt nur diese und nur Datum, Zeit, Titel und Ort. Seitenwechsel über `nach` und `limit`.
 
@@ -15285,13 +15285,13 @@ paths:
       operationId: holeLagerHoeck
       summary: Höck mit Traktanden lesen
       description: |
-        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (alle Höcks; Standard: Lagerleitung, Leitung und Lesen), sonst `hoecks.team_lesen` (Standard: auch das Team). Wer nur `hoecks.team_lesen` hat, sieht nur Höcks der Art `team` und von diesen nur Datum, Zeit, Titel und Ort; ein Höck der Lagerleitung ist für ihn unbekannt (404). Die Rechte lassen sich je Lager einstellen.
+        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (alle Höcks; Standard: Lagerleitung und Leitung), sonst `hoecks.team_lesen`. Wer nur `hoecks.team_lesen` hat, sieht nur Höcks der Art `team` und von diesen nur Datum, Zeit, Titel und Ort; ein Höck der Lagerleitung ist für ihn unbekannt (404). Die Rechte lassen sich je Lager einstellen.
 
         Mit `hoecks.lesen_alle` oder `hoecks.bearbeiten`: der Höck mit den Anwesenden und allen Traktanden (mit Verantwortlichen, Links und Entscheid), in zwei Abfragen unabhängig von der Zahl der Traktanden. Mit nur `hoecks.team_lesen`: eine Abfrage und nur Datum, Zeit, Titel und Ort eines Team-Höcks; jeder andere Höck ist 404.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Höck, unbekanntem Lager, fremder Abteilung, ohne Mitgliedschaft oder (Team) bei einem Höck der Lagerleitung.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Höck, unbekanntem Lager, fremder Abteilung, ohne Mitgliedschaft oder (nur `hoecks.team_lesen`) bei einem Höck der Lagerleitung.
       tags:
         - Lager
       parameters:
@@ -15326,7 +15326,7 @@ paths:
       description: |
         Braucht das Recht `hoecks.bearbeiten` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung). Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
 
-        Nur die genannten Felder ändern sich; `zeit`, `ort` und `gaeste` mit `null` leeren sie. Ändert sich die Art von `lagerleitung` auf `team`, sieht das Team den Höck ab sofort.
+        Nur die genannten Felder ändern sich; `zeit`, `ort` und `gaeste` mit `null` leeren sie. Ändert sich die Art von `lagerleitung` auf `team`, sieht ihn ab sofort auch, wer nur `hoecks.team_lesen` hat.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -15409,13 +15409,13 @@ paths:
       operationId: holeLagerHoeckIcs
       summary: Höck als Kalenderdatei laden
       description: |
-        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (alle Höcks; Standard: Lagerleitung, Leitung und Lesen), sonst `hoecks.team_lesen` (Standard: auch das Team). Wer nur `hoecks.team_lesen` hat, sieht nur Höcks der Art `team` und von diesen nur Datum, Zeit, Titel und Ort; ein Höck der Lagerleitung ist für ihn unbekannt (404). Die Rechte lassen sich je Lager einstellen. Dieselben Rechte wie die Daten des Höcks: Ein Höck der Lagerleitung ist für die Rolle mit nur `hoecks.team_lesen` 404.
+        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (alle Höcks; Standard: Lagerleitung und Leitung), sonst `hoecks.team_lesen`. Wer nur `hoecks.team_lesen` hat, sieht nur Höcks der Art `team` und von diesen nur Datum, Zeit, Titel und Ort; ein Höck der Lagerleitung ist für ihn unbekannt (404). Die Rechte lassen sich je Lager einstellen. Dieselben Rechte wie die Daten des Höcks: Ein Höck der Lagerleitung ist für die Rolle mit nur `hoecks.team_lesen` 404.
 
         Antwort als `text/calendar; charset=utf-8` (RFC 5545), ein Termin je Datei. Sie enthält nur Titel, Ort, Datum und Zeit, keine Namen, Anwesenden oder Traktanden. Die Zeit ist die Zeit des Lagers ohne Zeitzone; ohne Zeit ist der Termin ein ganzer Tag, ein Ende gibt es nicht. Die `UID` bleibt gleich und die `SEQUENCE` steigt mit der Version: Ein erneuter Import ersetzt den Termin. Kopfzeilen: `Cache-Control: private, no-cache` und ein `ETag` aus ID und Version (`If-None-Match` mit demselben Wert antwortet 304), `Content-Disposition: attachment`.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 304 bei gleichem `ETag`. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Höck, Lager, fremder Abteilung, ohne Mitgliedschaft oder (Team) bei einem Höck der Lagerleitung.
+        Statuscodes: 200 bei Erfolg. 304 bei gleichem `ETag`. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der Leserechte. 404 bei unbekanntem Höck, Lager, fremder Abteilung, ohne Mitgliedschaft oder (nur `hoecks.team_lesen`) bei einem Höck der Lagerleitung.
       tags:
         - Lager
       parameters:
@@ -15461,7 +15461,7 @@ paths:
       operationId: holeLagerHoeckModus
       summary: Höck-Modus laden
       description: |
-        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (Standard: Lagerleitung, Leitung und Lesen; die Abteilungsleitung gilt als Lagerleitung). Das Team liest das nicht (403).
+        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung). Mit nur `hoecks.team_lesen` gibt es 403.
 
         Alles für die Sitzung auf einmal: der Höck mit seinen Traktanden (ein Traktandum je Bildschirm, die App blättert lokal), die Mitglieder des Lagers mit `anwesend` zum Abhaken (`PUT`/`DELETE .../anwesende/{personId}`) und die Ressort-Runde mit dem Fortschritt der Aufgaben je Ressort (gesamt, erledigt, offen, überfällig; Datum in der Schweiz). Vier Abfragen, unabhängig von der Zahl der Traktanden. Nach Rolle gefiltert: Ohne `ressorts.lesen` ist `ressortRunde` `null`; ohne das Recht, alle Aufgaben zu lesen, stehen die Ressorts ohne Zahlen (`aufgaben` ist `null`).
 
@@ -15615,7 +15615,7 @@ paths:
       operationId: holeLagerTraktandenNaechster
       summary: Punkte für den nächsten Höck lesen
       description: |
-        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (Standard: Lagerleitung, Leitung und Lesen; die Abteilungsleitung gilt als Lagerleitung). Das Team liest das nicht (403).
+        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung). Mit nur `hoecks.team_lesen` gibt es 403.
 
         Die Traktanden ohne Höck («nächster Höck»), nach Reihenfolge und ID, höchstens 200, in einer Abfrage mit den Verantwortlichen.
 
@@ -15813,7 +15813,7 @@ paths:
       operationId: holeLagerEntscheide
       summary: Entscheide-Sammlung lesen
       description: |
-        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (Standard: Lagerleitung, Leitung und Lesen; die Abteilungsleitung gilt als Lagerleitung). Das Team liest das nicht (403).
+        Braucht `hoecks.lesen_alle` oder `hoecks.bearbeiten` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung). Mit nur `hoecks.team_lesen` gibt es 403.
 
         Alle Traktanden mit einem Entscheid, die Höcks mit dem neuesten Datum zuerst, in einer Abfrage (mit Datum und Titel des Höcks). Seitenwechsel über `nach` (die ID des letzten Traktandums der vorigen Seite) und `limit`.
 
@@ -15860,7 +15860,7 @@ paths:
       operationId: holeLagerProtokolle
       summary: Protokolle des Lagers auflisten
       description: |
-        Braucht das Recht `protokolle.lesen` (Standard: Lagerleitung, Leitung und Lesen, nicht das Team; je Lager einstellbar). Ein Protokoll oder Beschluss, der zu einem Höck der Art `lagerleitung` gehört, ist für Rollen ohne alle Höcks (weder `hoecks.lesen_alle` noch `hoecks.bearbeiten`) unbekannt (404), unabhängig von den Rechten für Protokolle.
+        Braucht das Recht `protokolle.lesen` (Standard: Lagerleitung und Leitung; je Lager einstellbar). Ein Protokoll oder Beschluss, der zu einem Höck der Art `lagerleitung` gehört, ist für Rollen ohne alle Höcks (weder `hoecks.lesen_alle` noch `hoecks.bearbeiten`) unbekannt (404), unabhängig von den Rechten für Protokolle.
 
         Ein Protokoll ist die Verknüpfung auf eine Datei im SharePoint (Art `sitzung`, `notiz`, `kontakt` oder `idee`, Titel, Datum, optional Höck). Cevi OS speichert keinen Protokolltext. Öffnen und Herunterladen gehen über `datei.link` direkt zum Ablageort (SharePoint oder ein anderer Ablageort der Abteilung); der Ablageort regelt, wer die Datei öffnen darf. Der Server ruft den Link nie ab. Ist die Verknüpfung gelöscht, ist `datei` null.
 
@@ -16562,7 +16562,7 @@ paths:
         - Neue Marke: legt die Erwähnung an und benachrichtigt die Person genau einmal (Art `erwaehnung`, fester Titel und Lagertitel, nie der Inhalt; wer die Art abgeschaltet hat oder selbst auslöst, bekommt nichts).
         - Bekannte Marke: tut nichts, auch bei erneutem Speichern oder gleichzeitigem Aufruf.
         - Entfallene Marke: die Erwähnung geht weg, ausser es ist daraus schon eine Aufgabe entstanden.
-        - Eine neue Marke gilt nur für ein aktives Mitglied dieses Lagers, das den Inhalt mit seinen eigenen Rechten sehen darf (zum Beispiel nicht das Team bei einem Traktandum eines Höcks der Lagerleitung); sonst 400 `ERWAEHNUNG_UNGUELTIG` und nichts wird geändert. Mehr als 10 verschiedene Marken in einem Inhalt: 400 `ZU_VIELE_MARKEN`.
+        - Eine neue Marke gilt nur für ein aktives Mitglied dieses Lagers, das den Inhalt mit seinen eigenen Rechten sehen darf (zum Beispiel nicht, wer nur `hoecks.team_lesen` hat, bei einem Traktandum eines Höcks der Lagerleitung); sonst 400 `ERWAEHNUNG_UNGUELTIG` und nichts wird geändert. Mehr als 10 verschiedene Marken in einem Inhalt: 400 `ZU_VIELE_MARKEN`.
 
         Braucht das Recht, den Inhalt zu schreiben: `aufgaben.bearbeiten` (Aufgabe), `hoecks.bearbeiten` (Traktandum), `pinnwand.bearbeiten` (Pinnwand-Beitrag) oder `protokolle.bearbeiten` (Beschluss; Standard je: Lagerleitung und Leitung). Den Inhalt muss die Person sehen, sonst 404.
 
@@ -16696,7 +16696,7 @@ paths:
       description: |
         Die erwähnte Person legt aus der eigenen Erwähnung eine Aufgabe für sich an: Titel ist der Titel des Inhalts, Verantwortliche ist sie selbst, `quelle` der Aufgabe ist `erwaehnung:<id>`. Es entsteht höchstens eine Aufgabe je Erwähnung: Ein zweiter oder gleichzeitiger Aufruf liefert dieselbe Aufgabe (200 statt 201). Der Text des Inhalts wird nicht in die Aufgabe kopiert. Eine Benachrichtigung entsteht nicht (die Person ist selbst Auslöserin und Verantwortliche).
 
-        Braucht `aufgaben.bearbeiten` oder `aufgaben.eigene` (Standard: Lagerleitung, Leitung und Team; nicht Lesen). Die Aufgabe ist eine eigene der Person und für sie sichtbar, auch mit nur `aufgaben.eigene`. Eine fremde Erwähnung ist 404.
+        Braucht `aufgaben.bearbeiten` oder `aufgaben.eigene` (Standard: Lagerleitung und Leitung). Die Aufgabe ist eine eigene der Person und für sie sichtbar, auch mit nur `aufgaben.eigene`. Eine fremde Erwähnung ist 404.
 
         Datenbanklast: Erwähnung samt Titel laden (zwei bis drei Abfragen), eine Transaktion unter der Sperre des Lagers: Erwähnung lesen, Aufgabe anlegen (wie `POST /lager/{id}/aufgaben`), Erwähnung verknüpfen.
 
@@ -16760,7 +16760,7 @@ paths:
       description: |
         Nimmt «Als Aufgabe» zurück: Die Aufgabe, die aus der eigenen Erwähnung entstanden ist, wird endgültig gelöscht, die Erwähnung ist wieder offen (`aufgabeId` leer). Nur solange die Aufgabe unverändert ist: Version 1 und weder Unterstützung noch Checkpunkte, Links, Stichworte oder ein Traktandum, das auf sie zeigt. Sonst 409 `AUFGABE_VERAENDERT`, und nichts geht verloren; die Aufgabe löscht die Person dann bei den Aufgaben. Hat die Erwähnung keine Aufgabe (mehr), tut der Aufruf nichts (204).
 
-        Recht wie beim Anlegen: `aufgaben.bearbeiten` oder `aufgaben.eigene` (Standard: Lagerleitung, Leitung und Team; nicht Lesen). Eine fremde Erwähnung ist 404.
+        Recht wie beim Anlegen: `aufgaben.bearbeiten` oder `aufgaben.eigene` (Standard: Lagerleitung und Leitung). Eine fremde Erwähnung ist 404.
 
         Datenbanklast: Erwähnung samt Titel laden (zwei bis drei Abfragen), eine Transaktion unter der Sperre des Lagers: Erwähnung und Aufgabe lesen, eine Abfrage auf die abhängigen Tabellen, Aufgabe löschen.
 
@@ -16974,7 +16974,7 @@ paths:
       description: |
         Braucht das Recht `pinnwand.bearbeiten`. Schreibt über den Sync-Kern: Der Beitrag bekommt Version 1 und erscheint im Änderungsfeed.
 
-        Empfänger: Ohne `empfaenger` oder mit leeren Listen gilt der Beitrag für alle Mitglieder; Rollen sind `leitung`, `team` und `lesen`, Personen müssen Mitglieder dieses Lagers sein (400 `KEIN_MITGLIED`). Ressorts (`ressortIds`) und Gruppen (`gruppeIds`) richten den Beitrag an deren Leitung und Mitglieder (Ressort: Leitung, Stellvertretung und zugeordnete Mitglieder; Gruppe: die Leitenden darin); sie müssen zum Lager gehören (400 `RESSORT_UNBEKANNT`, `GRUPPE_UNBEKANNT`). Sichtbarkeit und Push folgen dem Empfänger: Wer zu keinem genannten Empfänger passt, sieht den Beitrag nicht. Wird ein Ressort oder eine Gruppe gelöscht, bleibt der Beitrag eingeschränkt (für die übrigen Empfänger oder nur für die Verwaltung). Dateien (`dateiIds`, höchstens 10) sind Verknüpfungen aus `POST /lager/{id}/dateien` (SharePoint, kein Upload); sie müssen im Lager liegen und für die Person sichtbar sein (400 `DATEI_UNBEKANNT`). `sichtbarBis` muss nach `sichtbarAb` liegen (400 `ZEITFENSTER_UNGUELTIG`).
+        Empfänger: Ohne `empfaenger` oder mit leeren Listen gilt der Beitrag für alle Mitglieder; die einzige Rolle ist `leitung`, Personen müssen Mitglieder dieses Lagers sein (400 `KEIN_MITGLIED`). Ressorts (`ressortIds`) und Gruppen (`gruppeIds`) richten den Beitrag an deren Leitung und Mitglieder (Ressort: Leitung, Stellvertretung und zugeordnete Mitglieder; Gruppe: die Leitenden darin); sie müssen zum Lager gehören (400 `RESSORT_UNBEKANNT`, `GRUPPE_UNBEKANNT`). Sichtbarkeit und Push folgen dem Empfänger: Wer zu keinem genannten Empfänger passt, sieht den Beitrag nicht. Wird ein Ressort oder eine Gruppe gelöscht, bleibt der Beitrag eingeschränkt (für die übrigen Empfänger oder nur für die Verwaltung). Dateien (`dateiIds`, höchstens 10) sind Verknüpfungen aus `POST /lager/{id}/dateien` (SharePoint, kein Upload); sie müssen im Lager liegen und für die Person sichtbar sein (400 `DATEI_UNBEKANNT`). `sichtbarBis` muss nach `sichtbarAb` liegen (400 `ZEITFENSTER_UNGUELTIG`).
 
         Ein wichtiger Beitrag, der jetzt sichtbar ist, löst einen Push aus (Art `pinnwand_wichtig`, Push-Typ `lager_pinnwand`): an die Mitglieder, die der Beitrag meint und die `pinnwand.lesen` haben, ohne die Autorin oder den Autor. Der Push nennt nur den festen Titel «Wichtige Mitteilung» und den Lagertitel, nie Titel, Text oder Namen. Ein Beitrag mit `sichtbarAb` in der Zukunft löst keinen Push aus (kein Job im Takt).
 
@@ -17255,7 +17255,7 @@ paths:
       operationId: aendereLagerUmfrage
       summary: Umfrage schliessen, öffnen oder umstellen
       description: |
-        Braucht das Recht `pinnwand.bearbeiten`. Schreibt über den Sync-Kern: Die zuletzt gesehene `version` der Umfrage ist Pflicht (409 `VERSION_KONFLIKT` sonst). Nur die genannten Felder ändern sich: `geschlossen` schliesst oder öffnet von Hand, `schliesstAm` setzt die Frist (`null` hebt sie auf), `namenFuerTeam` schaltet um, ob das Team die Namen der Stimmen sieht. Eine Umfrage ist zu, wenn `geschlossen` gilt oder die Frist erreicht ist; `geschlossen` in der Antwort fasst beides zusammen. Antworten und `mehrfach` lassen sich nicht ändern (Stimmen hängen daran).
+        Braucht das Recht `pinnwand.bearbeiten`. Schreibt über den Sync-Kern: Die zuletzt gesehene `version` der Umfrage ist Pflicht (409 `VERSION_KONFLIKT` sonst). Nur die genannten Felder ändern sich: `geschlossen` schliesst oder öffnet von Hand, `schliesstAm` setzt die Frist (`null` hebt sie auf), `namenFuerTeam` schaltet um, ob auch wer kein `pinnwand.bearbeiten` hat die Namen der Stimmen sieht. Eine Umfrage ist zu, wenn `geschlossen` gilt oder die Frist erreicht ist; `geschlossen` in der Antwort fasst beides zusammen. Antworten und `mehrfach` lassen sich nicht ändern (Stimmen hängen daran).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`), Eingabe (400), Beitrag und Umfrage (404), Version (409).
 
@@ -17365,7 +17365,7 @@ paths:
       operationId: setzeLagerUmfrageStimme
       summary: Eigene Stimme setzen
       description: |
-        Braucht die Rechte `interaktion.schreiben` (Standard: Lagerleitung, Leitung und Team) und `pinnwand.lesen`; die Person muss den Beitrag lesen dürfen, sonst gibt es ihn für sie nicht (404). Idempotent: Der Aufruf setzt die eigenen Stimmen der Person auf genau die genannten Antworten; fehlende kommen dazu, überzählige entfallen, derselbe Aufruf zweimal ändert nichts. Jede Stimme ist eine eigene Zeile der Person: Stimmen verschiedener Personen überschreiben einander nie, und eine Person ändert nur ihre eigenen. Ohne `mehrfach` ist genau eine Antwort erlaubt (400 `NUR_EINE_STIMME`); eine Antwort, die es in dieser Umfrage nicht gibt, ist 400 `OPTION_UNBEKANNT`. Eine zu gewordene Umfrage (von Hand oder durch die Frist) nimmt keine Stimmen mehr an (409 `UMFRAGE_GESCHLOSSEN`).
+        Braucht die Rechte `interaktion.schreiben` (Standard: Lagerleitung und Leitung) und `pinnwand.lesen`; die Person muss den Beitrag lesen dürfen, sonst gibt es ihn für sie nicht (404). Idempotent: Der Aufruf setzt die eigenen Stimmen der Person auf genau die genannten Antworten; fehlende kommen dazu, überzählige entfallen, derselbe Aufruf zweimal ändert nichts. Jede Stimme ist eine eigene Zeile der Person: Stimmen verschiedener Personen überschreiben einander nie, und eine Person ändert nur ihre eigenen. Ohne `mehrfach` ist genau eine Antwort erlaubt (400 `NUR_EINE_STIMME`); eine Antwort, die es in dieser Umfrage nicht gibt, ist 400 `OPTION_UNBEKANNT`. Eine zu gewordene Umfrage (von Hand oder durch die Frist) nimmt keine Stimmen mehr an (409 `UMFRAGE_GESCHLOSSEN`).
 
         Die Antwort ist die Ansicht der Umfrage wie am Beitrag, mit den Zahlen und, je nach Recht, den Namen. Stimmen erscheinen nicht im Änderungsfeed; die Apps lesen sie mit der Beitragsliste.
 
@@ -17484,7 +17484,7 @@ paths:
       operationId: setzeLagerReaktion
       summary: Eigene Reaktion setzen
       description: |
-        Braucht das Recht `interaktion.schreiben` (Standard: Lagerleitung, Leitung und Team) und das Leserecht des Ziels (`pinnwand.lesen` für einen Beitrag). Das Ziel muss im Lager liegen und für die Person lesbar sein, sonst 404. Eine Reaktion je Person und Ziel: eine neue ersetzt die alte, derselbe Aufruf zweimal ändert nichts. Die Reaktion ist einer von fünf festen Schlüsseln (`daumen`, `herz`, `lachen`, `staunen`, `danke`), nie ein Emoji-Zeichen; die App ordnet den Schlüsseln ihre Symbole zu. Das Team setzt und löscht nur die eigene Reaktion.
+        Braucht das Recht `interaktion.schreiben` (Standard: Lagerleitung und Leitung) und das Leserecht des Ziels (`pinnwand.lesen` für einen Beitrag). Das Ziel muss im Lager liegen und für die Person lesbar sein, sonst 404. Eine Reaktion je Person und Ziel: eine neue ersetzt die alte, derselbe Aufruf zweimal ändert nichts. Die Reaktion ist einer von fünf festen Schlüsseln (`daumen`, `herz`, `lachen`, `staunen`, `danke`), nie ein Emoji-Zeichen; die App ordnet den Schlüsseln ihre Symbole zu. Jede Person setzt und löscht nur die eigene Reaktion.
 
         Die Antwort ist der Stand des Ziels: Zähler je Schlüssel und die eigene Reaktion. Namen gibt es nicht. Die Zähler stehen auch an den Beiträgen der Pinnwand (`reaktionen`). Reaktionen erscheinen nicht im Änderungsfeed.
 
@@ -17689,7 +17689,7 @@ paths:
       operationId: sendeLagerEingang
       summary: Idee, Wunsch, Frage oder Feedback an die Lagerleitung senden
       description: |
-        Braucht das Recht `eingang.senden` (Standard: Lagerleitung, Leitung und Team, nicht Lesen). `anonym` ist Pflicht.
+        Braucht das Recht `eingang.senden` (Standard: Lagerleitung und Leitung). `anonym` ist Pflicht.
 
         Nicht anonym: Die Meldung behält das Konto. Die Person liest sie unter `GET /lager/{id}/eingang/eigene`, die Lagerleitung sieht den Namen, und die Antwort löst einen Push aus.
 
@@ -18128,7 +18128,7 @@ paths:
       operationId: holeLagerTeilnehmer
       summary: Teilnehmende des Lagers auflisten
       description: |
-        Braucht das Recht `teilnehmer.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `teilnehmer.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Die Liste zeigt Vorname, Nachname und Stufe, sortiert nach Nachname, Vorname und ID; wer zusätzlich `teilnehmer.bearbeiten` hat, sieht auch den Cevi-Namen. Keine Gesundheitsdaten, kein Telefon, keine Adresse. Eine Abfrage je Seite, Seitenwechsel über `nach` und `limit`, Filter über `stufe`.
 
@@ -18319,7 +18319,7 @@ paths:
       operationId: holeLagerTeilnehmerEinzeln
       summary: Teilnehmende Person lesen
       description: |
-        Braucht das Recht `teilnehmer.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `teilnehmer.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Wer nur `teilnehmer.lesen` hat, sieht Vorname, Nachname und Stufe; mit `teilnehmer.bearbeiten` kommt der Cevi-Name dazu.
 
@@ -18434,7 +18434,7 @@ paths:
       description: |
         Braucht das Recht `teilnehmer.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen). Schreibt über den Sync-Kern: Jede Änderung zählt die Version der Zeile hoch, kommt in den Änderungsfeed und braucht die zuletzt gesehene `version` (409 `VERSION_KONFLIKT` sonst).
 
-        Weiches Löschen: Die Zeile bleibt, der Feed meldet «geloescht». Endgültig löscht sie der tägliche Lauf sechs Monate nach dem Ende des Lagers. Das Team löscht nichts (403).
+        Weiches Löschen: Die Zeile bleibt, der Feed meldet «geloescht». Endgültig löscht sie der tägliche Lauf sechs Monate nach dem Ende des Lagers. Ohne `teilnehmer.bearbeiten` löscht niemand (403).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -18493,7 +18493,7 @@ paths:
       operationId: holeLagerAbzaehlen
       summary: Abzählliste lesen
       description: |
-        Braucht das Recht `teilnehmer.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `teilnehmer.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Eine gemeinsame Liste für alle, die abzählen: je Eintrag der Haken (`geprueft`, `geprueftAm`). `da` und `gesamt` zählen über den ganzen Filter («x von y da»), nicht nur über die Seite. Zwei Abfragen je Seite (Seite, Summen). Teilnehmende zeigen Vorname, Nachname und Stufe, Mitglieder Name und Cevi-Name. Wer «nicht dabei» ist (abgewählt, #387), steht nicht in der Liste und zählt nicht mit.
 
@@ -18577,7 +18577,7 @@ paths:
       operationId: setzeLagerAbzaehlen
       summary: Haken setzen oder zurücknehmen
       description: |
-        Braucht das Recht `abzaehlen.schreiben` (Standard: Lagerleitung, Leitung und Team; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `abzaehlen.schreiben` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen).
 
         Setzt den Haken für bis zu 200 Teilnehmende und Mitglieder auf `geprueft`. Der Haken ist ein Zustand, den jeder Schreiber auf denselben Wert setzt: Es gibt keine `version` und kein 409 bei gleichzeitigen Antworten; was schon stimmt, bleibt unberührt (keine neue Version). Eine Transaktion, gebündelte Statements, je geänderter Zeile eine Folgenummer im Änderungsfeed. Eine unbekannte, gelöschte oder fremde ID macht die ganze Anfrage zu 404 und ändert nichts. Die Route ändert nie eine teilnehmende Person.
 
@@ -18634,7 +18634,7 @@ paths:
       operationId: setzeLagerAbzaehlenZurueck
       summary: Abzählen für alle zurücksetzen
       description: |
-        Braucht das Recht `abzaehlen.schreiben` (Standard: Lagerleitung, Leitung und Team; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `abzaehlen.schreiben` (Standard: Lagerleitung und Leitung; die Abteilungsleitung gilt als Lagerleitung; die Rechte lassen sich je Lager einstellen).
 
         Nimmt alle gesetzten Haken zurück (Teilnehmende und Mitglieder). Es löscht nichts: Die Teilnehmenden bleiben. Der Body muss `bestaetigt: true` tragen; ohne die Bestätigung antwortet die Route mit 400. Eine Abfrage für die gesetzten Haken, ein Update, je zurückgenommenem Haken eine Folgenummer im Änderungsfeed.
 
@@ -18692,9 +18692,9 @@ paths:
       operationId: holeLagerZimmer
       summary: Zimmer und Zelte des Lagers auflisten
       description: |
-        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
-        Drei Abfragen, unabhängig von der Zahl der Zimmer: die Zimmer mit Belegung (GROUP BY), die Anzeigenamen des Lagers und die Zähler der Nichteingeteilten. Wer alles sehen darf (Lagerleitung, Leitung, Lesen), bekommt alle Zimmer mit `plaetze`, `belegt`, `ueberbelegt` (Warnung, keine Sperre), den Mitgliedern mit Namen und die Zähler `offen`. Das Team (ohne `einteilung.bearbeiten`) sieht nur sein eigenes Zimmer mit den Namen der Mitbewohner, ohne Plätze, Belegung und Notiz. Der Name ist der Cevi-Name der Konten, bei Teilnehmenden nur für Rollen mit `teilnehmer.bearbeiten` (sonst der Vorname); ist er im Lager nicht eindeutig, folgen der Vorname und dann der Vorname mit dem Anfangsbuchstaben des Nachnamens.
+        Drei Abfragen, unabhängig von der Zahl der Zimmer: die Zimmer mit Belegung (GROUP BY), die Anzeigenamen des Lagers und die Zähler der Nichteingeteilten. Die Antwort hat alle Zimmer mit `plaetze`, `belegt`, `ueberbelegt` (Warnung, keine Sperre), den Mitgliedern mit Namen und die Zähler `offen`. Der Name ist der Cevi-Name der Konten, bei Teilnehmenden nur für Rollen mit `teilnehmer.bearbeiten` (sonst der Vorname); ist er im Lager nicht eindeutig, folgen der Vorname und dann der Vorname mit dem Anfangsbuchstaben des Nachnamens.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -18712,7 +18712,7 @@ paths:
             format: uuid
       responses:
         "200":
-          description: Die Zimmer des Lagers; die Form hängt von der Sicht ab.
+          description: Die Zimmer des Lagers.
           content:
             application/json:
               schema:
@@ -19114,7 +19114,7 @@ paths:
       operationId: holeLagerFahrten
       summary: Fahrten des Lagers auflisten
       description: |
-        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen). Das Team sieht nur die eigene Fahrt (als Fahrer oder Mitfahrende), solange es `einteilung.bearbeiten` nicht hat; eine fremde Fahrt ist für das Team unbekannt (404).
+        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Jede Fahrt kommt mit dem Fahrer, den Mitfahrenden (Leitende und Teilnehmende, je mit Name) und der Belegung: `belegt` (Mitfahrende ohne den Fahrer), `frei` (freie Plätze, «x von y», nie unter 0) und `ueberbelegt` (Warnung bei mehr Mitfahrenden als Plätzen). Eine Abfrage je Seite für alle Fahrten samt Mitfahrenden, sortiert nach ID (Reihenfolge des Anlegens); die App sortiert nach Datum und Zeit. Seitenwechsel über `nach` und `limit`, Filter über `richtung`.
 
@@ -19240,13 +19240,13 @@ paths:
       operationId: holeLagerPersonenOhneFahrt
       summary: Personen ohne Fahrt in einer Richtung
       description: |
-        Braucht das Recht `einteilung.lesen` und zeigt alle Fahrten: Wer nur die eigene Fahrt sieht (das Team ohne `einteilung.bearbeiten`), bekommt 403.
+        Braucht das Recht `einteilung.lesen`.
 
-        Die Teilnehmenden und die Mitglieder des Lagers (Leitende, Team, Lesen, mit aktivem Konto der Abteilung), die in dieser Richtung weder fahren noch mitfahren. Eine Abfrage für die Seite und die Gesamtzahl, sortiert nach Name; Seitenwechsel über `nach` und `limit`. `richtung` ist Pflicht.
+        Die Teilnehmenden und die Mitglieder des Lagers (mit aktivem Konto der Abteilung), die in dieser Richtung weder fahren noch mitfahren. Eine Abfrage für die Seite und die Gesamtzahl, sortiert nach Name; Seitenwechsel über `nach` und `limit`. `richtung` ist Pflicht.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht oder bei Sicht nur auf die eigene Fahrt. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -19307,11 +19307,11 @@ paths:
       operationId: holeLagerFahrt
       summary: Eine Fahrt lesen
       description: |
-        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen). Das Team sieht nur die eigene Fahrt (als Fahrer oder Mitfahrende), solange es `einteilung.bearbeiten` nicht hat; eine fremde Fahrt ist für das Team unbekannt (404).
+        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, unbekannter oder fremder Fahrt (für das Team auch eine Fahrt, in der es nicht sitzt), fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, unbekannter oder fremder Fahrt, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -19606,7 +19606,7 @@ paths:
       operationId: holeLagerGruppen
       summary: Programmgruppen lesen
       description: |
-        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Alle Gruppen des Lagers (höchstens 50, darum ohne Seitenwechsel), sortiert nach `reihenfolge`, Name und ID, je Gruppe die Leitenden und Mitglieder (Konten, `rolle` `leitung` oder `mitglied`) und die Teilnehmenden. Zwei Abfragen für die ganze Antwort: eine mit GROUP BY je Gruppe, eine für die Zähler `ohneGruppe` (Teilnehmende ohne Gruppe) und `abgewaehlt` (Teilnehmende, die «nicht dabei» sind). Abgewählte Teilnehmende, gelöschte Zeilen, deaktivierte Konten und Konten ohne Mitgliedschaft im Lager erscheinen nicht. Teilnehmende zeigen Vorname, Nachname und Stufe; wer zusätzlich `teilnehmer.bearbeiten` hat, sieht den Cevi-Namen.
 
@@ -20009,7 +20009,7 @@ paths:
       operationId: holeLagerSchichtplan
       summary: Schichtplan lesen
       description: |
-        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `einteilung.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Der ganze Schichtplan in einer Abfrage: die Dienste (nach Abschnitt, Reihenfolge und Name), die Schichten (nach Tag, Abschnitt, Dienst und Name) und die Statistik (Zahl der Schichten und Nachtwachen je Person). Jede Schicht nennt Tag (`lagertagId` und `datum`), Abschnitt, Dienst und genau eines von `personId` (Mitglied des Lagers) und `teilnehmerId` (Teilnehmende). Abgewählte Teilnehmende, gelöschte Zeilen, deaktivierte Konten und Konten ohne Mitgliedschaft im Lager erscheinen nicht; Teilnehmende zeigen Vorname, Nachname und Stufe im `name`, nie den Cevi-Namen. Lagertage und Abschnitte liefert `GET /api/v1/lager/{id}/zeitplan`.
 
@@ -20424,7 +20424,7 @@ paths:
       operationId: legeLagerDiensttauschAn
       summary: Diensttausch anfragen
       description: |
-        Braucht das Recht `diensttausch.anfragen` (Standard: Lagerleitung, Leitung und Team) und die Mitgliedschaft im Lager (die Abteilungsleitung ist kein Mitglied: 403 `KEIN_MITGLIED`). Die Person fragt für eine eigene Schicht an; die Lagerleitung entscheidet. Ob die Wunschperson zustimmt, klärt die Lagerleitung selbst: Cevi OS fragt sie nicht. Es gibt drei Formen: `mitSchichtId` (Schicht einer anderen Person: beide tauschen), `mitPersonId` (diese Person übernimmt die Schicht) oder keins von beiden (die Lagerleitung nennt beim Entscheid die Person, die übernimmt). `mitSchichtId` und `mitPersonId` zusammen sind ungültig (400). Je Schicht höchstens eine offene Anfrage (409 `ANFRAGE_OFFEN`).
+        Braucht das Recht `diensttausch.anfragen` (Standard: Lagerleitung und Leitung) und die Mitgliedschaft im Lager (die Abteilungsleitung ist kein Mitglied: 403 `KEIN_MITGLIED`). Die Person fragt für eine eigene Schicht an; die Lagerleitung entscheidet. Ob die Wunschperson zustimmt, klärt die Lagerleitung selbst: Cevi OS fragt sie nicht. Es gibt drei Formen: `mitSchichtId` (Schicht einer anderen Person: beide tauschen), `mitPersonId` (diese Person übernimmt die Schicht) oder keins von beiden (die Lagerleitung nennt beim Entscheid die Person, die übernimmt). `mitSchichtId` und `mitPersonId` zusammen sind ungültig (400). Je Schicht höchstens eine offene Anfrage (409 `ANFRAGE_OFFEN`).
 
         Eine fremde Schicht ist 403 `NICHT_DEINE_SCHICHT`, eine unbekannte oder gelöschte Schicht 404. Eine Wunschschicht, die der Person selbst oder Teilnehmenden gehört, und die eigene Person als Wunschperson sind 400 (`MIT_SCHICHT_UNGUELTIG`, `MIT_PERSON_UNGUELTIG`); eine Wunschperson, die kein aktives Mitglied des Lagers ist, 404.
 
@@ -20486,7 +20486,7 @@ paths:
       operationId: holeLagerDiensttauschEigene
       summary: Eigene Tauschanfragen lesen
       description: |
-        Braucht das Recht `diensttausch.anfragen` (Standard: Lagerleitung, Leitung und Team). Die letzten 200 Anfragen der Person der Sitzung, neueste zuerst, in einer Abfrage.
+        Braucht das Recht `diensttausch.anfragen` (Standard: Lagerleitung und Leitung). Die letzten 200 Anfragen der Person der Sitzung, neueste zuerst, in einer Abfrage.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -20721,13 +20721,13 @@ paths:
       operationId: holeLagerAnwesenheit
       summary: Anwesenheits-Matrix des Lagers lesen
       description: |
-        Braucht das Recht `anwesenheit.lesen_alle` (Standard: Lagerleitung, Leitung und Lesen; das Team liest über `/anwesenheit/eigene`; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `anwesenheit.lesen_alle` (Standard: Lagerleitung und Leitung; die eigene liest man über `/anwesenheit/eigene`; die Rechte lassen sich je Lager einstellen).
 
-        Die Matrix ist Person (Leitende als Konto, Teilnehmende als `teilnehmerId`) mal Lagertag mal Tagesabschnitt mit den Werten `A` (anwesend), `F` (abwesend) und `O` (offen). Eine Zeile gibt es nur für eingetragene Felder; wer fehlt, ist offen (`O`). Eine Abfrage je Seite für alle Personen; `lagertagIds` (kommagetrennt, höchstens 40) schränkt auf Lagertage ein, `nach` und `limit` blättern (nach ID geordnet). `frist` ist die Frist, bis zu der das Team direkt einträgt, oder `null`. Die Namen löst die App über die Listen der Mitglieder und Teilnehmenden auf.
+        Die Matrix ist Person (Leitende als Konto, Teilnehmende als `teilnehmerId`) mal Lagertag mal Tagesabschnitt mit den Werten `A` (anwesend), `F` (abwesend) und `O` (offen). Eine Zeile gibt es nur für eingetragene Felder; wer fehlt, ist offen (`O`). Eine Abfrage je Seite für alle Personen; `lagertagIds` (kommagetrennt, höchstens 40) schränkt auf Lagertage ein, `nach` und `limit` blättern (nach ID geordnet). `frist` ist die Frist, bis zu der man die eigene Anwesenheit direkt einträgt, oder `null`. Die Namen löst die App über die Listen der Mitglieder und Teilnehmenden auf.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht (Team im Standard). 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -20788,7 +20788,7 @@ paths:
       description: |
         Braucht das Recht `anwesenheit.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Schreibt über den Sync-Kern: Jede Änderung zählt die Version des Feldes hoch und kommt in den Änderungsfeed.
 
-        Sammeloperation: höchstens 100 Felder in einem Aufruf, in einer Transaktion (alles oder nichts); ein ganzer Tag ist ein Aufruf mit allen Abschnitten. Jedes Feld nennt genau eine von `personId` (Mitglied des Lagers) und `teilnehmerId` (Teilnehmender dieses Lagers), `lagertagId`, `tagesabschnittId` und den Wert. Die Lagerleitung überschreibt jedes Feld, auch eingetragene, und ignoriert die Frist. Für ein bestehendes Feld mit anderem Wert gehört die zuletzt gesehene `version` dazu; ohne Angabe gilt das Feld als leer (409 `VERSION_KONFLIKT` mit dem aktuellen Stand, wenn es schon eingetragen ist). Der Wert, der schon dasteht, ist kein Fehler. `O` öffnet ein eingetragenes Feld wieder (das Team trägt dann wieder direkt ein); auf ein leeres Feld schreibt `O` nichts. Lagertag, Tagesabschnitt und Teilnehmende werden erst mit den Tabellen dazu (Zeitplan, Teilnehmende) gegen das Lager geprüft.
+        Sammeloperation: höchstens 100 Felder in einem Aufruf, in einer Transaktion (alles oder nichts); ein ganzer Tag ist ein Aufruf mit allen Abschnitten. Jedes Feld nennt genau eine von `personId` (Mitglied des Lagers) und `teilnehmerId` (Teilnehmender dieses Lagers), `lagertagId`, `tagesabschnittId` und den Wert. Die Lagerleitung überschreibt jedes Feld, auch eingetragene, und ignoriert die Frist. Für ein bestehendes Feld mit anderem Wert gehört die zuletzt gesehene `version` dazu; ohne Angabe gilt das Feld als leer (409 `VERSION_KONFLIKT` mit dem aktuellen Stand, wenn es schon eingetragen ist). Der Wert, der schon dasteht, ist kein Fehler. `O` öffnet ein eingetragenes Feld wieder (die Person trägt dann wieder direkt ein); auf ein leeres Feld schreibt `O` nichts. Lagertag, Tagesabschnitt und Teilnehmende werden erst mit den Tabellen dazu (Zeitplan, Teilnehmende) gegen das Lager geprüft.
 
         Datenbanklast: Je Aufruf eine Abfrage für die Mitgliedschaft und eine für die bestehenden Felder, dazu je geändertes Feld die Schreibvorgänge des Sync-Kerns.
 
@@ -20845,11 +20845,11 @@ paths:
       operationId: holeLagerAnwesenheitEigene
       summary: Eigene Anwesenheit und eigene Anfragen lesen
       description: |
-        Braucht das Recht `anwesenheit.eigene` (Standard: Lagerleitung, Leitung und Team). Liefert nur die Felder und Anfragen der angemeldeten Person und die Frist, bis zu der das Team direkt einträgt. Zwei gebündelte Abfragen: die eigenen Felder (höchstens Tage mal Abschnitte) und die letzten 200 Anfragen, neueste zuerst. `lagertagIds` schränkt die Felder auf Lagertage ein.
+        Braucht das Recht `anwesenheit.eigene` (Standard: Lagerleitung und Leitung). Liefert nur die Felder und Anfragen der angemeldeten Person und die Frist, bis zu der man die eigene Anwesenheit direkt einträgt. Zwei gebündelte Abfragen: die eigenen Felder (höchstens Tage mal Abschnitte) und die letzten 200 Anfragen, neueste zuerst. `lagertagIds` schränkt die Felder auf Lagertage ein.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht (Rolle Lesen im Standard). 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -20892,7 +20892,7 @@ paths:
       operationId: setzeLagerAnwesenheitEigene
       summary: Eigene offene Felder eintragen
       description: |
-        Braucht das Recht `anwesenheit.eigene` (Standard: Lagerleitung, Leitung und Team) und die Mitgliedschaft im Lager (die Abteilungsleitung ohne Mitgliedschaft trägt über `PUT /anwesenheit` ein). Der Weg nimmt keine Person entgegen: Geschrieben wird immer für die angemeldete Person, ein fremdes Feld ist nicht möglich. Es gibt keinen Weg, einen Eintrag zu löschen.
+        Braucht das Recht `anwesenheit.eigene` (Standard: Lagerleitung und Leitung) und die Mitgliedschaft im Lager (die Abteilungsleitung ohne Mitgliedschaft trägt über `PUT /anwesenheit` ein). Der Weg nimmt keine Person entgegen: Geschrieben wird immer für die angemeldete Person, ein fremdes Feld ist nicht möglich. Es gibt keinen Weg, einen Eintrag zu löschen.
 
         Sammeloperation: höchstens 100 Felder in einem Aufruf, alles oder nichts; ein ganzer Tag ist ein Aufruf mit allen Abschnitten. Nur offene Felder (keine Zeile oder `O`) werden gesetzt, und nur bis zur Frist. Ist ein Feld mit einem anderen Wert eingetragen (`A` oder `F`) oder die Frist abgelaufen, schreibt der Aufruf nichts und antwortet 409 `ANFRAGE_NOETIG` mit den gesperrten Feldern und dem Grund (`eingetragen` oder `frist`); die App stellt dafür eine Anfrage (`POST /anwesenheit/anfragen`). Der Wert, der schon dasteht, und `O` auf ein offenes Feld sind kein Fehler und schreiben nichts (die Wiederholung aus der Warteschlange bleibt folgenlos).
 
@@ -20951,11 +20951,11 @@ paths:
       operationId: holeLagerAnwesenheitZusammenfassung
       summary: Zusammenfassung der Anwesenheit
       description: |
-        Braucht das Recht `anwesenheit.lesen_alle` (Standard: Lagerleitung, Leitung und Lesen). Zählt je Lagertag, Tagesabschnitt und Wert (`A`, `F`, `O`), wie viele Leitende und wie viele Teilnehmende eingetragen sind. Eine Abfrage, unabhängig von der Zahl der Personen. «Offen» ergibt sich aus der Zahl der Anwesenden des Lagers minus `A` und `F`. Die Aufteilung nach Stufe folgt, sobald die Teilnehmenden mit ihrer Stufe im Lager stehen.
+        Braucht das Recht `anwesenheit.lesen_alle` (Standard: Lagerleitung und Leitung). Zählt je Lagertag, Tagesabschnitt und Wert (`A`, `F`, `O`), wie viele Leitende und wie viele Teilnehmende eingetragen sind. Eine Abfrage, unabhängig von der Zahl der Personen. «Offen» ergibt sich aus der Zahl der Anwesenden des Lagers minus `A` und `F`. Die Aufteilung nach Stufe folgt, sobald die Teilnehmenden mit ihrer Stufe im Lager stehen.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne das Recht (Team im Standard). 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -20993,7 +20993,7 @@ paths:
       operationId: setzeLagerAnwesenheitFrist
       summary: Frist für die Anwesenheit des Teams setzen
       description: |
-        Braucht das Recht `anwesenheit.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Bis zur Frist trägt das Team seine eigene Anwesenheit direkt ein; danach nur noch per Anfrage. `null` hebt die Frist auf. Die Änderung steht im Protokoll (`lager_anwesenheit_frist`).
+        Braucht das Recht `anwesenheit.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Bis zur Frist trägt, wer nur `anwesenheit.eigene` hat, die eigene Anwesenheit direkt ein; danach nur noch per Anfrage. `null` hebt die Frist auf. Die Änderung steht im Protokoll (`lager_anwesenheit_frist`).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -21048,7 +21048,7 @@ paths:
       operationId: holeLagerAnwesenheitAnfragen
       summary: Anfragen des Teams auflisten
       description: |
-        Braucht das Recht `anwesenheit.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Alle Anfragen des Lagers, die ältesten zuerst; `status` filtert, `nach` und `limit` blättern. Eine Abfrage je Seite. Das Team liest seine eigenen Anfragen über `/anwesenheit/eigene`.
+        Braucht das Recht `anwesenheit.bearbeiten` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Alle Anfragen des Lagers, die ältesten zuerst; `status` filtert, `nach` und `limit` blättern. Eine Abfrage je Seite. Die eigenen Anfragen liest man über `/anwesenheit/eigene`.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
@@ -21115,7 +21115,7 @@ paths:
       operationId: legeLagerAnwesenheitAnfragenAn
       summary: Anfrage stellen, ein eingetragenes Feld zu ändern
       description: |
-        Braucht das Recht `anwesenheit.eigene` (Standard: Lagerleitung, Leitung und Team) und die Mitgliedschaft im Lager. Die Anfrage gilt immer für die angemeldete Person. Eine Anfrage gibt es nur, wo das Team nicht direkt eintragen kann (das Feld ist mit `A` oder `F` eingetragen oder die Frist ist abgelaufen) und der Wert sich ändert; sonst 409 `KEINE_ANFRAGE_NOETIG` mit den Feldern. Je Person und Feld wartet höchstens eine Anfrage (409 `ANFRAGE_OFFEN`). Ein ganzer Tag sind höchstens 100 Felder in einem Aufruf, je Feld eine Anfrage; alles oder nichts.
+        Braucht das Recht `anwesenheit.eigene` (Standard: Lagerleitung und Leitung) und die Mitgliedschaft im Lager. Die Anfrage gilt immer für die angemeldete Person. Eine Anfrage gibt es nur, wo die Person nicht direkt eintragen kann (das Feld ist mit `A` oder `F` eingetragen oder die Frist ist abgelaufen) und der Wert sich ändert; sonst 409 `KEINE_ANFRAGE_NOETIG` mit den Feldern. Je Person und Feld wartet höchstens eine Anfrage (409 `ANFRAGE_OFFEN`). Ein ganzer Tag sind höchstens 100 Felder in einem Aufruf, je Feld eine Anfrage; alles oder nichts.
 
         Benachrichtigung: Die Lagerleitung bekommt eine Benachrichtigung je Aufruf (Art `anwesenheit_anfrage`, Push `lager_anwesenheit`); der Push nennt nur den Lagertitel, nie Person, Feld oder Bemerkung.
 
@@ -21234,7 +21234,7 @@ paths:
       operationId: holeLagerTagesseiten
       summary: Tage des Lagers mit dem Stand ihrer Seite
       description: |
-        Braucht das Recht `tagesseiten.lesen` (Standard: Leitung, Lesen und Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Liefert alle Lagertage des Zeitplans nach Datum, je Tag die Seite (Tageschef, Notiz) oder `null`, wenn es für den Tag noch keine Seite gibt. Eine Abfrage, ohne Seiten (höchstens 100 Tage je Lager). Die Blöcke, das Wetter und die Aufgaben eines Tages liefert `GET /tagesseiten/{lagertagId}`.
+        Braucht das Recht `tagesseiten.lesen` (Standard: Leitung und Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Liefert alle Lagertage des Zeitplans nach Datum, je Tag die Seite (Tageschef, Notiz) oder `null`, wenn es für den Tag noch keine Seite gibt. Eine Abfrage, ohne Seiten (höchstens 100 Tage je Lager). Die Blöcke, das Wetter und die Aufgaben eines Tages liefert `GET /tagesseiten/{lagertagId}`.
 
         Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
 
@@ -21276,7 +21276,7 @@ paths:
       operationId: holeLagerTagesseite
       summary: Tagesseite lesen
       description: |
-        Braucht das Recht `tagesseiten.lesen` (Standard: Leitung, Lesen und Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Liefert, was der Tag zeigt, in einer Antwort: die Seite (`seite`, `null` ohne Seite) mit Tageschef und die Blöcke (Hinweise, Ideen und Programmbilder mit der Verknüpfung auf die Datei im SharePoint), das Wetter des Tages (`wetter`, nur mit dem Recht `wetter.lesen`; sonst, ohne Ort und bei Ausfall des Wetterdienstes `null`) und die Aufgaben mit Frist an diesem Tag (`aufgaben`; wer nicht alle Aufgaben lesen darf, sieht nur die eigenen, wer keine lesen darf, bekommt eine leere Liste). Die To-dos des Tages sind diese Aufgaben, keine eigene Tabelle.
+        Braucht das Recht `tagesseiten.lesen` (Standard: Leitung und Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Liefert, was der Tag zeigt, in einer Antwort: die Seite (`seite`, `null` ohne Seite) mit Tageschef und die Blöcke (Hinweise, Ideen und Programmbilder mit der Verknüpfung auf die Datei im SharePoint), das Wetter des Tages (`wetter`, nur mit dem Recht `wetter.lesen`; sonst, ohne Ort und bei Ausfall des Wetterdienstes `null`) und die Aufgaben mit Frist an diesem Tag (`aufgaben`; wer nicht alle Aufgaben lesen darf, sieht nur die eigenen, wer keine lesen darf, bekommt eine leere Liste). Die To-dos des Tages sind diese Aufgaben, keine eigene Tabelle.
 
         Datenbanklast: zwei Abfragen der Policy, eine für Tag, Seite und Tageschef, eine für die Blöcke, eine für die Programmbilder (nur mit solchen), eine auf den Zwischenspeicher des Wetters (ein Abruf beim Wetterdienst nur, wenn der Stand älter ist als 6 Stunden) und zwei für die Aufgaben.
 
@@ -21657,13 +21657,13 @@ paths:
       operationId: holeLagerEinkauf
       summary: Einkaufsliste des Lagers auflisten
       description: |
-        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung, Leitung und Lesen; das Team nicht; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Die Artikel einzeln, sortiert nach ID (neueste zuletzt), ohne gelöschte. Wer einkauft, kommt als ID und mit dem Namen der Person (beim Lesen aufgelöst, eine Umbenennung bricht nichts). Eine Abfrage je Seite, Seitenwechsel über `nach` und `limit`. Die Filter `einkaeufer` (`ich` für die Person der Sitzung, sonst die ID eines Mitglieds) und `erledigt` verbinden sich mit UND. Gleiche Artikel zusammengezählt liefert `GET .../einkauf/zusammen`.
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht (Team im Standard). 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID oder Abfrage. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager, fremder Abteilung oder ohne Mitgliedschaft.
       tags:
         - Lager
       parameters:
@@ -21798,7 +21798,7 @@ paths:
       operationId: holeLagerEinkaufZusammen
       summary: Einkaufsliste zusammengezählt
       description: |
-        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung, Leitung und Lesen; das Team nicht).
+        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung und Leitung).
 
         Gleiche Artikel in einer Zeile, die Mengen summiert. Gleich heisst: gleicher Name (ohne Beachtung von Gross- und Kleinschreibung und Umlauten: «Käse», «KÄSE» und «Kaese» sind derselbe Artikel), gleiche Einheit, dieselbe Person, die einkauft, und derselbe Stand (offen oder erledigt). Mengen verschiedener Einheiten werden nie addiert («2 kg Reis» und «500 g Reis» sind zwei Zeilen). Artikel ohne Menge zählen in `anzahl` mit, nicht in `menge`; haben alle keine Menge, ist `menge` `null`. Name und Warengruppe nimmt der Server vom neuesten Artikel der Zeile.
 
@@ -21877,7 +21877,7 @@ paths:
       operationId: holeLagerEinkaufVorschlaege
       summary: Vorschläge für Artikel beim Tippen
       description: |
-        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung, Leitung und Lesen; das Team nicht).
+        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung und Leitung).
 
         Die häufigsten Artikelnamen dieses Lagers, häufigste zuerst. Mit `q` nur Namen, die so beginnen (ohne Beachtung von Gross- und Kleinschreibung und Umlauten; `%` und `_` sind gewöhnliche Zeichen). Die Häufigkeit steigt mit jedem Artikel, der angelegt wird; Ändern, Abhaken und Löschen zählen nicht. Die Schreibweise ist die zuletzt getippte. Eine Abfrage, keine Seiten (höchstens 50).
 
@@ -21937,7 +21937,7 @@ paths:
       operationId: holeLagerEinkaufArtikel
       summary: Einen Artikel der Einkaufsliste lesen
       description: |
-        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung, Leitung und Lesen; das Team nicht).
+        Braucht das Recht `einkauf.lesen` (Standard: Lagerleitung und Leitung).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Eingabe (400).
 
@@ -22114,7 +22114,7 @@ paths:
       operationId: holeLagerPackliste
       summary: Packliste der Person lesen
       description: |
-        Braucht das Recht `packliste.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `packliste.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Die eigene Kopie der Packliste: die Vorlage der Lagerleitung (`punkte`, jeder mit dem Zustand der Person: `offen`, `abgehakt` oder `entfernt`) und die eigenen Punkte der Person (`eigene`). Punkte mit `nurLagerleitung` kommen nur mit dem Recht `vertrauliches.lesen` (Standard: nur die Lagerleitung). Eigene Punkte und Abweichungen sieht nur die Person selbst. Zwei Abfragen für die ganze Liste, unabhängig von der Zahl der Punkte; die Liste ist begrenzt (500 Punkte der Vorlage, 100 eigene).
 
@@ -22342,13 +22342,13 @@ paths:
       operationId: setzeLagerPacklisteZustand
       summary: Punkt abhaken, entfernen oder zurücknehmen
       description: |
-        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung, Leitung und Team; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Setzt die Abweichung der eigenen Kopie: `abgehakt`, `entfernt` oder `offen` (nimmt die Abweichung zurück). Gespeichert wird nur die Abweichung, eine Zeile je Person und Punkt; derselbe Aufruf wiederholt dasselbe Ergebnis. Ohne Feed und ohne Version: Nur die Person selbst liest und schreibt sie. Ein Punkt mit `nurLagerleitung` ist für Rollen ohne `vertrauliches.lesen` unbekannt (404).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`, nur schreibend), Eingabe (400).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 ohne das Recht (Lesen im Standard). 404 bei unbekanntem Lager oder Punkt, fremder Abteilung oder ohne Mitgliedschaft. 409 bei `LAGER_GESCHLOSSEN`.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger Eingabe. 401 ohne Anmeldung. 403 ohne das Recht. 404 bei unbekanntem Lager oder Punkt, fremder Abteilung oder ohne Mitgliedschaft. 409 bei `LAGER_GESCHLOSSEN`.
       tags:
         - Lager
       parameters:
@@ -22406,7 +22406,7 @@ paths:
       operationId: legeLagerPacklisteEigenenPunktAn
       summary: Eigenen Punkt anlegen
       description: |
-        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung, Leitung und Team; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Ein eigener Punkt in der eigenen Kopie; ihn sieht nur die Person selbst, auch die Lagerleitung nicht. Höchstens 100 eigene Punkte je Person und Lager (409 `LIMIT_ERREICHT`).
 
@@ -22466,7 +22466,7 @@ paths:
       operationId: aendereLagerPacklisteEigenenPunkt
       summary: Eigenen Punkt ändern oder abhaken
       description: |
-        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung, Leitung und Team; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Nur die genannten Felder ändern sich, mindestens eines. Der Punkt einer anderen Person ist unbekannt (404). Ohne Version: Nur die Person selbst ändert ihn.
 
@@ -22529,7 +22529,7 @@ paths:
       operationId: loescheLagerPacklisteEigenenPunkt
       summary: Eigenen Punkt löschen
       description: |
-        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung, Leitung und Team; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `packliste.abhaken` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Entfernt den eigenen Punkt endgültig; niemand sonst zeigt auf ihn. Der Punkt einer anderen Person ist unbekannt (404).
 
@@ -22583,7 +22583,7 @@ paths:
       operationId: holeLagerNotfall
       summary: Notfall-Fenster lesen
       description: |
-        Braucht das Recht `notfall.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `notfall.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Alles für den Notfall in einer Antwort: die Lageradresse mit dem gespeicherten Kartenlink (der Server ruft keinen Kartendienst ab), die Notfall-Kontakte mit Telefon und die Info-Abschnitte mit dem Merkmal `notfall`. Die Kontakte sind die von der Lagerleitung erfassten (`quelle: eintrag`) und die Leitung und Stellvertretung des Ressorts «si» und seiner Teilbereiche (`quelle: ressort`, Nummer aus dem Konto); wer schon erfasst ist, kommt nicht doppelt. Eine Telefonnummer steht nur bei diesen Kontakten, sonst nirgends im Lager. Abschnitte mit `nurLagerleitung` kommen nur mit dem Recht `vertrauliches.lesen`. Fünf Abfragen oder weniger.
 
@@ -22868,7 +22868,7 @@ paths:
       operationId: holeLagerInfos
       summary: Info-Abschnitte auflisten
       description: |
-        Braucht das Recht `infos.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `infos.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Die Abschnitte nach `reihenfolge` und ID, jeder mit Text, Links und den Dateien als Verknüpfungen (Link, Anzeigename, Typ, Grösse; nie Inhalt). Abschnitte mit `nurLagerleitung` kommen nur mit dem Recht `vertrauliches.lesen` (Standard: nur die Lagerleitung). Drei Abfragen je Seite (Abschnitte, Verknüpfungen, Einträge), Seitenwechsel über `nach` und `limit`.
 
@@ -23040,7 +23040,7 @@ paths:
       operationId: holeLagerInfo
       summary: Info-Abschnitt lesen
       description: |
-        Braucht das Recht `infos.lesen` (Standard: Lagerleitung, Leitung, Team und Lesen; die Rechte lassen sich je Lager einstellen).
+        Braucht das Recht `infos.lesen` (Standard: Lagerleitung und Leitung; die Rechte lassen sich je Lager einstellen).
 
         Ein Abschnitt mit `nurLagerleitung` ist für Rollen ohne `vertrauliches.lesen` unbekannt (404).
 
@@ -23312,7 +23312,7 @@ paths:
       operationId: holeLagerMeineWoche
       summary: Meine Woche im Lager
       description: |
-        Die sieben Tage ab heute (Zürcher Zeit, `von` bis `bis` einschliesslich) aus Sicht der angemeldeten Person: `aufgaben` sind die eigenen nicht erledigten Aufgaben (die Person ist verantwortlich oder unterstützt) mit Frist bis `bis`, also auch Überfälliges, höchstens 100; `schichten` sind die eigenen Schichten der Woche; `hoecks` sind die Höcks der Woche (wer nur Team-Höcks lesen darf, bekommt von diesen nur Datum, Zeit, Titel und Ort). Das Team sieht damit nur Eigenes. Jeder Teil folgt dem Leserecht seiner Quelle: `aufgaben` braucht `aufgaben.eigene` oder das Recht auf alle Aufgaben, `schichten` braucht `einteilung.lesen`, `hoecks` braucht eines der Höck-Rechte. Fehlt das Recht, ist der Teil `null`. Ohne jeden lesbaren Teil von Aufgaben, Schichten und Höcks antwortet die Route mit 403.
+        Die sieben Tage ab heute (Zürcher Zeit, `von` bis `bis` einschliesslich) aus Sicht der angemeldeten Person: `aufgaben` sind die eigenen nicht erledigten Aufgaben (die Person ist verantwortlich oder unterstützt) mit Frist bis `bis`, also auch Überfälliges, höchstens 100; `schichten` sind die eigenen Schichten der Woche; `hoecks` sind die Höcks der Woche (wer nur Team-Höcks lesen darf, bekommt von diesen nur Datum, Zeit, Titel und Ort). Jeder Teil folgt dem Leserecht seiner Quelle: `aufgaben` braucht `aufgaben.eigene` oder das Recht auf alle Aufgaben, `schichten` braucht `einteilung.lesen`, `hoecks` braucht eines der Höck-Rechte. Fehlt das Recht, ist der Teil `null`. Ohne jeden lesbaren Teil von Aufgaben, Schichten und Höcks antwortet die Route mit 403.
 
         «Mein Bereich» (#919): `zimmer`, `fahrten` und `gruppe` sind die eigene Zuteilung (`einteilung.lesen`), `packliste` die eigene Packliste in Zahlen (`packliste.lesen`), `todos` die offenen privaten To-dos. Nie eine andere Person, nie ein Kind.
 
@@ -23400,7 +23400,7 @@ paths:
       operationId: holeLagerStart
       summary: Start des Lagers
       description: |
-        Der Start des Lagers für alle Rollen (Recht `start.lesen`, Standard: alle vier): `countdown` (Tage bis zum Beginn und zum Ende, gerechnet ab heute in Zürcher Zeit, negativ, sobald das Datum vorbei ist), `fortschritt` (erledigte, gesamte und überfällige Aufgaben; Meilensteine gesamt, vergangen und der nächste), `ueberfaellig` (offene Aufgaben mit Frist vor heute, höchstens 100) und `eigene` (eigene offene Aufgaben, höchstens 100). `fortschritt.aufgaben` und `ueberfaellig` brauchen das Recht auf alle Aufgaben (`aufgaben.lesen_alle` oder `aufgaben.bearbeiten`), sonst `null`; Lagerleitung und Leitung sehen ohne dieses Recht wie bisher die eigenen. Die Meilensteine brauchen `zeitplan.lesen`.
+        Der Start des Lagers für alle Rollen (Recht `start.lesen`, Standard: Lagerleitung und Leitung): `countdown` (Tage bis zum Beginn und zum Ende, gerechnet ab heute in Zürcher Zeit, negativ, sobald das Datum vorbei ist), `fortschritt` (erledigte, gesamte und überfällige Aufgaben; Meilensteine gesamt, vergangen und der nächste), `ueberfaellig` (offene Aufgaben mit Frist vor heute, höchstens 100) und `eigene` (eigene offene Aufgaben, höchstens 100). `fortschritt.aufgaben` und `ueberfaellig` gelten mit dem Recht auf alle Aufgaben (`aufgaben.lesen_alle` oder `aufgaben.bearbeiten`) für alle, mit nur `aufgaben.eigene` für die eigenen Aufgaben; ohne Leserecht auf Aufgaben sind sie `null`. Die Meilensteine brauchen `zeitplan.lesen`.
 
         Seit #919 dazu: `zimmer`, `fahrten`, `gruppe` und `naechsterDienst` (die eigene Zuteilung, `einteilung.lesen`), `packliste` (`packliste.lesen`), `todos`, `umfrage` (die neueste offene Umfrage auf der Pinnwand, die die Person jetzt sieht, nur Zahlen; `pinnwand.lesen`) und `check` (Stand des Lager-Checks in Zahlen, `check.lesen`). Ohne Recht ist der Teil `null`. Nie Namen von Kindern.
 
@@ -23445,7 +23445,7 @@ paths:
       operationId: holeLagerDokumente
       summary: Dokumente des Lagers auflisten (Sammelabfrage)
       description: |
-        Braucht `dokumente.lesen_alle` (alle Dokumente) oder `dokumente.team_lesen` (nur Dokumente mit `teamSichtbar`); Standard: Lagerleitung, Leitung und Lesen sehen alle, das Team nur die freigegebenen. Die Rechte lassen sich je Lager einstellen. Wer beide hat, sieht alle.
+        Braucht `dokumente.lesen_alle` (alle Dokumente) oder `dokumente.team_lesen` (nur Dokumente mit `teamSichtbar`); Standard: Lagerleitung und Leitung sehen alle. Die Rechte lassen sich je Lager einstellen. Wer beide hat, sieht alle.
 
         Die Sicht «Dokumente»: die Dokumente des Lagers, neueste zuerst (sortiert nach ID, absteigend), dazu, soweit andere Module ihre Dateien im Verweisregister des Servers angemeldet haben (Pinnwand, Infos, Protokolle und weitere, sobald sie bestehen), deren Dateien mit `quelle` = Name der Tabelle des Moduls. Von den Dateien anderer Module erscheinen nur die, die ein Datensatz einbindet, den die Person lesen darf; ein Dokument, das eine Datei einbindet, ersetzt dort ihren Eintrag. Heute sind keine anderen Module angemeldet: Die Liste enthält dann nur Dokumente.
 
@@ -23532,7 +23532,7 @@ paths:
       description: |
         Braucht das Recht `dokumente.bearbeiten` (Standard: Lagerleitung und Leitung). Schreibt über den Sync-Kern: Die Zeile bekommt Version 1, eine Folgenummer und einen Eintrag im Änderungsfeed.
 
-        Das Dokument verweist auf eine Verknüpfung aus `POST /lager/{id}/dateien` (dort läuft die Link-Prüfung; der Server speichert nie einen Inhalt und ruft den Link nie ab). Die Datei muss zu diesem Lager gehören und für die Person sichtbar sein (sie hat sie in den letzten 24 Stunden selbst hinzugefügt oder sie hängt an einem Datensatz, den die Person lesen darf); sonst 400 `DATEI_UNBEKANNT`. Stichworte werden klein geschrieben und ohne Doppelte gespeichert (höchstens 20, je 1 bis 40 Zeichen, ohne Komma). Ohne Angabe ist das Dokument nicht für das Team freigegeben.
+        Das Dokument verweist auf eine Verknüpfung aus `POST /lager/{id}/dateien` (dort läuft die Link-Prüfung; der Server speichert nie einen Inhalt und ruft den Link nie ab). Die Datei muss zu diesem Lager gehören und für die Person sichtbar sein (sie hat sie in den letzten 24 Stunden selbst hinzugefügt oder sie hängt an einem Datensatz, den die Person lesen darf); sonst 400 `DATEI_UNBEKANNT`. Stichworte werden klein geschrieben und ohne Doppelte gespeichert (höchstens 20, je 1 bis 40 Zeichen, ohne Komma). Ohne Angabe ist das Dokument nicht für das Team freigegeben (`teamSichtbar` ist `false`).
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Schreibschutz (409 `LAGER_GESCHLOSSEN`), Eingabe (400).
 
@@ -23596,7 +23596,7 @@ paths:
 
         Reihenfolge der Prüfungen: Pfad (400), Lager in der eigenen Abteilung (404), Mitgliedschaft (404), Recht (403), Eingabe (400), Dokument (404).
 
-        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der beiden Leserechte. 404 bei unbekanntem Lager oder Dokument, fremder Abteilung, ohne Mitgliedschaft oder für das Team ohne Freigabe.
+        Statuscodes: 200 bei Erfolg. 400 bei ungültiger ID. 401 ohne Anmeldung. 403 ohne eines der beiden Leserechte. 404 bei unbekanntem Lager oder Dokument, fremder Abteilung, ohne Mitgliedschaft oder mit nur `dokumente.team_lesen` ohne Freigabe.
       tags:
         - Lager
       parameters:
@@ -23765,7 +23765,7 @@ paths:
       operationId: holeLagerAdressbuch
       summary: Adressbuch des Lagers auflisten
       description: |
-        Braucht `adressbuch.lesen` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Leitung, Team und Lesen bekommen im Standard 403. Die Rechte lassen sich je Lager einstellen: **Achtung, das Adressbuch enthält Personendaten Dritter (Name, Telefon, E-Mail, Notiz); wer es lesen darf, sieht alle Kontakte.** Die Warnung steht auch bei `PUT /lager/{id}/rechte`.
+        Braucht `adressbuch.lesen` (Standard: nur die Lagerleitung; die Abteilungsleitung gilt als Lagerleitung). Die Leitung bekommt im Standard 403. Die Rechte lassen sich je Lager einstellen: **Achtung, das Adressbuch enthält Personendaten Dritter (Name, Telefon, E-Mail, Notiz); wer es lesen darf, sieht alle Kontakte.** Die Warnung steht auch bei `PUT /lager/{id}/rechte`.
 
         Die Kontakte stehen alphabetisch nach Name (ohne Beachtung der Gross- und Kleinschreibung, dann nach ID). `q` sucht ohne Beachtung der Gross- und Kleinschreibung in Name, Funktion und Gruppe. Jeder Kontakt nennt `aufraeumenAb`: den Tag, ab dem der tägliche Lauf ihn endgültig löscht (Lagerende plus 180 Tage), oder null, wenn er mit `behalten` markiert ist.
 
@@ -24070,7 +24070,7 @@ paths:
       operationId: sucheImLager
       summary: Im Lager suchen
       description: |
-        Volltextsuche über die Texte des Lagers, mit höchstens 50 Treffern, nach Treffgüte geordnet. Jedes Mitglied darf suchen. **Die Suche findet nur, was die suchende Person auch in den Listen sieht**: Jedes Modul meldet seine Quelle mit dem Leserecht und dem Zeilenfilter seiner Liste (Team nur eigene Aufgaben, Team-Höcks, eigenes Zimmer und eigene Fahrt, Dokumente mit `team_sichtbar`; kein Adressbuch, Eingang oder Protokoll der Lagerleitung ohne das Recht; Zeilen «nur Lagerleitung» nur mit `vertrauliches.lesen`). Gelöschte Zeilen und Zeilen anderer Lager zählen nie. Der Ausschnitt (`auszug`) stammt aus der lesbaren Zeile.
+        Volltextsuche über die Texte des Lagers, mit höchstens 50 Treffern, nach Treffgüte geordnet. Jedes Mitglied darf suchen. **Die Suche findet nur, was die suchende Person auch in den Listen sieht**: Jedes Modul meldet seine Quelle mit dem Leserecht und dem Zeilenfilter seiner Liste (mit nur `aufgaben.eigene` die eigenen Aufgaben, mit nur `hoecks.team_lesen` die Team-Höcks, mit nur `dokumente.team_lesen` die Dokumente mit `team_sichtbar`; kein Adressbuch, Eingang oder Protokoll der Lagerleitung ohne das Recht; Zeilen «nur Lagerleitung» nur mit `vertrauliches.lesen`). Gelöschte Zeilen und Zeilen anderer Lager zählen nie. Der Ausschnitt (`auszug`) stammt aus der lesbaren Zeile.
 
         Was durchsucht wird: Titel, Namen und Texte, die in Cevi OS liegen (Aufgaben samt Checkliste und Stichworten, Ressorts, Höcks, Traktanden, Protokoll-Titel, Beschlüsse, Pinnwand, Eingang, Tagesseiten (Notiz und Blöcke), Teilnehmende nur mit Vor- und Nachname, Zimmer, Fahrten, Gruppen, Dienste, Einkauf, Packliste, Notfall nur Funktion und Name, Infos, Dokumente nur Titel und Stichworte, Adressbuch nur Name, Funktion und Gruppe, Meilensteine). Der Inhalt von Dateien im SharePoint ist nie durchsuchbar, ebenso wenig Telefonnummern, E-Mail-Adressen, Cevi-Namen, Notizen von Zimmern und Gesundheitsdaten. Die Suche versteht Wortstämme («Zelte» findet «Zelt»), Wortanfänge («Quark» findet «Quarkstrudel») und kleine Tippfehler; mehrere Wörter müssen alle vorkommen.
 
@@ -24163,10 +24163,10 @@ paths:
 
         Die Art bestimmt Inhalt und Recht (wie die Ansicht, aus der gedruckt wird):
         - `schichtplan`: Dienste und Besetzung je Tag; Recht `einteilung.lesen`.
-        - `zimmerliste`: je Zimmer oder Zelt die Teilnehmenden und das Team mit Belegung; Rechte `einteilung.lesen` und `teilnehmer.lesen`. Das Team sieht wie in der Ansicht nur das eigene Zimmer.
+        - `zimmerliste`: je Zimmer oder Zelt die Teilnehmenden und das Team mit Belegung; Rechte `einteilung.lesen` und `teilnehmer.lesen`.
         - `tuerschilder`: ein Blatt je Zimmer mit Kindern, Zimmername gross, darunter die Namen der Kinder: Cevi-Name, sonst Vorname; ist der angezeigte Name im ganzen Lager nicht eindeutig, zuerst der Vorname, dann zusätzlich der Anfangsbuchstabe des Nachnamens («Anna M.»); Rechte wie `zimmerliste`.
         - `gruppenlisten`: je Programmgruppe Leitung und Mitglieder mit Stufe; Rechte `einteilung.lesen` und `teilnehmer.lesen`.
-        - `fahrtenliste`: je Fahrt Angaben und Mitfahrende, Querformat; Rechte `einteilung.lesen` und `teilnehmer.lesen`. Das Team sieht nur die eigene Fahrt.
+        - `fahrtenliste`: je Fahrt Angaben und Mitfahrende, Querformat; Rechte `einteilung.lesen` und `teilnehmer.lesen`.
         - `organigramm`: die Ressorts als eingerückter Baum mit Leitung und Stellvertretung; Recht `ressorts.lesen`.
 
         Abgewählte Teilnehmende stehen auf keinem Aushang. Gelöschte Zeilen, deaktivierte Konten und Konten ohne Mitgliedschaft im Lager erscheinen nicht. Der Aufruf liest nur, auch in einem abgeschlossenen Lager.
@@ -31868,8 +31868,6 @@ components:
                       enum:
                         - lagerleitung
                         - leitung
-                        - team
-                        - lesen
         raeume:
           type: array
           items:
@@ -33713,8 +33711,6 @@ components:
       enum:
         - lagerleitung
         - leitung
-        - team
-        - lesen
     LagerStatus:
       type: string
       description: Zustand des Lagers. `abgeschlossen` und `archiviert` sind schreibgeschützt.
@@ -34055,7 +34051,7 @@ components:
                 $ref: "#/components/schemas/LagerRechteJeRolle"
     LagerRechteJeRolle:
       type: object
-      description: Erlaubt oder verboten je einstellbarer Rolle.
+      description: Erlaubt oder verboten je einstellbarer Rolle. Einstellbar ist nur `leitung`.
       required:
         - leitung
         - team
@@ -34065,8 +34061,12 @@ components:
           type: boolean
         team:
           type: boolean
+          deprecated: true
+          description: Immer `false`; die Rolle gibt es nicht mehr. Ältere Apps verlangen das Feld.
         lesen:
           type: boolean
+          deprecated: true
+          description: Immer `false`; die Rolle gibt es nicht mehr. Ältere Apps verlangen das Feld.
     LagerRechteAenderung:
       type: object
       additionalProperties: false
@@ -34076,7 +34076,7 @@ components:
         rechte:
           type: array
           minItems: 1
-          maxItems: 147
+          maxItems: 49
           description: Jedes Paar aus Rolle und Recht höchstens einmal.
           items:
             type: object
@@ -34091,8 +34091,6 @@ components:
                 description: Die Lagerleitung ist nicht einstellbar.
                 enum:
                   - leitung
-                  - team
-                  - lesen
               recht:
                 $ref: "#/components/schemas/LagerRecht"
               erlaubt:
@@ -36566,7 +36564,7 @@ components:
           format: uri
           maxLength: 2000
     LagerHoeckTeam:
-      description: "Ein Team-Höck, wie ihn das Team sieht: nur Datum, Zeit, Titel und Ort."
+      description: "Ein Team-Höck, wie ihn sieht, wer nur `hoecks.team_lesen` hat: nur Datum, Zeit, Titel und Ort."
       type: object
       additionalProperties: false
       required:
@@ -36998,8 +36996,6 @@ components:
                 enum:
                   - lagerleitung
                   - leitung
-                  - team
-                  - lesen
               anwesend:
                 type: boolean
         ressortRunde:
@@ -37475,11 +37471,11 @@ components:
       properties:
         rollen:
           type: array
-          maxItems: 3
+          maxItems: 1
           uniqueItems: true
           items:
             type: string
-            enum: [leitung, team, lesen]
+            enum: [leitung]
         personen:
           description: "IDs von Mitgliedern des Lagers, höchstens 100."
           type: array
@@ -37536,7 +37532,7 @@ components:
           type: array
           items:
             type: string
-            enum: [leitung, team, lesen]
+            enum: [leitung]
         personen:
           type: array
           items:
@@ -37739,7 +37735,7 @@ components:
           description: "Wirksam zu: von Hand geschlossen oder die Frist ist erreicht."
         namenFuerTeam:
           type: boolean
-          description: "Das Team (und `lesen`) sieht die Namen der Stimmen. Vorgabe `false`."
+          description: "Auch wer kein `pinnwand.bearbeiten` hat, sieht die Namen der Stimmen. Vorgabe `false`."
         namenSichtbar:
           type: boolean
           description: "Ob die anfragende Person die Namen der Stimmen sieht."
@@ -38122,7 +38118,7 @@ components:
           nullable: true
     # lager-schemas: teilnehmer (die Einträge dieses Moduls stehen unter dieser Zeile, vor dem nächsten Marker)
     LagerTeilnehmer:
-      description: "Eine teilnehmende Person, wie sie das Team sieht: nur Vorname, Nachname und Stufe. Wer `teilnehmer.bearbeiten` hat, bekommt `LagerTeilnehmerVoll`."
+      description: "Eine teilnehmende Person, wie sie sieht, wer nur `teilnehmer.lesen` hat: nur Vorname, Nachname und Stufe. Wer `teilnehmer.bearbeiten` hat, bekommt `LagerTeilnehmerVoll`."
       type: object
       additionalProperties: false
       required:
@@ -38627,48 +38623,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LagerZimmerMitglied"
-    LagerZimmerTeam:
-      description: "Das eigene Zimmer des Teams: Name, Art und die Namen der Mitbewohner (ohne Plätze, Belegung, Notiz)."
-      type: object
-      additionalProperties: false
-      required: [id, version, name, art, mitglieder]
-      properties:
-        id:
-          type: string
-          format: uuid
-        version:
-          type: integer
-          minimum: 1
-        name:
-          type: string
-        art:
-          type: string
-          enum: [zimmer, zelt]
-        mitglieder:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [name]
-            properties:
-              name:
-                type: string
-              bildUrl:
-                $ref: "#/components/schemas/LagerBildUrl"
     LagerZimmerListe:
-      description: "Die Zimmer des Lagers. Mit voller Sicht `LagerZimmerVoll` und die Zähler `offen`; das Team bekommt nur sein eigenes Zimmer (`LagerZimmerTeam`) und kein `offen`."
+      description: "Die Zimmer des Lagers und die Zähler `offen`."
       type: object
       additionalProperties: false
-      required: [zimmer]
+      required: [zimmer, offen]
       properties:
         zimmer:
           type: array
           items:
-            oneOf:
-              - $ref: "#/components/schemas/LagerZimmerVoll"
-              - $ref: "#/components/schemas/LagerZimmerTeam"
+            $ref: "#/components/schemas/LagerZimmerVoll"
         offen:
-          description: "Wer noch in keinem Zimmer liegt (nur bei voller Sicht)."
+          description: "Wer noch in keinem Zimmer liegt."
           type: object
           additionalProperties: false
           required: [teilnehmer, team]
@@ -40217,7 +40183,7 @@ components:
           type: [string, "null"]
           format: uuid
         frist:
-          description: "Bis wann das Team direkt einträgt; `null` ohne Frist."
+          description: "Bis wann man die eigene Anwesenheit direkt einträgt; `null` ohne Frist."
           type: [string, "null"]
           format: date-time
     LagerAnwesenheitEintraege:
@@ -42052,7 +42018,7 @@ components:
             - meilensteine
           properties:
             aufgaben:
-              description: "Zahlen der Aufgaben; ohne das Recht auf alle Aufgaben `null` (Lagerleitung und Leitung: nur die eigenen)."
+              description: "Zahlen der Aufgaben; ohne das Recht auf alle Aufgaben nur die eigenen; `null` ohne Leserecht auf Aufgaben."
               oneOf:
                 - type: object
                   additionalProperties: false
@@ -42095,7 +42061,7 @@ components:
                         - type: "null"
                 - type: "null"
         ueberfaellig:
-          description: "Offene Aufgaben mit Frist vor heute (höchstens 100); ohne das Recht auf alle Aufgaben `null` (Lagerleitung und Leitung: nur die eigenen)."
+          description: "Offene Aufgaben mit Frist vor heute (höchstens 100); ohne das Recht auf alle Aufgaben nur die eigenen; `null` ohne Leserecht auf Aufgaben."
           oneOf:
             - type: array
               items:
@@ -42283,7 +42249,7 @@ components:
             minLength: 1
             maxLength: 40
         teamSichtbar:
-          description: "Ob das Team das Dokument sieht."
+          description: "Ob auch wer nur `dokumente.team_lesen` hat das Dokument sieht."
           type: [boolean, "null"]
         datei:
           description: "Die Verknüpfung auf die Datei; null, wenn sie gelöscht ist."
@@ -45220,7 +45186,7 @@ components:
         - `traktandum`: Traktandum eines Höcks. `hoecks.lesen_alle` oder `hoecks.bearbeiten`.
         - `protokoll`, `beschluss`: Protokoll (Verknüpfung auf eine Datei) und Beschluss. `protokolle.lesen`; Einträge zu einem Höck der Art `lagerleitung` nur, wer alle Höcks liest.
         - `pinnwand_beitrag`: Beitrag der Pinnwand. `pinnwand.lesen`; ohne `pinnwand.bearbeiten` nur Beiträge im Zeitfenster und für die Person.
-        - `dokument`: Dokument (Verweis). `dokumente.team_lesen`; das Team nur Dokumente, die für das Team sichtbar sind.
+        - `dokument`: Dokument (Verweis). `dokumente.lesen_alle` oder `dokumente.team_lesen`; mit nur `dokumente.team_lesen` die Dokumente mit `teamSichtbar`.
         - `packliste_punkt`, `info_abschnitt`, `info_abschnitt_datei`: Packliste und Infos. `packliste.lesen` beziehungsweise `infos.lesen`; Einträge «nur Lagerleitung» nur mit `vertrauliches.lesen`.
         - `notfall_kontakt`: Notfallkontakt. `notfall.lesen`.
         - `tagesseite`, `tagesseite_block`: Tagesseite und ihre Blöcke. `tagesseiten.lesen`.
