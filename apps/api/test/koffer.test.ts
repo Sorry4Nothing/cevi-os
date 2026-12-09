@@ -32,7 +32,7 @@ import {
   type Welt,
 } from "./hilfen/personas.js";
 
-// Outpost-Koffer (#932): Geräteschlüssel, die drei Routen und die Lagersanität. Alle Schlüssel entstehen hier im Test.
+// Outpost-Koffer (#932): Geräteschlüssel, die vier Routen und die Lagersanität. Alle Schlüssel entstehen hier im Test.
 bereiteAuthTestsVor();
 
 const sql = postgres(API_URL);
@@ -59,6 +59,7 @@ afterAll(async () => {
 const PERSONEN = "/api/v1/koffer/personen";
 const LAGER = "/api/v1/koffer/lager";
 const mitgliederVon = (id: string) => `${LAGER}/${id}/mitglieder`;
+const kontakteVon = (id: string) => `${LAGER}/${id}/notfallkontakte`;
 
 let welt: Welt;
 let admin: PersonaKonto;
@@ -152,6 +153,7 @@ beforeAll(async () => {
   const lager = async (
     status: (typeof schema.lager.$inferSelect)["status"],
     abteilungId = welt.testabteilungId,
+    ort: { ort: string; adresse: string } | null = null,
   ) =>
     (
       await db
@@ -162,11 +164,15 @@ beforeAll(async () => {
           von: "2027-07-10",
           bis: "2027-07-24",
           status,
+          ...ort,
         })
         .returning({ id: schema.lager.id })
     )[0]!.id;
   lagerIds = {
-    aktiv: await lager("aktiv"),
+    aktiv: await lager("aktiv", welt.testabteilungId, {
+      ort: "Musterhausen",
+      adresse: "Waldweg 1, 9999 Musterhausen",
+    }),
     entwurf: await lager("entwurf"),
     abgeschlossen: await lager("abgeschlossen"),
     archiviert: await lager("archiviert"),
@@ -186,6 +192,66 @@ beforeAll(async () => {
     // Eine falsche Zeile einer fremden Abteilung gibt nichts frei
     { lagerId: lagerIds.aktiv, personId: ids.fremd, rolle: "lagerleitung" },
   ]);
+
+  // Notfallkontakte des aktiven Lagers: erfasste (Name, Konto mit eigener Nummer) und Ressort «si» mit Teilbereich. Alle Nummern sind erfunden
+  const nummer = (n: string) => `+41 79 555 ${n}`;
+  await Promise.all([
+    db
+      .update(schema.user)
+      .set({ telefon: nummer("01 01") })
+      .where(eq(schema.user.id, ids.mitCeviName)),
+    db
+      .update(schema.user)
+      .set({ telefon: nummer("09 09") })
+      .where(eq(schema.user.id, leitende.id!)),
+    db
+      .update(schema.user)
+      .set({ telefon: nummer("03 03") })
+      .where(eq(schema.user.id, ids.fremd)),
+  ]);
+  const kontakt = (
+    reihenfolge: number,
+    funktion: string,
+    wer: { name: string } | { personId: string },
+    telefon: string | null,
+  ) => ({
+    lagerId: lagerIds.aktiv,
+    lagerSeq: 0,
+    reihenfolge,
+    funktion,
+    telefon,
+    ...wer,
+  });
+  await db
+    .insert(schema.notfallKontakt)
+    .values([
+      kontakt(0, "Arzt", { name: "Erfundener Arzt" }, nummer("00 00")),
+      kontakt(1, "Küche", { personId: leitende.id! }, nummer("02 02")),
+      kontakt(2, "Kind", { personId: ids.kind }, nummer("04 04")),
+      kontakt(3, "Gesperrt", { personId: ids.gesperrt }, nummer("05 05")),
+      kontakt(4, "Deaktiviert", { personId: ids.deaktiviert }, nummer("06 06")),
+    ]);
+  const [sicherheit] = await db
+    .insert(schema.ressort)
+    .values({
+      lagerId: lagerIds.aktiv,
+      lagerSeq: 0,
+      kuerzel: "si",
+      name: "Sicherheit",
+      leitungPersonId: ids.mitCeviName,
+      stvPersonId: ids.fremd,
+      reihenfolge: 0,
+    })
+    .returning({ id: schema.ressort.id });
+  await db.insert(schema.ressort).values({
+    lagerId: lagerIds.aktiv,
+    lagerSeq: 0,
+    kuerzel: "si-feuer",
+    name: "Feuer",
+    parentId: sicherheit!.id,
+    leitungPersonId: ids.entwickler,
+    reihenfolge: 1,
+  });
 
   const neu = (abteilungId: string, name: string) =>
     erzeugeKofferSchluessel(db, { abteilungId, name, tage: 30 });
@@ -257,6 +323,7 @@ describe("Geräteschlüssel", () => {
       PERSONEN,
       LAGER,
       mitgliederVon(lagerIds.aktiv),
+      kontakteVon(lagerIds.aktiv),
       "/api/v1/koffer/gibt-es-nicht",
     ]) {
       for (const [fall, schluessel, kopf] of faelle) {
@@ -367,8 +434,8 @@ describe("GET /api/v1/koffer/personen", () => {
 });
 
 describe("GET /api/v1/koffer/lager", () => {
-  test("nur Entwurf und aktiv der eigenen Abteilung, genau vier Felder, ohne Hülle", async () => {
-    const liste = await json<Record<string, string>[]>(
+  test("nur Entwurf und aktiv der eigenen Abteilung, genau sechs Felder, ohne Hülle", async () => {
+    const liste = await json<Record<string, string | null>[]>(
       await hole(LAGER, koffer.schluessel),
     );
     expect(liste.map((l) => l.id).sort()).toEqual(
@@ -379,6 +446,22 @@ describe("GET /api/v1/koffer/lager", () => {
       titel: "Testlager aktiv",
       von: "2027-07-10",
       bis: "2027-07-24",
+      ort: "Musterhausen",
+      adresse: "Waldweg 1, 9999 Musterhausen",
+    });
+    // Ohne Angabe null, und immer genau diese Felder: Koordinaten, Kontakte und Personen gehören nicht dazu
+    for (const l of liste)
+      expect(Object.keys(l).sort()).toEqual([
+        "adresse",
+        "bis",
+        "id",
+        "ort",
+        "titel",
+        "von",
+      ]);
+    expect(liste.find((l) => l.id === lagerIds.entwurf)).toMatchObject({
+      ort: null,
+      adresse: null,
     });
     const demo = await json<{ id: string }[]>(
       await hole(LAGER, demoKoffer.schluessel),
@@ -452,6 +535,168 @@ describe("GET /api/v1/koffer/lager", () => {
   });
 });
 
+describe("GET /api/v1/koffer/lager/{id}/notfallkontakte", () => {
+  type Kontakt = {
+    funktion: string;
+    name: string | null;
+    telefon: string | null;
+  };
+  const holeKontakte = async (id = lagerIds.aktiv) =>
+    json<Kontakt[]>(await hole(kontakteVon(id), koffer.schluessel));
+
+  test("genau funktion, name und telefon in der Reihenfolge der Notfall-Ansicht, ohne Hülle", async () => {
+    // Karte, Notrufnummern und Info-Abschnitte stehen nie in der Antwort
+    await db
+      .update(schema.lager)
+      .set({ kartenLink: "https://karte.example.org/lager" })
+      .where(eq(schema.lager.id, lagerIds.aktiv));
+    const antwort = await hole(kontakteVon(lagerIds.aktiv), koffer.schluessel);
+    expect(antwort.status).toBe(200);
+    expect(antwort.headers.get("cache-control")).toBe("no-store");
+    expect(antwort.headers.get("set-cookie")).toBeNull();
+    const text = await antwort.text();
+    expect(text).not.toContain("karte.example.org");
+    const liste = JSON.parse(text) as Kontakt[];
+    expect(Array.isArray(liste)).toBe(true);
+    for (const k of liste) {
+      expect(Object.keys(k).sort()).toEqual(["funktion", "name", "telefon"]);
+    }
+    expect(liste).toEqual([
+      // Erfasst mit Name und eigener Nummer
+      {
+        funktion: "Arzt",
+        name: "Erfundener Arzt",
+        telefon: "+41 79 555 00 00",
+      },
+      // Konto mit eigener Nummer: sie geht der Nummer des Kontos vor
+      {
+        funktion: "Küche",
+        name: expect.any(String),
+        telefon: "+41 79 555 02 02",
+      },
+      // Ressort «si» und sein Teilbereich: die Nummer kommt aus dem Konto, ohne Mitgliedschaft im Lager fehlt sie
+      {
+        funktion: "Sicherheit: Leitung",
+        name: "Erfundene Person",
+        telefon: "+41 79 555 01 01",
+      },
+      { funktion: "Feuer: Leitung", name: "Erfundene Person", telefon: null },
+    ]);
+  });
+
+  test("ein Konto ohne eigene Nummer liefert die Nummer aus dem Konto", async () => {
+    const [zeile] = await db
+      .insert(schema.notfallKontakt)
+      .values({
+        lagerId: lagerIds.aktiv,
+        lagerSeq: 0,
+        reihenfolge: 50,
+        funktion: "Hilfe",
+        personId: ids.mitCeviName,
+      })
+      .returning({ id: schema.notfallKontakt.id });
+    const liste = await holeKontakte();
+    await db
+      .delete(schema.notfallKontakt)
+      .where(eq(schema.notfallKontakt.id, zeile!.id));
+    // Wer schon erfasst ist, kommt nicht noch einmal aus dem Ressort
+    expect(liste.map((k) => k.funktion)).toEqual([
+      "Arzt",
+      "Küche",
+      "Hilfe",
+      "Feuer: Leitung",
+    ]);
+    expect(liste.find((k) => k.funktion === "Hilfe")!.telefon).toBe(
+      "+41 79 555 01 01",
+    );
+  });
+
+  test("Kinder, gesperrte, deaktivierte und fremde Konten fehlen, auch als Ressort-Leitung", async () => {
+    const text = JSON.stringify(await holeKontakte());
+    for (const nummer of ["04 04", "05 05", "06 06", "03 03"]) {
+      expect(text).not.toContain(nummer);
+    }
+    for (const funktion of ["Kind", "Gesperrt", "Deaktiviert"]) {
+      expect(text).not.toContain(funktion);
+    }
+    // Die Stellvertretung der Sicherheit ist ein Konto der fremden Abteilung
+    expect(text).not.toContain("Sicherheit: Stellvertretung");
+  });
+
+  test("ein Lager ohne Kontakte ist eine leere Liste", async () => {
+    expect(await holeKontakte(lagerIds.entwurf)).toEqual([]);
+  });
+
+  test("fremdes, geschlossenes und unbekanntes Lager sind 404, eine ungültige ID 400", async () => {
+    for (const id of [
+      lagerIds.fremd,
+      lagerIds.abgeschlossen,
+      lagerIds.archiviert,
+      randomUUID(),
+    ]) {
+      expect((await hole(kontakteVon(id), koffer.schluessel)).status, id).toBe(
+        404,
+      );
+    }
+    expect(
+      (await hole(kontakteVon(lagerIds.aktiv), demoKoffer.schluessel)).status,
+    ).toBe(404);
+    expect((await hole(kontakteVon("x"), koffer.schluessel)).status).toBe(400);
+  });
+
+  test("über der Obergrenze antwortet die Route 409 und kürzt nie", async () => {
+    const [voll] = await db
+      .insert(schema.lager)
+      .values({
+        abteilungId: welt.testabteilungId,
+        titel: "Volles Lager",
+        von: "2027-08-01",
+        bis: "2027-08-02",
+        status: "aktiv",
+      })
+      .returning({ id: schema.lager.id });
+    try {
+      const zeilen = (anzahl: number) =>
+        Array.from({ length: anzahl }, (_, i) => ({
+          lagerId: voll!.id,
+          lagerSeq: 0,
+          reihenfolge: i,
+          funktion: "Kontakt",
+          name: "Erfundene Person",
+          telefon: "+41 79 555 00 00",
+        }));
+      await db.insert(schema.notfallKontakt).values(zeilen(100));
+      expect(await holeKontakte(voll!.id)).toHaveLength(100);
+      await db
+        .insert(schema.notfallKontakt)
+        .values(zeilen(1).map((z) => ({ ...z, reihenfolge: 100 })));
+      const antwort = await hole(kontakteVon(voll!.id), koffer.schluessel);
+      expect(antwort.status).toBe(409);
+      expect(await antwort.json()).toEqual({
+        code: "LISTE_ZU_GROSS",
+        message: "Die Liste ist grösser als erlaubt",
+      });
+    } finally {
+      await db.delete(schema.lager).where(eq(schema.lager.id, voll!.id));
+    }
+  });
+
+  test("Log und Protokoll nennen nie eine Nummer", async () => {
+    const zeilen = vi.spyOn(console, "log").mockImplementation(() => {});
+    await holeKontakte();
+    await protokoll.leere();
+    const log = zeilen.mock.calls.map((a) => String(a[0])).join("\n");
+    zeilen.mockRestore();
+    expect(log).toContain('"ereignis":"koffer"');
+    expect(log).not.toMatch(/79 555|Erfundener Arzt/);
+    const eintraege = await db
+      .select()
+      .from(schema.aktivitaet)
+      .where(eq(schema.aktivitaet.objektId, koffer.id));
+    expect(JSON.stringify(eintraege)).not.toMatch(/79 555|Erfundener Arzt/);
+  });
+});
+
 describe("Middlewares", () => {
   const setze = (bereich: SchalterBereich, art: SchalterArt) =>
     zustand.setze({
@@ -467,21 +712,24 @@ describe("Middlewares", () => {
     });
   const stati = async (schluessel = koffer.schluessel) =>
     Promise.all(
-      [PERSONEN, LAGER, mitgliederVon(lagerIds.aktiv)].map(
-        async (pfad) => (await hole(pfad, schluessel)).status,
-      ),
+      [
+        PERSONEN,
+        LAGER,
+        mitgliederVon(lagerIds.aktiv),
+        kontakteVon(lagerIds.aktiv),
+      ].map(async (pfad) => (await hole(pfad, schluessel)).status),
     );
 
   test("die Informationssperre gilt, die Wartung lässt Lesen zu", async () => {
     setze("lager", "sperre");
-    expect(await stati()).toEqual([200, 423, 423]);
+    expect(await stati()).toEqual([200, 423, 423, 423]);
     zustand.hebeAuf(welt.testabteilungId, "lager", "sperre");
     setze("alles", "sperre");
-    expect(await stati()).toEqual([423, 423, 423]);
+    expect(await stati()).toEqual([423, 423, 423, 423]);
     expect((await hole(PERSONEN, demoKoffer.schluessel)).status).toBe(200);
     zustand.hebeAuf(welt.testabteilungId, "alles", "sperre");
     setze("alles", "wartung");
-    expect(await stati()).toEqual([200, 200, 200]);
+    expect(await stati()).toEqual([200, 200, 200, 200]);
     zustand.hebeAuf(welt.testabteilungId, "alles", "wartung");
   });
 

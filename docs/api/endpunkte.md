@@ -274,6 +274,7 @@ Die Abschnitte «Lager» gelten für ein aktives Lager der Testabteilung. Die Ro
 | `GET /api/v1/koffer/personen` | Konten für den Outpost-Koffer | **401** alle |
 | `GET /api/v1/koffer/lager` | Lager für den Outpost-Koffer | **401** alle |
 | `GET /api/v1/koffer/lager/:id/mitglieder` | Mitglieder eines Lagers für den Outpost-Koffer | **401** alle |
+| `GET /api/v1/koffer/lager/:id/notfallkontakte` | Notfallkontakte eines Lagers für den Outpost-Koffer | **401** alle |
 
 ## App: ich
 

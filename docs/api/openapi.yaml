@@ -28579,7 +28579,7 @@ paths:
       operationId: listeKofferLager
       summary: Lager für den Outpost-Koffer
       description: |
-        Nur mit dem Geräteschlüssel eines Koffers. Die Lager der Abteilung des Schlüssels im Status `entwurf` oder `aktiv`, nach Beginn sortiert, als Liste ohne Hülle. Höchstens 200; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung und Protokoll wie bei `GET /api/v1/koffer/personen`. Eine Informationssperre über `lager` oder `alles` antwortet 423.
+        Nur mit dem Geräteschlüssel eines Koffers. Die Lager der Abteilung des Schlüssels im Status `entwurf` oder `aktiv`, nach Beginn sortiert, als Liste ohne Hülle, je Lager `id`, `titel`, `von`, `bis`, `ort` und `adresse` (die letzten beiden Freitext oder null, #950). Höchstens 200; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung und Protokoll wie bei `GET /api/v1/koffer/personen`. Eine Informationssperre über `lager` oder `alles` antwortet 423.
       tags:
         - Koffer
       security:
@@ -28600,6 +28600,8 @@ paths:
                     - titel
                     - von
                     - bis
+                    - ort
+                    - adresse
                   properties:
                     id:
                       type: string
@@ -28612,6 +28614,14 @@ paths:
                     bis:
                       type: string
                       format: date
+                    ort:
+                      type: [string, "null"]
+                      maxLength: 200
+                      description: Freitext der Lagerleitung, höchstens 200 Zeichen, ohne Zeichenregel. Für den Koffer nicht vertrauenswürdig.
+                    adresse:
+                      type: [string, "null"]
+                      maxLength: 500
+                      description: Freitext der Lagerleitung, höchstens 500 Zeichen, ohne Zeichenregel. Für den Koffer nicht vertrauenswürdig.
         "401":
           $ref: "#/components/responses/KofferSchluessel401"
         "409":
@@ -28665,6 +28675,65 @@ paths:
                       $ref: "#/components/schemas/LagerRolle"
                     sanitaet:
                       type: boolean
+        "400":
+          $ref: "#/components/responses/UngueltigeEingabe400"
+        "401":
+          $ref: "#/components/responses/KofferSchluessel401"
+        "404":
+          $ref: "#/components/responses/NichtGefunden404"
+        "409":
+          $ref: "#/components/responses/KofferListeZuGross409"
+        "423":
+          $ref: "#/components/responses/Gesperrt423"
+        "426":
+          $ref: "#/components/responses/AppVeraltet426"
+        "429":
+          $ref: "#/components/responses/KofferZuVieleAnfragen429"
+  /api/v1/koffer/lager/{id}/notfallkontakte:
+    get:
+      operationId: listeKofferLagerNotfallkontakte
+      summary: Notfallkontakte eines Lagers für den Outpost-Koffer
+      description: |
+        Nur mit dem Geräteschlüssel eines Koffers. Die Notfallkontakte des Lagers als Liste ohne Hülle, in der Reihenfolge der Notfall-Ansicht (`GET /api/v1/lager/{id}/notfall`): zuerst die erfassten Kontakte, danach Leitung und Stellvertretung des Ressorts «si» und seiner Teilbereiche. Je Eintrag genau `funktion`, `name` und `telefon`. Bei einem Konto kommt die Nummer aus dem Konto, solange der Eintrag keine eigene hat; fehlt sie, ist `telefon` null. Info-Abschnitte, Notrufnummern, Kartenlink und Koordinaten liefert die Route nie. Kontakte mit einem Konto, das am Koffer nie erscheint (Kind, gesperrt, deaktiviert, fremde Abteilung), fehlen ganz. `name` und `telefon` sind Freitext der Lagerleitung und für den Koffer nicht vertrauenswürdig.
+
+        404 für ein unbekanntes Lager, ein Lager einer anderen Abteilung und ein abgeschlossenes oder archiviertes Lager. Höchstens 100 Kontakte; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung und Informationssperre wie bei `GET /api/v1/koffer/lager`; Telefonnummern stehen nie in Log oder Aktivitätsprotokoll.
+      tags:
+        - Koffer
+      security:
+        - kofferSchluessel: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID des Lagers (UUID).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Die Notfallkontakte.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - funktion
+                    - name
+                    - telefon
+                  properties:
+                    funktion:
+                      type: string
+                      description: "Funktion des Kontakts, zum Beispiel «Arzt» oder «Sicherheit: Leitung»."
+                    name:
+                      type: [string, "null"]
+                      description: Name der Person oder des Kontakts, null ohne Namen.
+                    telefon:
+                      type: [string, "null"]
+                      description: Eigene Nummer des Eintrags, sonst die Nummer aus dem Konto, sonst null.
         "400":
           $ref: "#/components/responses/UngueltigeEingabe400"
         "401":
