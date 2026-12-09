@@ -155,8 +155,6 @@ async function mitgliederSetzen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -244,14 +242,37 @@ async function zusammen(id: string, abfrage = "") {
   };
 }
 
+const entziehe = (id: string, ...rechte: string[]) =>
+  db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+
 describe("Rechte je Lager-Persona", () => {
-  // Lesen (einkauf.lesen): Lagerleitung, Abteilungsleitung, Leitung, Lesen; das Team hat das Recht im Standard nicht. Schreiben (einkauf.bearbeiten): Lagerleitung, Abteilungsleitung, Leitung
+  test("ohne einkauf.bearbeiten liest die Leitung nur, ohne einkauf.lesen gar nichts", async () => {
+    const id = await frischesLager();
+    await entziehe(id, "einkauf.bearbeiten");
+    const post = await anfrage(konten.leitung, "POST", E(id), { name: "X" });
+    expect(post.status).toBe(403);
+    expect((await anfrage(konten.leitung, "GET", E(id))).status).toBe(200);
+    await entziehe(id, "einkauf.lesen");
+    for (const pfad of ["", "/zusammen", "/vorschlaege"]) {
+      expect(
+        (await anfrage(konten.leitung, "GET", `${E(id)}${pfad}`)).status,
+        pfad,
+      ).toBe(403);
+    }
+  });
+
+  // Lesen (einkauf.lesen) und Schreiben (einkauf.bearbeiten): im Standard Lagerleitung, Abteilungsleitung und Leitung
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -260,8 +281,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: 201,
     lagerleitung: 201,
     leitung: 201,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -330,9 +349,9 @@ describe("Rechte je Lager-Persona", () => {
       { version: 1, erledigt: true },
     );
     expect(patch.status).toBe(409);
-    expect((await anfrage(konten.lesen, "GET", E(geschlossenId))).status).toBe(
-      200,
-    );
+    expect(
+      (await anfrage(konten.leitung, "GET", E(geschlossenId))).status,
+    ).toBe(200);
   });
 
   test("Lager der fremden Abteilung: 404, auch für die Lagerleitung des anderen Lagers", async () => {
@@ -381,7 +400,7 @@ describe("Artikel anlegen, ändern, löschen", () => {
       einkaeufer: null,
       version: 1,
     });
-    const liste = await anfrage(konten.lesen, "GET", E(id));
+    const liste = await anfrage(konten.leitung, "GET", E(id));
     expect(liste.body.artikel).toHaveLength(1);
     expect(liste.body.artikel[0].id).toBe(a.id);
     // Eine leere Einheit heisst keine Einheit
@@ -565,7 +584,7 @@ describe("Wer kauft ein", () => {
       .update(schema.user)
       .set({ name: "Neuer Name", ceviName: "Biber" })
       .where(eq(schema.user.id, leitungId));
-    const lese = await anfrage(konten.lesen, "GET", `${E(id)}/${a.id}`);
+    const lese = await anfrage(konten.leitung, "GET", `${E(id)}/${a.id}`);
     expect(lese.body.einkaeufer).toEqual({
       id: leitungId,
       name: "Neuer Name",
@@ -620,7 +639,7 @@ describe("Wer kauft ein", () => {
       .returning({ id: schema.user.id });
     await db
       .insert(schema.lagerMitglied)
-      .values({ lagerId: id, personId: p!.id, rolle: "team" });
+      .values({ lagerId: id, personId: p!.id, rolle: "leitung" });
     const a = await neu(id, { name: "Reis", einkaeuferPersonId: p!.id });
     await db
       .delete(schema.lagerMitglied)
@@ -646,7 +665,7 @@ describe("Wer kauft ein", () => {
       "Reis",
     ]);
     const lieber = await anfrage(
-      konten.lesen,
+      konten.leitung,
       "GET",
       `${E(id)}?einkaeufer=${konten.lagerleitung.id}`,
     );
@@ -663,7 +682,7 @@ describe("Wer kauft ein", () => {
     ]);
     // Wer nichts einkauft, bekommt eine leere Liste
     const keiner = await anfrage(
-      konten.lesen,
+      konten.abteilungsleitung,
       "GET",
       `${E(id)}?einkaeufer=ich`,
     );
@@ -804,7 +823,7 @@ describe("Vorschläge", () => {
     }
     await neu(id, { name: "Rüebli" });
     await neu(id, { name: "RUEEBLI" });
-    const alle = await anfrage(konten.lesen, "GET", `${E(id)}/vorschlaege`);
+    const alle = await anfrage(konten.leitung, "GET", `${E(id)}/vorschlaege`);
     expect(alle.status).toBe(200);
     // Reis 3, Rüebli 3 (neueste Schreibweise), dann Rahm und Salz mit 1
     expect(alle.body.vorschlaege).toEqual([

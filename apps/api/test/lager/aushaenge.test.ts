@@ -87,7 +87,7 @@ async function lies(res: Response) {
   return { seiten: pdf.numPages, text, meta };
 }
 
-// Ein Lager mit allem, was auf einem Aushang steht: drei Kinder mit gleichem Vornamen oder Cevi-Namen, ein abgewähltes Kind in jeder Liste, ein Zimmer des Teams und eines fremder Kinder, Gruppe, Fahrt, Schicht und Ressort
+// Ein Lager mit allem, was auf einem Aushang steht: drei Kinder mit gleichem Vornamen oder Cevi-Namen, ein abgewähltes Kind in jeder Liste, ein Zimmer der Leitung und eines fremder Kinder, Gruppe, Fahrt, Schicht und Ressort
 async function legeLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   const [l] = await db
     .insert(schema.lager)
@@ -100,7 +100,7 @@ async function legeLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
     })
     .returning({ id: schema.lager.id });
   const lagerId = l!.id;
-  for (const p of ["lagerleitung", "leitung", "team", "lesen"] as const) {
+  for (const p of ["lagerleitung", "leitung"] as const) {
     await db
       .insert(schema.lagerMitglied)
       .values({ lagerId, personId: konten[p].id!, rolle: p });
@@ -135,7 +135,7 @@ async function legeLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   >;
   const kiloIds = [k.Müller!, k.Geist!];
 
-  // Zimmer: «Blauer Raum» mit Kindern und der Leitung, «Teamzelt» mit dem Team, «Fremdraum» mit Hugo
+  // Zimmer: «Blauer Raum» mit Kindern, «Teamzelt» mit der Leitung, «Fremdraum» mit Hugo
   const zimmer = await db
     .insert(schema.zimmer)
     .values(
@@ -160,7 +160,7 @@ async function legeLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
     {
       lagerId,
       zimmerId: z["Teamzelt"]!,
-      personId: konten.team.id!,
+      personId: konten.leitung.id!,
       lagerSeq: 0,
     },
     { lagerId, zimmerId: z["Fremdraum"]!, teilnehmerId: k.Fremd!, lagerSeq: 0 },
@@ -305,15 +305,15 @@ describe("Aushänge als PDF (#405)", () => {
     expect(text).not.toContain("Anna Meier");
   });
 
-  test("Team sieht wie in der Ansicht nur das eigene Zimmer; das Organigramm ist ihm verwehrt", async () => {
-    const liste = await lies(await holen(konten.team, lagerId, "zimmerliste"));
-    expect(liste.text).toContain("Teamzelt");
-    expect(liste.text).not.toMatch(/Blauer Raum|Fremdraum|Hugo|Funke/);
-    const fahrten = await lies(
-      await holen(konten.team, lagerId, "fahrtenliste"),
-    );
-    expect(fahrten.text).not.toContain("Bus");
-    expect((await holen(konten.team, lagerId, "organigramm")).status).toBe(403);
+  test("ohne ressorts.lesen ist das Organigramm verwehrt", async () => {
+    const ohne = await legeLager();
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: ohne,
+      rolle: "leitung",
+      recht: "ressorts.lesen",
+      erlaubt: false,
+    });
+    expect((await holen(konten.leitung, ohne, "organigramm")).status).toBe(403);
   });
 
   test("jede Persona gegen jede Art; fremdes Lager 404", async () => {
@@ -333,8 +333,6 @@ describe("Aushänge als PDF (#405)", () => {
         abteilungsleitung: 200,
         lagerleitung: 200,
         leitung: 200,
-        team: art === "organigramm" ? 403 : 200,
-        lesen: 200,
         ohneMitgliedschaft: 404,
         fremdeAbteilung: 404,
         ohneLogin: 401,
@@ -387,17 +385,17 @@ describe("Aushänge als PDF (#405)", () => {
 
   test("Rate-Limit je Konto: nach zehn Aufrufen in der Minute 429", async () => {
     for (let i = 0; i < AUSHAENGE_PRO_MINUTE; i++) {
-      const res = await holen(konten.lesen, lagerId, "schichtplan");
+      const res = await holen(konten.leitung, lagerId, "schichtplan");
       expect(res.status).toBe(200);
       await res.arrayBuffer();
     }
-    expect((await holen(konten.lesen, lagerId, "schichtplan")).status).toBe(
+    expect((await holen(konten.leitung, lagerId, "schichtplan")).status).toBe(
       429,
     );
     // Ein anderes Konto ist nicht betroffen
-    expect((await holen(konten.leitung, lagerId, "schichtplan")).status).toBe(
-      200,
-    );
+    expect(
+      (await holen(konten.lagerleitung, lagerId, "schichtplan")).status,
+    ).toBe(200);
   });
 });
 

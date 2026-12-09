@@ -20,7 +20,7 @@ export const ARTEN = [
 ] as const;
 export type Art = (typeof ARTEN)[number];
 
-// Berechtigung wie die Ansicht, aus der gedruckt wird. Namen von Teilnehmenden druckt nur, wer sie auch als Liste lesen darf (teilnehmer.lesen); das Team sieht wie in der Ansicht nur das eigene Zimmer und die eigene Fahrt
+// Berechtigung wie die Ansicht, aus der gedruckt wird. Namen von Teilnehmenden druckt nur, wer sie auch als Liste lesen darf (teilnehmer.lesen)
 const KINDER: LagerRecht[] = ["einteilung.lesen", "teilnehmer.lesen"];
 export const RECHTE: Record<Art, LagerRecht[]> = {
   schichtplan: ["einteilung.lesen"],

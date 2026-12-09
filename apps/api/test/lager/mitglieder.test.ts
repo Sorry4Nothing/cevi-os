@@ -44,9 +44,11 @@ beforeEach(() => {
 });
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 
-// Ein frisches Lager mit den vier Lager-Rollen
+// Ein frisches Lager mit Lagerleitung und drei Leitenden
 async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   const [zeile] = await db
     .insert(schema.lager)
@@ -62,8 +64,8 @@ async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -79,7 +81,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
 });
 
 type Mitglied = {
@@ -88,7 +92,7 @@ type Mitglied = {
   rolle: string;
   ressorts: string[];
 };
-async function liste(persona: LagerPersona, lagerId: string) {
+async function liste(persona: Wer, lagerId: string) {
   const res = await app.request(`/api/v1/lager/${lagerId}/mitglieder`, {
     headers: konten[persona].headers,
   });
@@ -109,8 +113,6 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
       abteilungsleitung: 200,
       lagerleitung: 200,
       leitung: 200,
-      team: 200,
-      lesen: 200,
       ohneMitgliedschaft: 404,
       fremdeAbteilung: 404,
       ohneLogin: 401,
@@ -121,11 +123,11 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
     // Ohne einteilung.lesen ist die Liste verboten
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: id,
-      rolle: "lesen",
+      rolle: "leitung",
       recht: "einteilung.lesen",
       erlaubt: false,
     });
-    expect((await liste("lesen", id)).status).toBe(403);
+    expect((await liste("leitung", id)).status).toBe(403);
   });
 
   test("die Leitung sieht alle Mitglieder mit Rolle und Anzeigenamen, nie Kontaktdaten", async () => {
@@ -135,14 +137,14 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
       [
         konten.lagerleitung.id,
         konten.leitung.id,
-        konten.team.id,
-        konten.lesen.id,
+        konten.mitglied.id,
+        konten.zweite.id,
       ].sort(),
     );
     const rollen = Object.fromEntries(
       antwort.mitglieder.map((m) => [m.personId, m.rolle]),
     );
-    expect(rollen[konten.team.id!]).toBe("team");
+    expect(rollen[konten.mitglied.id!]).toBe("leitung");
     expect(rollen[konten.lagerleitung.id!]).toBe("lagerleitung");
     for (const m of antwort.mitglieder) {
       expect(Object.keys(m).sort()).toEqual([
@@ -168,7 +170,7 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
       .update(schema.user)
       .set({ ceviName: "Pfeil" })
       .where(eq(schema.user.id, konten.leitung.id!));
-    const m = (await liste("lesen", id)).mitglieder.find(
+    const m = (await liste("zweite", id)).mitglieder.find(
       (x) => x.personId === konten.leitung.id,
     );
     expect(m?.name).toBe("Pfeil");
@@ -202,7 +204,7 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
       .where(
         and(
           eq(schema.lagerMitglied.lagerId, id),
-          eq(schema.lagerMitglied.personId, konten.lesen.id!),
+          eq(schema.lagerMitglied.personId, konten.zweite.id!),
         ),
       );
     expect(a).toBeDefined();
@@ -210,8 +212,8 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
     const von = (p: PersonaKonto) =>
       alle.find((m) => m.personId === p.id)!.ressorts;
     expect(von(konten.leitung)).toEqual(["AB", "KÜ"]);
-    expect(von(konten.lesen)).toEqual(["AB"]);
-    expect(von(konten.team)).toEqual([]);
+    expect(von(konten.zweite)).toEqual(["AB"]);
+    expect(von(konten.mitglied)).toEqual([]);
   });
 
   test("ein deaktiviertes Konto fehlt, ein Konto der Zeile ohne Abteilung gibt nichts frei", async () => {
@@ -227,72 +229,11 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
       .returning({ id: schema.user.id });
     await db
       .insert(schema.lagerMitglied)
-      .values({ lagerId: id, personId: p!.id, rolle: "team" });
+      .values({ lagerId: id, personId: p!.id, rolle: "leitung" });
     const ids = (await liste("lagerleitung", id)).mitglieder.map(
       (m) => m.personId,
     );
     expect(ids).not.toContain(p!.id);
-  });
-
-  test("das Team sieht nur sich und wen es schon aus Zimmern, Gruppen oder dem Schichtplan kennt", async () => {
-    const id = await neuesLager();
-    const ids = async () =>
-      (await liste("team", id)).mitglieder.map((m) => m.personId).sort();
-    expect(await ids()).toEqual([konten.team.id]);
-    // Dieselbe Gruppe
-    const [g] = await db
-      .insert(schema.gruppe)
-      .values({ lagerId: id, name: "G", lagerSeq: 0 })
-      .returning({ id: schema.gruppe.id });
-    await db.insert(schema.gruppeZuordnung).values({
-      lagerId: id,
-      gruppeId: g!.id,
-      personId: konten.lesen.id!,
-      lagerSeq: 0,
-    });
-    expect(await ids()).toEqual([konten.team.id, konten.lesen.id].sort());
-    // Dasselbe Zimmer
-    const [z] = await db
-      .insert(schema.zimmer)
-      .values({
-        lagerId: id,
-        name: "Zelt 1",
-        art: "zelt",
-        plaetze: 4,
-        lagerSeq: 0,
-      })
-      .returning({ id: schema.zimmer.id });
-    for (const p of [konten.team, konten.leitung]) {
-      await db.insert(schema.zimmerZuordnung).values({
-        lagerId: id,
-        zimmerId: z!.id,
-        personId: p.id!,
-        lagerSeq: 0,
-      });
-    }
-    expect(await ids()).toEqual(
-      [konten.team.id, konten.lesen.id, konten.leitung.id].sort(),
-    );
-    // Wer in einem anderen Zimmer liegt, bleibt unsichtbar
-    const [z2] = await db
-      .insert(schema.zimmer)
-      .values({
-        lagerId: id,
-        name: "Zelt 2",
-        art: "zelt",
-        plaetze: 4,
-        lagerSeq: 0,
-      })
-      .returning({ id: schema.zimmer.id });
-    await db.insert(schema.zimmerZuordnung).values({
-      lagerId: id,
-      zimmerId: z2!.id,
-      personId: konten.lagerleitung.id!,
-      lagerSeq: 0,
-    });
-    expect(await ids()).not.toContain(konten.lagerleitung.id);
-    // Die Lesenden sehen dagegen alle
-    expect((await liste("lesen", id)).mitglieder).toHaveLength(4);
   });
 
   test("die Zahl der Abfragen hängt nicht von der Zahl der Mitglieder ab", async () => {
@@ -316,7 +257,7 @@ describe("GET /api/v1/lager/{id}/mitglieder", () => {
         .returning({ id: schema.user.id });
       await db
         .insert(schema.lagerMitglied)
-        .values({ lagerId: id, personId: p!.id, rolle: "team" });
+        .values({ lagerId: id, personId: p!.id, rolle: "leitung" });
     }
     const gross = await zaehle();
     expect(gross.mitglieder).toBe(klein.mitglieder + 8);

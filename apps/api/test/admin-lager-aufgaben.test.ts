@@ -420,10 +420,10 @@ describe("Konflikt und Rechte", () => {
       zu: false,
     });
 
-    const team = gemeinsam.rechteVon!({
+    const nurEigene = gemeinsam.rechteVon!({
       rechte: ["aufgaben.eigene", "zeitplan.lesen"],
     });
-    expect(team).toMatchObject({
+    expect(nurEigene).toMatchObject({
       lesen: true,
       lesenAlle: false,
       bearbeiten: false,
@@ -433,8 +433,8 @@ describe("Konflikt und Rechte", () => {
       vorlagen: false,
     });
 
-    const lesen = gemeinsam.rechteVon!({ rechte: ["aufgaben.lesen_alle"] });
-    expect(lesen).toMatchObject({
+    const nurLesen = gemeinsam.rechteVon!({ rechte: ["aufgaben.lesen_alle"] });
+    expect(nurLesen).toMatchObject({
       lesenAlle: true,
       bearbeiten: false,
       status: false,

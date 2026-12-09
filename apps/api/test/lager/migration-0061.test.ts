@@ -94,10 +94,18 @@ test("0061 legt lager_rolle_recht an, füllt bestehende Lager mit dem Standard, 
     const zeilen =
       await api`select rolle, recht, erlaubt from lager_rolle_recht where lager_id = ${id}`;
     expect(zeilen).toHaveLength(3 * RECHTE_0061.length);
-    for (const z of zeilen) {
-      expect(z.erlaubt, `${z.rolle} ${z.recht}`).toBe(
-        standardErlaubt(z.rolle, z.recht),
-      );
+    for (const z of zeilen.filter((z) => z.rolle === "leitung")) {
+      expect(z.erlaubt, z.recht).toBe(standardErlaubt("leitung", z.recht));
+    }
+    // Die seit 0182 entfallenen Rollen kennt der Katalog nicht mehr: Anzahl erlaubter Rechte im Stand von 0061
+    for (const [rolle, anzahl] of [
+      ["team", 17],
+      ["lesen", 20],
+    ] as const) {
+      expect(
+        zeilen.filter((z) => z.rolle === rolle && z.erlaubt),
+        rolle,
+      ).toHaveLength(anzahl);
     }
   }
 

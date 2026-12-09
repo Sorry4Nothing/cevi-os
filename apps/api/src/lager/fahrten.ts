@@ -5,7 +5,6 @@ import {
   getTableColumns,
   inArray,
   isNull,
-  or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -20,7 +19,7 @@ import {
   user,
 } from "../db/schema.js";
 import { LINK_MAX, pruefeLink } from "../link-pruefung.js";
-import { darf, type LagerZugriff } from "./policy.js";
+import type { LagerZugriff } from "./policy.js";
 import type { Tx } from "./sync.js";
 import { registriereSuchquelle } from "./suche.js";
 import { registriereLagerTabelle } from "./tabellen.js";
@@ -257,7 +256,7 @@ function fahrtMitBelegung(
   };
 }
 
-// Eine Abfrage für die Seite der Fahrten samt Fahrer und Mitfahrenden (Join und json_agg, keine Abfrage je Fahrt). Das Team bekommt nur die eigene Fahrt. Sortiert nach ID (Reihenfolge des Anlegens); die App sortiert nach Datum und Zeit
+// Eine Abfrage für die Seite der Fahrten samt Fahrer und Mitfahrenden (Join und json_agg, keine Abfrage je Fahrt). Sortiert nach ID (Reihenfolge des Anlegens); die App sortiert nach Datum und Zeit
 export async function ladeFahrten(
   db: Db,
   zugriff: LagerZugriff,
@@ -312,7 +311,7 @@ export async function ladeFahrten(
   };
 }
 
-// «Personen ohne Fahrt»: die Teilnehmenden und die Mitglieder des Lagers (Leitende, Team, Lesen mit aktivem Konto der Abteilung), die in dieser Richtung weder fahren noch mitfahren. Eine Abfrage für die Seite und die Gesamtzahl (CTE einmal ausgewertet), Seitenwechsel über (Sortiername, ID)
+// «Personen ohne Fahrt»: die Teilnehmenden und die Mitglieder des Lagers (mit aktivem Konto der Abteilung), die in dieser Richtung weder fahren noch mitfahren. Eine Abfrage für die Seite und die Gesamtzahl (CTE einmal ausgewertet), Seitenwechsel über (Sortiername, ID)
 export async function ladeOhneFahrt(
   db: Db,
   zugriff: LagerZugriff,

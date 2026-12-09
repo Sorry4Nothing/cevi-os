@@ -73,8 +73,6 @@ async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -173,7 +171,7 @@ const notiz = async () => {
   };
 };
 const aufgabe = () => post("/aufgaben", { titel: "Aufgabe" });
-const mitgliedsId = () => konten.team.id!;
+const mitgliedsId = () => konten.leitung.id!;
 
 // Ein Fall je Operation: nutzlast() legt frische Ziele an und liefert die Nutzlast; konflikt() (falls die Operation eine Version prüft) liefert eine Nutzlast mit veralteter Version; pruefe() liest das Ergebnis in der Datenbank
 type Fall = {
@@ -181,6 +179,34 @@ type Fall = {
   nutzlast: () => Promise<Record<string, unknown>>;
   konflikt?: () => Promise<Record<string, unknown>>;
 };
+// Das Recht je Operation, bewusst hier festgehalten und nicht aus den Anmeldungen gelesen
+const RECHTE: Record<string, string> = {
+  hoeck: "hoecks.bearbeiten",
+  traktandum: "hoecks.bearbeiten",
+  pinnwand: "pinnwand.bearbeiten",
+  beschluss: "protokolle.bearbeiten",
+  ressort: "ressorts.bearbeiten",
+  ressort_notiz: "ressorts.bearbeiten",
+  checkpunkt: "aufgaben.bearbeiten",
+};
+// Führt aus, während der Rolle leitung im Lager diese Rechte fehlen
+async function ohneRechte(rechte: string[], aktion: () => Promise<void>) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+  try {
+    await aktion();
+  } finally {
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+  }
+}
 const veraltet = (n: Record<string, unknown>) => ({ ...n, version: 99 });
 const FAELLE: Fall[] = [
   {
@@ -406,15 +432,15 @@ describe("Operationen der Module: anwenden, doppelt senden, Konflikt", () => {
       });
     }
 
-    test(`${fall.typ}: Team und Lesen haben das Recht nicht, ein geschlossenes Lager nimmt nichts an`, async () => {
+    test(`${fall.typ}: ohne das Recht abgelehnt, ein geschlossenes Lager nimmt nichts an`, async () => {
       const nutzlast = await fall.nutzlast();
-      for (const persona of ["team", "lesen"] as const) {
-        const e = await einzeln(fall.typ, nutzlast, konten[persona]);
+      await ohneRechte([RECHTE[fall.typ.split(".")[0]!]!], async () => {
+        const e = await einzeln(fall.typ, nutzlast, konten.leitung);
         expect(e).toMatchObject({
           status: "abgelehnt",
           code: "KEINE_BERECHTIGUNG",
         });
-      }
+      });
       const zu = await sende(
         leiter(),
         [{ typ: fall.typ, nutzlast }],
@@ -436,7 +462,7 @@ describe("Operationen der Module: anwenden, doppelt senden, Konflikt", () => {
             t,
           ) || t === "checkpunkt.reihenfolge",
       )
-      // Hat eigene Tests: Team und Lesen dürfen es (pinnwand.lesen), ein geschlossenes Lager nimmt es nicht an
+      // Hat eigene Tests: pinnwand.lesen genügt, ein geschlossenes Lager nimmt es nicht an
       .filter((t) => t !== "pinnwand.gesehen");
     expect(FAELLE.map((f) => f.typ).sort()).toEqual(neu.sort());
   });
@@ -460,7 +486,7 @@ describe("Ergebnisse und Wirkung wie über die Routen", () => {
       .where(eq(schema.hoeck.id, id));
     expect(z).toMatchObject({ titel: "Offline-Höck", ort: "Zelt", version: 2 });
 
-    const mitglied = { hoeckId: id, personId: konten.team.id! };
+    const mitglied = { hoeckId: id, personId: konten.leitung.id! };
     await einzeln("hoeck.anwesend", { ...mitglied, anwesend: true });
     const anwesend = () =>
       db
@@ -558,7 +584,7 @@ describe("Ergebnisse und Wirkung wie über die Routen", () => {
       titel: "Packliste",
       text: "Schlafsack",
       wichtig: true,
-      empfaenger: { rollen: ["team"], personen: [] },
+      empfaenger: { rollen: ["leitung"], personen: [] },
     });
     expect(e).toMatchObject({ status: "ok", ergebnis: { version: 1 } });
     const id = e.ergebnis!.id;
@@ -773,7 +799,7 @@ describe("Ergebnisse und Wirkung wie über die Routen", () => {
       .where(eq(schema.ressort.id, r.id));
     expect(rz!.ruhig).toBe(true);
 
-    // Gesehen: Das Team darf, ein unbekannter Beitrag ist 404, zweimal ist ohne Wirkung, ein geschlossenes Lager nimmt es nicht an
+    // Gesehen: pinnwand.lesen genügt, ein unbekannter Beitrag ist 404, zweimal ist ohne Wirkung, ein geschlossenes Lager nimmt es nicht an
     const beitrag1 = (await einzeln("pinnwand.anlegen", { titel: "Gesehen" }))
       .ergebnis!.id;
     for (let i = 0; i < 2; i++) {
@@ -781,7 +807,7 @@ describe("Ergebnisse und Wirkung wie über die Routen", () => {
         await einzeln(
           "pinnwand.gesehen",
           { beitragIds: [beitrag1] },
-          konten.team,
+          konten.leitung,
         ),
       ).toMatchObject({ status: "ok" });
     }
@@ -795,7 +821,7 @@ describe("Ergebnisse und Wirkung wie über die Routen", () => {
       await einzeln(
         "pinnwand.gesehen",
         { beitragIds: [randomUUID()] },
-        konten.team,
+        konten.leitung,
       ),
     ).toMatchObject({ status: "abgelehnt", code: "NICHT_GEFUNDEN" });
     const zu = await sende(
@@ -825,26 +851,28 @@ describe("Ergebnisse und Wirkung wie über die Routen", () => {
     ]);
   });
 
-  test("ein Team-Konto darf die eigenen Aufgaben-Operationen weiter, aber keine der neuen", async () => {
+  test("ohne aufgaben.bearbeiten und hoecks.bearbeiten: die eigene Aufgabe geht weiter, ein Höck nicht", async () => {
     const t = await anfrage(leiter(), "POST", `${L()}/aufgaben`, {
       titel: "Eigene",
-      verantwortlichPersonId: konten.team.id,
+      verantwortlichPersonId: konten.leitung.id,
     });
-    const r = await einzeln(
-      "aufgabe.status",
-      { id: t.body.id, version: 1, status: "laeuft" },
-      konten.team,
-    );
-    expect(r.status).toBe("ok");
-    expect(
-      (
-        await einzeln(
-          "hoeck.anlegen",
-          { titel: "X", art: "team", datum: "2027-07-12" },
-          konten.team,
-        )
-      ).code,
-    ).toBe("KEINE_BERECHTIGUNG");
+    await ohneRechte(["aufgaben.bearbeiten", "hoecks.bearbeiten"], async () => {
+      const r = await einzeln(
+        "aufgabe.status",
+        { id: t.body.id, version: 1, status: "laeuft" },
+        konten.leitung,
+      );
+      expect(r.status).toBe("ok");
+      expect(
+        (
+          await einzeln(
+            "hoeck.anlegen",
+            { titel: "X", art: "team", datum: "2027-07-12" },
+            konten.leitung,
+          )
+        ).code,
+      ).toBe("KEINE_BERECHTIGUNG");
+    });
   });
 
   test("ein Höck eines anderen Lagers ist unbekannt", async () => {
