@@ -7,8 +7,6 @@ const status = (
   abteilungsleitung: 200,
   lagerleitung: 200,
   leitung: 200,
-  team: 200,
-  lesen: 200,
   ohneMitgliedschaft: 404,
   fremdeAbteilung: 404,
   ohneLogin: 401,

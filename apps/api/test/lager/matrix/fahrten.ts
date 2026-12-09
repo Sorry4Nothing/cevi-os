@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -29,11 +27,6 @@ const lesen = (erfolg: number) => ({
   abgeschlossen: status(nichtMitglied, erfolg),
 });
 // Das Team sieht die Zeile nicht, die die Anfrage anlegt: Fremde Fahrt gleich 404, «ohne Fahrt» 403
-const lesenOhneTeam = (erfolg: number, team: number) => ({
-  aktiv: status({ ...nichtMitglied, team }, erfolg),
-  abgeschlossen: status({ ...nichtMitglied, team }, erfolg),
-});
-// Lagerleitung, Abteilungsleitung und Leitung
 const bearbeiten = (erfolg: number) => ({
   aktiv: status(
     {
@@ -100,11 +93,11 @@ export const ZEILEN: LagerMatrix = {
   },
   "GET /api/v1/lager/:id/fahrten/ohne": {
     url: (w, z) => `${lagerPfad(w, z)}/fahrten/ohne?richtung=hin`,
-    erwartet: lesenOhneTeam(200, 403),
+    erwartet: lesen(200),
   },
   "GET /api/v1/lager/:id/fahrten/:fahrtId": {
     url: async (w, z) => `${lagerPfad(w, z)}/fahrten/${await neueFahrt(w, z)}`,
-    erwartet: lesenOhneTeam(200, 404),
+    erwartet: lesen(200),
   },
   "PATCH /api/v1/lager/:id/fahrten/:fahrtId": {
     url: async (w, z) => `${lagerPfad(w, z)}/fahrten/${await neueFahrt(w, z)}`,

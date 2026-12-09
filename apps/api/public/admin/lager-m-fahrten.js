@@ -42,7 +42,7 @@ import {
 } from "./lager-menschen.js";
 import { zielFlaeche } from "./lager-ziehen.js";
 
-// Fahrten (#675; Server #386): Hin- und Rückfahrt getrennt, Autos mit Plätzen und ÖV-Gruppen. Links die Personen ohne Fahrt in dieser Richtung; ziehen, im Menü wählen oder mehrere ankreuzen. Eine Person sitzt je Richtung in höchstens einer Fahrt. Mehr Mitfahrende als Plätze ist erlaubt und wird gemeldet. Das Team sieht nur die eigene Fahrt. Der Server ruft weder Fahrplan noch Karte ab: Link und Kartenpunkt sind gespeicherte Angaben. Adresse: #lager/lager/<id>/fahrten
+// Fahrten (#675; Server #386): Hin- und Rückfahrt getrennt, Autos mit Plätzen und ÖV-Gruppen. Links die Personen ohne Fahrt in dieser Richtung; ziehen, im Menü wählen oder mehrere ankreuzen. Eine Person sitzt je Richtung in höchstens einer Fahrt. Mehr Mitfahrende als Plätze ist erlaubt und wird gemeldet. Der Server ruft weder Fahrplan noch Karte ab: Link und Kartenpunkt sind gespeicherte Angaben. Adresse: #lager/lager/<id>/fahrten
 
 export function zeige(bereich, ctx, lagerId, lager) {
   ctx.lade(
@@ -50,7 +50,7 @@ export function zeige(bereich, ctx, lagerId, lager) {
       const k = await ladeKontext(lagerId, lager);
       if (!k.darf("einteilung.lesen")) return { k };
       const fahrten = await ladeAlle(`${LB(lagerId)}/fahrten`, "fahrten");
-      // Das Team ohne Bearbeitungsrecht liest weder die Liste «ohne Fahrt» noch alle Mitglieder
+      // Ohne Bearbeitungsrecht braucht die Seite weder die Liste «ohne Fahrt» noch die Mitglieder
       const bearbeiten = k.darf("einteilung.bearbeiten");
       const [hin, rueck, mitglieder] = bearbeiten
         ? await Promise.all([

@@ -190,15 +190,12 @@ function schichtKarte(s) {
 }
 
 export function zeige(bereich, ctx, id, lager) {
-  const mitStart = lager.rolle === "lagerleitung" || lager.rolle === "leitung";
   ctx.lade(
     () =>
       Promise.all([
         anfrage("GET", `/api/v1/lager/${id}/heute`),
         // Der Start ist eine Zugabe: Fehlt sie, bleibt die Seite
-        mitStart
-          ? anfrage("GET", `/api/v1/lager/${id}/start`).catch(() => null)
-          : null,
+        anfrage("GET", `/api/v1/lager/${id}/start`).catch(() => null),
       ]),
     ([heute, start]) => {
       ctx.titel(

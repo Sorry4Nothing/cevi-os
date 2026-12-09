@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -31,8 +29,6 @@ const sendende = (erfolg: number) => ({
   abteilungsleitung: erfolg,
   lagerleitung: erfolg,
   leitung: erfolg,
-  team: erfolg,
-  lesen: 403,
 });
 // Nur die Lagerleitung (und die Abteilungsleitung)
 const nurLagerleitung = (erfolg: number) => ({
@@ -40,8 +36,6 @@ const nurLagerleitung = (erfolg: number) => ({
   abteilungsleitung: erfolg,
   lagerleitung: erfolg,
   leitung: 403,
-  team: 403,
-  lesen: 403,
 });
 
 const sendenLesend = (erfolg: number) => ({

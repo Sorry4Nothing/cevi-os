@@ -1,12 +1,7 @@
 // Rechtekatalog des Lagers (#364): die Namen der Rechte und die Standardmatrix, als Daten. Die Policy (policy.ts) fragt nur darf(); L0b (#365) liest die Einstellungen je Lager aus lager_rolle_recht und fällt auf diese Standardwerte zurück.
 // Aus dem Katalog erzeugt L0b die Rechte-Tests (je Recht und Rolle erlaubt oder verboten).
 
-export const LAGER_ROLLEN = [
-  "lagerleitung",
-  "leitung",
-  "team",
-  "lesen",
-] as const;
+export const LAGER_ROLLEN = ["lagerleitung", "leitung"] as const;
 export type LagerRolle = (typeof LAGER_ROLLEN)[number];
 
 export const LAGER_STATUS = [
@@ -33,106 +28,72 @@ const katalog = <K extends string>(eintraege: Record<K, Eintrag>) => eintraege;
 
 // Nicht im Katalog, weil fest: Lager-Stammdaten, Mitglieder und Rechte verwalten (Lagerleitung und Abteilungsleitung); eigene To-dos, Benachrichtigungen und Einstellungen (jede Rolle); Suche, Aggregate und Ausdrucke (folgen den Rechten der Daten); einen Papierkorb und Revisionen gibt es nicht (#427)
 export const RECHTE_KATALOG = katalog({
-  "start.lesen": e("Start des Lagers lesen", "leitung", "team", "lesen"),
-  "ressorts.lesen": e("Ressorts, Links und Notizen lesen", "leitung", "lesen"),
+  "start.lesen": e("Start des Lagers lesen", "leitung"),
+  "ressorts.lesen": e("Ressorts, Links und Notizen lesen", "leitung"),
   "ressorts.bearbeiten": e("Ressorts, Links und Notizen ändern"),
-  "aufgaben.lesen_alle": e("Alle Aufgaben lesen", "leitung", "lesen"),
+  "aufgaben.lesen_alle": e("Alle Aufgaben lesen", "leitung"),
   "aufgaben.bearbeiten": e("Alle Aufgaben anlegen, ändern, löschen", "leitung"),
-  "aufgaben.eigene": e(
-    "Eigene Aufgaben lesen, Status setzen",
-    "leitung",
-    "team",
-  ),
+  "aufgaben.eigene": e("Eigene Aufgaben lesen, Status setzen", "leitung"),
   "zeitplan.lesen": e(
     "Meilensteine, Lagertage, Tagesabschnitte lesen",
     "leitung",
-    "team",
-    "lesen",
   ),
   "zeitplan.bearbeiten": e("Zeitplan ändern, Fristen verschieben"),
   "vorlagen.anwenden": e("Vorlage auf das Lager anwenden"),
-  "check.lesen": e("Lager-Check lesen", "leitung", "lesen"),
-  "hoecks.lesen_alle": e("Alle Höcks und Traktanden lesen", "leitung", "lesen"),
-  "hoecks.team_lesen": e(
-    "Höcks der Art team lesen",
-    "leitung",
-    "team",
-    "lesen",
-  ),
+  "check.lesen": e("Lager-Check lesen", "leitung"),
+  "hoecks.lesen_alle": e("Alle Höcks und Traktanden lesen", "leitung"),
+  "hoecks.team_lesen": e("Höcks der Art team lesen", "leitung"),
   "hoecks.bearbeiten": e("Höcks und Traktanden ändern", "leitung"),
-  "protokolle.lesen": e("Protokolle und Beschlüsse lesen", "leitung", "lesen"),
+  "protokolle.lesen": e("Protokolle und Beschlüsse lesen", "leitung"),
   "protokolle.bearbeiten": e("Protokolle und Beschlüsse ändern", "leitung"),
   "pinnwand.lesen": e(
     "Aktive Pinnwand für passende Empfänger lesen",
     "leitung",
-    "team",
-    "lesen",
   ),
   "pinnwand.bearbeiten": e(
     "Beiträge und Umfragen anlegen und ändern",
     "leitung",
   ),
-  "interaktion.schreiben": e(
-    "Eigene Stimmen und Reaktionen",
-    "leitung",
-    "team",
-  ),
-  "eingang.senden": e("Eigenen Eingang senden und lesen", "leitung", "team"),
+  "interaktion.schreiben": e("Eigene Stimmen und Reaktionen", "leitung"),
+  "eingang.senden": e("Eigenen Eingang senden und lesen", "leitung"),
   "eingang.lesen": e("Alle Eingänge lesen"),
   "eingang.antworten": e("Eingänge beantworten und zuordnen"),
-  "teilnehmer.lesen": e(
-    "Teilnehmende lesen (Name, Stufe)",
-    "leitung",
-    "team",
-    "lesen",
-  ),
+  "teilnehmer.lesen": e("Teilnehmende lesen (Name, Stufe)", "leitung"),
   "teilnehmer.bearbeiten": e("Teilnehmende erfassen und ändern"),
   "einteilung.lesen": e(
     "Zimmer, Fahrten, Gruppen, Schichtplan lesen",
     "leitung",
-    "team",
-    "lesen",
   ),
   "einteilung.bearbeiten": e(
     "Einteilung ändern, Vorschläge anwenden",
     "leitung",
   ),
-  "abzaehlen.schreiben": e("Abzählen abhaken", "leitung", "team"),
-  "diensttausch.anfragen": e(
-    "Eigenen Diensttausch anfragen",
-    "leitung",
-    "team",
-  ),
+  "abzaehlen.schreiben": e("Abzählen abhaken", "leitung"),
+  "diensttausch.anfragen": e("Eigenen Diensttausch anfragen", "leitung"),
   "diensttausch.entscheiden": e("Diensttausch entscheiden", "leitung"),
-  "anwesenheit.lesen_alle": e("Anwesenheit aller lesen", "leitung", "lesen"),
+  "anwesenheit.lesen_alle": e("Anwesenheit aller lesen", "leitung"),
   "anwesenheit.eigene": e(
     "Eigene Anwesenheit (leere Felder), eigene Anfragen",
     "leitung",
-    "team",
   ),
   "anwesenheit.bearbeiten": e("Anwesenheit ändern, Anfragen entscheiden"),
-  "tagesseiten.lesen": e("Tagesseiten lesen", "leitung", "lesen"),
+  "tagesseiten.lesen": e("Tagesseiten lesen", "leitung"),
   "tagesseiten.bearbeiten": e("Tagesseiten ändern", "leitung"),
-  "packliste.lesen": e("Packliste lesen", "leitung", "team", "lesen"),
-  "packliste.abhaken": e("Packliste abhaken", "leitung", "team"),
+  "packliste.lesen": e("Packliste lesen", "leitung"),
+  "packliste.abhaken": e("Packliste abhaken", "leitung"),
   "packliste.bearbeiten": e("Packliste ändern"),
-  "notfall.lesen": e("Notfall-Kontakte lesen", "leitung", "team", "lesen"),
+  "notfall.lesen": e("Notfall-Kontakte lesen", "leitung"),
   "notfall.bearbeiten": e("Notfall-Kontakte ändern"),
-  "infos.lesen": e("Infos lesen", "leitung", "team", "lesen"),
+  "infos.lesen": e("Infos lesen", "leitung"),
   "infos.bearbeiten": e("Infos ändern"),
   "vertrauliches.lesen": e("Zeilen mit nur_lagerleitung lesen"),
-  "wetter.lesen": e("Wetter lesen", "leitung", "team", "lesen"),
-  "dokumente.lesen_alle": e("Alle Dokumente lesen", "leitung", "lesen"),
-  "dokumente.team_lesen": e(
-    "Dokumente mit team_sichtbar lesen",
-    "leitung",
-    "team",
-    "lesen",
-  ),
+  "wetter.lesen": e("Wetter lesen", "leitung"),
+  "dokumente.lesen_alle": e("Alle Dokumente lesen", "leitung"),
+  "dokumente.team_lesen": e("Dokumente mit team_sichtbar lesen", "leitung"),
   "dokumente.bearbeiten": e("Dokumente ändern", "leitung"),
   "adressbuch.lesen": e("Adressbuch lesen"),
   "adressbuch.bearbeiten": e("Adressbuch ändern"),
-  "verlauf.lesen": e("Verlauf lesen", "leitung", "lesen"),
+  "verlauf.lesen": e("Verlauf lesen", "leitung"),
 });
 
 export type LagerRecht = keyof typeof RECHTE_KATALOG;

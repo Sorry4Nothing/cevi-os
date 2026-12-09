@@ -8,8 +8,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -36,7 +34,7 @@ const admin = (erfolg: number) =>
   status({ abteilungsleitung: erfolg, fremdeAbteilung: 404 }, 403);
 
 const body = () => ({
-  rechte: [{ rolle: "team", recht: "wetter.lesen", erlaubt: true }],
+  rechte: [{ rolle: "leitung", recht: "wetter.lesen", erlaubt: true }],
 });
 
 export const ZEILEN: LagerMatrix = {
