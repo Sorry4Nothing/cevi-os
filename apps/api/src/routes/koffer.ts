@@ -24,13 +24,19 @@ import {
 import { eingabe } from "../eingabe.js";
 import { erstelleBegrenzung } from "../fotos/begrenzung.js";
 import { keinKindKonto } from "../kind-konto.js";
+import { ladeAlleKontakte } from "../lager/lagerinfos.js";
 import { pruefeKofferSchluessel } from "../koffer.js";
 import { log } from "../log.js";
 
 // Schnittstelle der Outpost-Koffer (#932), unter /api/v1/koffer und vor der Sitzung eingehängt (app.ts): Hier zählt nur der Geräteschlüssel (Authorization: Bearer), nie ein Cookie; anderswo zählt der Schlüssel nie. Nur lesend, jede Abfrage auf die Abteilung des Schlüssels begrenzt, genau die Felder des Vertrags mit dem Koffer.
 
 // Obergrenzen der Listen. Nie abschneiden: Der Koffer hält fehlende Einträge für weggefallen. Darüber antwortet die Route 409 LISTE_ZU_GROSS
-export const KOFFER_MAX = { personen: 5000, lager: 200, mitglieder: 500 };
+export const KOFFER_MAX = {
+  personen: 5000,
+  lager: 200,
+  mitglieder: 500,
+  notfallkontakte: 100,
+};
 // Je Adresse (auch Fehlversuche) und je Schlüssel; ein Abgleich braucht 2 Anfragen und eine je Lager
 export const KOFFER_ANFRAGEN = { max: 120, fensterMs: 15 * 60 * 1000 };
 
@@ -82,6 +88,16 @@ export function erstelleKofferRouten({
       eq(lager.abteilungId, abteilungId),
       inArray(lager.status, ["entwurf", "aktiv"]),
     );
+
+  // Ein Lager der Abteilung, das der Koffer laden kann; sonst 404 (fremd, geschlossen und unbekannt sehen gleich aus)
+  const ladeOffenesLager = async (abteilungId: string, id: string) => {
+    const [ziel] = await db
+      .select({ id: lager.id })
+      .from(lager)
+      .where(and(eq(lager.id, id), offeneLager(abteilungId)));
+    if (!ziel) throw new HTTPException(404);
+    return ziel;
+  };
 
   const zugang = createMiddleware<Env>(async (c, next) => {
     // Ohne Schlüssel-ID, wenn schon die Adresse zu oft anfragt: Dann wird der Schlüssel nicht geprüft
@@ -205,16 +221,10 @@ export function erstelleKofferRouten({
         eingabe("param", z.strictObject({ id: z.uuid() })),
         async (c) => {
           const { abteilungId } = c.get("koffer");
-          const [ziel] = await db
-            .select({ id: lager.id })
-            .from(lager)
-            .where(
-              and(
-                eq(lager.id, c.req.valid("param").id),
-                offeneLager(abteilungId),
-              ),
-            );
-          if (!ziel) throw new HTTPException(404);
+          const ziel = await ladeOffenesLager(
+            abteilungId,
+            c.req.valid("param").id,
+          );
           const zeilen = await db
             .select({
               personId: lagerMitglied.personId,
@@ -235,6 +245,51 @@ export function erstelleKofferRouten({
             return c.json(ZU_GROSS, 409);
           }
           return c.json(zeilen);
+        },
+      )
+      // Notfall-Kontakte wie in der Notfall-Ansicht des Lagers (erfasste Kontakte, dann Ressort «si»), nur mit Funktion, Name und Nummer. Info-Abschnitte, Notrufnummern, Kartenlink und Koordinaten gehören nie dazu. Die Nummern stehen nie im Log
+      .get(
+        "/lager/:id/notfallkontakte",
+        eingabe("param", z.strictObject({ id: z.uuid() })),
+        async (c) => {
+          const { abteilungId } = c.get("koffer");
+          const ziel = await ladeOffenesLager(
+            abteilungId,
+            c.req.valid("param").id,
+          );
+          const kontakte = await ladeAlleKontakte(db, ziel.id);
+          // Wer am Koffer nie erscheint (Kind, gesperrt, deaktiviert, fremde Abteilung), erscheint auch als Kontakt nicht
+          const personIds = [
+            ...new Set(
+              kontakte.flatMap((k) => (k.personId ? [k.personId] : [])),
+            ),
+          ];
+          const erlaubt = new Set(
+            personIds.length === 0
+              ? []
+              : (
+                  await db
+                    .select({ id: user.id })
+                    .from(user)
+                    .where(
+                      and(
+                        inArray(user.id, personIds),
+                        aufDemKoffer(abteilungId),
+                      ),
+                    )
+                ).map((p) => p.id),
+          );
+          const liste = kontakte
+            .filter((k) => !k.personId || erlaubt.has(k.personId))
+            .map((k) => ({
+              funktion: k.funktion,
+              name: k.name || null,
+              telefon: k.telefon,
+            }));
+          if (liste.length > KOFFER_MAX.notfallkontakte) {
+            return c.json(ZU_GROSS, 409);
+          }
+          return c.json(liste);
         },
       )
       // Alles andere endet hier: Es fiele sonst zur Sitzung durch

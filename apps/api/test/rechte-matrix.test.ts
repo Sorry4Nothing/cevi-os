@@ -397,6 +397,12 @@ const MATRIX: Record<string, Zeile> = {
     url: (welt) => `/api/v1/koffer/lager/${welt.testabteilungId}/mitglieder`,
     erwartet: alle(401),
   },
+  "GET /api/v1/koffer/lager/:id/notfallkontakte": {
+    geraet: true,
+    url: (welt) =>
+      `/api/v1/koffer/lager/${welt.testabteilungId}/notfallkontakte`,
+    erwartet: alle(401),
+  },
   "POST /api/auth/sign-out": {
     // Auch ohne oder mit abgelaufener Sitzung 200: better-auth räumt nur das Cookie weg
     frischePersonas: true,
