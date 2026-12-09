@@ -2200,3 +2200,15 @@ Unter «System → Outpost-Koffer» steht je Schlüssel eine Zeile mit Bezeichnu
 - «Verlängern» ist während der Anfrage gesperrt und beschäftigt; Erfolg und Fehler stehen als Meldung. Danach geht der Fokus zur Überschrift (4.1.3, 2.4.3).
 
 Nicht geprüft: Durchlauf mit Screenreader und im Browser.
+
+## 113. Verwaltung: Lager-Check mit Links, linke Leiste (#944)
+
+«Sind wir bereit?» und «Lager im Überblick» führen zum Eintrag oder zur gefilterten Liste. Die linke Leiste markiert und scrollt richtig.
+
+- Die Links tragen den Text des Hinweises oder den Titel des Eintrags, sind unterstrichen und mindestens 24 px hoch (2.4.4, 1.4.1, 2.5.8).
+- Ein Link steht nur da, wenn die Rolle das Ziel sehen darf; sonst bleibt der Text.
+- Der Filter aus der Adresse steht sichtbar in der Filterleiste und lässt sich zurücksetzen (3.2.4).
+- Der Sprung zum Meilenstein setzt den Fokus auf ihn; er hat Fläche und Strich, nicht nur Farbe (2.4.3, 2.4.7).
+- Eine zugeklappte Gruppe mit der aktiven Seite ist selbst markiert und trägt `aria-current`; in erzwungenen Farben ist sie unterstrichen (1.3.1, 1.4.1).
+
+Geprüft in Chromium mit Attrappe, hell und dunkel, mit Tastatur. Nicht geprüft: Screenreader, 200 % Zoom, erzwungene Farben, Firefox und Safari, Ansicht unter 900 px.
