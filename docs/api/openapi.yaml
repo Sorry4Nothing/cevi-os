@@ -28579,7 +28579,7 @@ paths:
       operationId: listeKofferLager
       summary: Lager für den Outpost-Koffer
       description: |
-        Nur mit dem Geräteschlüssel eines Koffers. Die Lager der Abteilung des Schlüssels im Status `entwurf` oder `aktiv`, nach Beginn sortiert, als Liste ohne Hülle. Höchstens 200; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung und Protokoll wie bei `GET /api/v1/koffer/personen`. Eine Informationssperre über `lager` oder `alles` antwortet 423.
+        Nur mit dem Geräteschlüssel eines Koffers. Die Lager der Abteilung des Schlüssels im Status `entwurf` oder `aktiv`, nach Beginn sortiert, als Liste ohne Hülle, je Lager `id`, `titel`, `von`, `bis`, `ort` und `adresse` (die letzten beiden Freitext oder null, #950). Höchstens 200; darüber 409 `LISTE_ZU_GROSS`. Cache, Begrenzung und Protokoll wie bei `GET /api/v1/koffer/personen`. Eine Informationssperre über `lager` oder `alles` antwortet 423.
       tags:
         - Koffer
       security:
@@ -28600,6 +28600,8 @@ paths:
                     - titel
                     - von
                     - bis
+                    - ort
+                    - adresse
                   properties:
                     id:
                       type: string
@@ -28612,6 +28614,14 @@ paths:
                     bis:
                       type: string
                       format: date
+                    ort:
+                      type: [string, "null"]
+                      maxLength: 200
+                      description: Freitext der Lagerleitung, höchstens 200 Zeichen, ohne Zeichenregel. Für den Koffer nicht vertrauenswürdig.
+                    adresse:
+                      type: [string, "null"]
+                      maxLength: 500
+                      description: Freitext der Lagerleitung, höchstens 500 Zeichen, ohne Zeichenregel. Für den Koffer nicht vertrauenswürdig.
         "401":
           $ref: "#/components/responses/KofferSchluessel401"
         "409":

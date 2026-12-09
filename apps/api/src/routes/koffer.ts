@@ -190,6 +190,8 @@ export function erstelleKofferRouten({
             titel: lager.titel,
             von: lager.von,
             bis: lager.bis,
+            ort: lager.ort,
+            adresse: lager.adresse,
           })
           .from(lager)
           .where(offeneLager(c.get("koffer").abteilungId))

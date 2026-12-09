@@ -688,6 +688,7 @@ docker compose -f docker-compose.prod.yml exec api node --import tsx src/cli/kof
 - Unter einer Informationssperre über `verwaltung` oder `alles` antwortet auch diese Seite 423: dann die Kommandozeile nehmen.
 - **Prüfen:** `docker compose -f docker-compose.prod.yml logs --since 24h --no-log-prefix api | grep '"ereignis":"koffer"'` zeigt jede Abfrage und jeden Fehlversuch mit Grund (`fehlt`, `unbekannt`, `widerrufen`, `abgelaufen`, `begrenzt`) und der ID des Schlüssels, soweit er bekannt ist (bei der Begrenzung je Adresse wird er nicht geprüft). Erzeugen, Verlängern und Widerrufen stehen im Audit-Log (`koffer_schluessel_erzeugt`, `koffer_schluessel_verlaengert`, `koffer_schluessel_widerrufen`).
 - **Begrenzung:** 120 Anfragen je 15 Minuten, je Adresse und je Schlüssel; danach 429.
+- **Lagerliste:** `GET /api/v1/koffer/lager` liefert je Lager `id`, `titel`, `von`, `bis`, `ort` und `adresse` (#950). `ort` und `adresse` sind Freitext der Lagerleitung (höchstens 200 und 500 Zeichen, keine Zeichenregel) oder `null`. Der Koffer muss sie als nicht vertrauenswürdig behandeln, etwa beim Aufruf eines Suchdienstes. Weitere Felder (Koordinaten, Kontakte, Personen) gibt es dort nicht.
 - Lokal: `npm run koffer:schluessel -w apps/api -- liste`.
 
 ## Datenpanne

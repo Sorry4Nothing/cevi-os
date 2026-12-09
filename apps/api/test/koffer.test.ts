@@ -152,6 +152,7 @@ beforeAll(async () => {
   const lager = async (
     status: (typeof schema.lager.$inferSelect)["status"],
     abteilungId = welt.testabteilungId,
+    ort: { ort: string; adresse: string } | null = null,
   ) =>
     (
       await db
@@ -162,11 +163,15 @@ beforeAll(async () => {
           von: "2027-07-10",
           bis: "2027-07-24",
           status,
+          ...ort,
         })
         .returning({ id: schema.lager.id })
     )[0]!.id;
   lagerIds = {
-    aktiv: await lager("aktiv"),
+    aktiv: await lager("aktiv", welt.testabteilungId, {
+      ort: "Musterhausen",
+      adresse: "Waldweg 1, 9999 Musterhausen",
+    }),
     entwurf: await lager("entwurf"),
     abgeschlossen: await lager("abgeschlossen"),
     archiviert: await lager("archiviert"),
@@ -367,8 +372,8 @@ describe("GET /api/v1/koffer/personen", () => {
 });
 
 describe("GET /api/v1/koffer/lager", () => {
-  test("nur Entwurf und aktiv der eigenen Abteilung, genau vier Felder, ohne Hülle", async () => {
-    const liste = await json<Record<string, string>[]>(
+  test("nur Entwurf und aktiv der eigenen Abteilung, genau sechs Felder, ohne Hülle", async () => {
+    const liste = await json<Record<string, string | null>[]>(
       await hole(LAGER, koffer.schluessel),
     );
     expect(liste.map((l) => l.id).sort()).toEqual(
@@ -379,6 +384,22 @@ describe("GET /api/v1/koffer/lager", () => {
       titel: "Testlager aktiv",
       von: "2027-07-10",
       bis: "2027-07-24",
+      ort: "Musterhausen",
+      adresse: "Waldweg 1, 9999 Musterhausen",
+    });
+    // Ohne Angabe null, und immer genau diese Felder: Koordinaten, Kontakte und Personen gehören nicht dazu
+    for (const l of liste)
+      expect(Object.keys(l).sort()).toEqual([
+        "adresse",
+        "bis",
+        "id",
+        "ort",
+        "titel",
+        "von",
+      ]);
+    expect(liste.find((l) => l.id === lagerIds.entwurf)).toMatchObject({
+      ort: null,
+      adresse: null,
     });
     const demo = await json<{ id: string }[]>(
       await hole(LAGER, demoKoffer.schluessel),
