@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L3b (#382): Umfragen und Reaktionen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Anlegen, ändern, löschen: pinnwand.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung); Team und Lesen 403. Abstimmen und reagieren: interaktion.schreiben (Standard: Lagerleitung, Abteilungsleitung, Leitung, Team); Lesen 403. Im abgeschlossenen Lager antworten die Berechtigten mit 409, wer das Recht nicht hat, mit 403. Nicht-Mitglied und fremde Abteilung 404.
+// Anlegen, ändern, löschen: pinnwand.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung). Abstimmen und reagieren: interaktion.schreiben (Standard: Lagerleitung, Abteilungsleitung, Leitung). Im abgeschlossenen Lager antworten beide Rollen mit 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

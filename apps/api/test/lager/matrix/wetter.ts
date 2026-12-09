@@ -6,7 +6,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5b (#391): Wetter. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Rechte (Standard): wetter.lesen haben alle vier Rollen, auch das Team; im abgeschlossenen Lager geht Lesen weiter. Den Ort setzt niemand von Hand, der Server bestimmt ihn aus dem Lagerort (#694); es gibt keine Route dafür. Nicht-Mitglied und fremde Abteilung 404.
+// Rechte (Standard): wetter.lesen haben beide Rollen; im abgeschlossenen Lager geht Lesen weiter. Den Ort setzt niemand von Hand, der Server bestimmt ihn aus dem Lagerort (#694); es gibt keine Route dafür. Nicht-Mitglied und fremde Abteilung 404.
 // Das Lager der Matrix hat keinen Ort: Mit einem Ort suchte das nächste GET beim echten Ortsdienst, die Matrix läuft ohne Netz.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,

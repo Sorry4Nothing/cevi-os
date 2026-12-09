@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1b (#372): Aufgaben. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Standard der Rechte: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alle Aufgaben; Lesen liest alle, schreibt nichts (403); Team hat nur aufgaben.eigene: Es liest die Liste (leer oder nur Eigenes), die Aufgabe einer anderen Person ist für es unbekannt (404), anlegen, ändern, löschen und sortieren darf es nicht (403). Den Status setzt es nur bei einer eigenen Aufgabe; die Matrix-Aufgabe gehört niemandem, also 404. Im abgeschlossenen Lager antwortet jede Rolle mit dem Recht 409, die anderen bleiben bei 403 (das Recht kommt vor dem Schreibschutz). Nicht-Mitglied und fremde Abteilung 404.
+// Standard der Rechte: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alle Aufgaben. Im abgeschlossenen Lager antwortet Schreiben mit 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -30,7 +30,7 @@ const lesen = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),
 };
-// Wie lesen, aber die Aufgabe gehört niemandem: das Team sieht sie nicht
+// Wie lesen, für eine einzelne Aufgabe: Jede Rolle sieht sie
 const lesenEinzeln = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),
@@ -95,7 +95,7 @@ export const ZEILEN: LagerMatrix = {
   "PUT /api/v1/lager/:id/aufgaben/:aufgabeId/status": {
     url: async (w, z) => `${await neueAufgabe(w, z)}/status`,
     body: () => ({ version: 1, status: "laeuft" }),
-    // Team hat das Recht (eigene), die Aufgabe ist aber nicht seine: 404; im abgeschlossenen Lager zuerst 409. Lesen hat weder bearbeiten noch eigene: 403
+    // Beide Rollen setzen den Status; im abgeschlossenen Lager 409
     erwartet: {
       aktiv: status({ ...nichtMitglied, ...fuerVerwalter(200) }, 403),
       abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),

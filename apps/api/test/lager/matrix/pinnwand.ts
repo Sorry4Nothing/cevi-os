@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L3a (#381): Pinnwand. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen: jede Rolle mit pinnwand.lesen (Lagerleitung, Abteilungsleitung, Leitung, Team, Lesen). Schreiben: pinnwand.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung); Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen: jede Rolle mit pinnwand.lesen (Lagerleitung, Abteilungsleitung, Leitung). Schreiben: pinnwand.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung); im abgeschlossenen Lager 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
