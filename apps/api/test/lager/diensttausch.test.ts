@@ -56,7 +56,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 let fremdLagerId: string;
@@ -95,8 +97,8 @@ async function mitgliederEintragen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -114,7 +116,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, gebraucht[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   lagerId = await legeLager(welt.testabteilungId);
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   fremdLagerId = await legeLager(welt.demoAbteilungId);
@@ -159,7 +163,7 @@ async function wegwerfMitglied(id = lagerId) {
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId: id, personId: p!.id, rolle: "team" });
+    .values({ lagerId: id, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 
@@ -262,7 +266,7 @@ const abwesend = (personId: string, tag: string, abschnittId: string) =>
     lagerSeq: 0,
   });
 
-// Eine eigene Schicht des Teams und die Anfrage dazu
+// Eine eigene Schicht des Mitglieds und die Anfrage dazu
 async function mitAnfrage(
   wunsch: (s: {
     tag: string;
@@ -276,9 +280,9 @@ async function mitAnfrage(
     t.tag,
     t.abschnitte[0]!,
     dienst,
-    konten.team.id!,
+    konten.mitglied.id!,
   );
-  const a = await anfrage(konten.team, "POST", T(), {
+  const a = await anfrage(konten.mitglied, "POST", T(), {
     schichtId,
     ...wunsch({ ...t, schichtId }),
   });
@@ -292,21 +296,31 @@ const entscheide = (
   id = lagerId,
 ) => anfrage(konto, "POST", `${T(id)}/${tauschId}/entscheid`, body);
 
+// Entzieht der Leitung Rechte in einem Lager; die Rückgabe stellt die Standardrechte wieder her
+async function entziehe(id: string, ...rechte: string[]) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+  return () =>
+    db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, id));
+}
+
 describe("Rechte je Lager-Persona", () => {
-  // diensttausch.entscheiden: Lagerleitung, Abteilungsleitung, Leitung; diensttausch.anfragen: dazu das Team
+  // diensttausch.entscheiden: Lagerleitung, Abteilungsleitung, Leitung; diensttausch.anfragen ebenso
   const alle: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
-  };
-  const eigeneStatus: Record<LagerPersona, number> = {
-    ...alle,
-    team: 200,
   };
   test.each(LAGER_PERSONAS)("GET /diensttausch als %s", async (persona) => {
     const a = await anfrage(konten[persona], "GET", T());
@@ -316,9 +330,20 @@ describe("Rechte je Lager-Persona", () => {
     "GET /diensttausch/eigene als %s",
     async (persona) => {
       const a = await anfrage(konten[persona], "GET", `${T()}/eigene`);
-      expect(a.status).toBe(eigeneStatus[persona]);
+      expect(a.status).toBe(alle[persona]);
     },
   );
+  test("ohne diensttausch.entscheiden keine Gesamtliste, ohne diensttausch.anfragen keine eigene", async () => {
+    const status = async (pfad: string) =>
+      (await anfrage(konten.mitglied, "GET", pfad)).status;
+    let zurueck = await entziehe(lagerId, "diensttausch.entscheiden");
+    expect(await status(T())).toBe(403);
+    expect(await status(`${T()}/eigene`)).toBe(200);
+    await zurueck();
+    zurueck = await entziehe(lagerId, "diensttausch.anfragen");
+    expect(await status(`${T()}/eigene`)).toBe(403);
+    await zurueck();
+  });
   test("fremdes Lager ist für alle 404", async () => {
     expect((await anfrage(leiter(), "GET", T(fremdLagerId))).status).toBe(404);
     expect(
@@ -330,7 +355,7 @@ describe("Rechte je Lager-Persona", () => {
     ).toBe(404);
   });
   test("im abgeschlossenen Lager gilt der Schreibschutz", async () => {
-    const a = await anfrage(konten.team, "POST", T(geschlossenId), {
+    const a = await anfrage(konten.mitglied, "POST", T(geschlossenId), {
       schichtId: UNBEKANNT,
     });
     expect(a.status).toBe(409);
@@ -352,9 +377,10 @@ describe("Rechte je Lager-Persona", () => {
     );
     expect(e.status).toBe(200);
   });
-  test("Team und Lesen entscheiden nicht, die Leitung schon", async () => {
+  test("ohne diensttausch.entscheiden kein Entscheid, mit dem Recht schon", async () => {
     const s = await mitAnfrage();
-    for (const konto of [konten.team, konten.lesen]) {
+    const zurueck = await entziehe(lagerId, "diensttausch.entscheiden");
+    for (const konto of [konten.mitglied, konten.leitung]) {
       expect(
         (
           await entscheide(
@@ -365,6 +391,7 @@ describe("Rechte je Lager-Persona", () => {
         ).status,
       ).toBe(403);
     }
+    await zurueck();
     expect(
       (
         await entscheide(
@@ -380,7 +407,7 @@ describe("Rechte je Lager-Persona", () => {
 describe("Anfrage stellen", () => {
   test("Übernahme mit Wunschperson: die Lagerleitung bekommt Benachrichtigung und Push ohne Namen", async () => {
     const tokenLeitung = await pushToken(konten.lagerleitung.id!);
-    const tokenTeam = await pushToken(konten.team.id!);
+    const tokenTeam = await pushToken(konten.mitglied.id!);
     const wunsch = await wegwerfMitglied();
     const t = await neuerTag();
     const dienst = await neuerDienst(t.abschnitte[0]!);
@@ -388,9 +415,9 @@ describe("Anfrage stellen", () => {
       t.tag,
       t.abschnitte[0]!,
       dienst,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId,
       mitPersonId: wunsch,
       notiz: "  Arzttermin  ",
@@ -398,7 +425,7 @@ describe("Anfrage stellen", () => {
     expect(a.status).toBe(201);
     expect(a.body).toMatchObject({
       version: 1,
-      vonPersonId: konten.team.id,
+      vonPersonId: konten.mitglied.id,
       schichtId,
       mitPersonId: wunsch,
       mitSchichtId: null,
@@ -408,13 +435,13 @@ describe("Anfrage stellen", () => {
       entschiedenAm: null,
     });
     // Die Schicht ist noch unverändert
-    expect((await schichtZeile(schichtId)).personId).toBe(konten.team.id);
+    expect((await schichtZeile(schichtId)).personId).toBe(konten.mitglied.id);
     expect(
       await benachrichtigungen(konten.lagerleitung.id!, "diensttausch_anfrage"),
     ).not.toHaveLength(0);
     // Die anfragende Person bekommt nichts, auch wenn sie ein Gerät hat
     expect(
-      await benachrichtigungen(konten.team.id!, "diensttausch_anfrage"),
+      await benachrichtigungen(konten.mitglied.id!, "diensttausch_anfrage"),
     ).toHaveLength(0);
     const nachricht = gesendet.find(
       (n) => "token" in n && n.token === tokenLeitung,
@@ -437,10 +464,10 @@ describe("Anfrage stellen", () => {
       t.tag,
       t.abschnitte[0]!,
       d1,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const ihre = await neueSchicht(t.tag, t.abschnitte[1]!, d2, andere);
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: meine,
       mitSchichtId: ihre,
     });
@@ -457,11 +484,13 @@ describe("Anfrage stellen", () => {
       d,
       konten.leitung.id!,
     );
-    const a = await anfrage(konten.team, "POST", T(), { schichtId: fremde });
+    const a = await anfrage(konten.mitglied, "POST", T(), {
+      schichtId: fremde,
+    });
     expect(a.status).toBe(403);
     expect(a.body.code).toBe("NICHT_DEINE_SCHICHT");
     expect(
-      (await anfrage(konten.team, "POST", T(), { schichtId: UNBEKANNT }))
+      (await anfrage(konten.mitglied, "POST", T(), { schichtId: UNBEKANNT }))
         .status,
     ).toBe(404);
     // Eine Schicht eines anderen Lagers ist in diesem Lager unbekannt
@@ -471,11 +500,11 @@ describe("Anfrage stellen", () => {
       t2.tag,
       t2.abschnitte[0]!,
       d2,
-      konten.team.id!,
+      konten.mitglied.id!,
       geschlossenId,
     );
     expect(
-      (await anfrage(konten.team, "POST", T(), { schichtId: dort })).status,
+      (await anfrage(konten.mitglied, "POST", T(), { schichtId: dort })).status,
     ).toBe(404);
     // Die Schicht eines Teilnehmenden gehört keiner Person
     const [kind] = await db
@@ -500,23 +529,34 @@ describe("Anfrage stellen", () => {
       })
       .returning({ id: schema.schicht.id });
     expect(
-      (await anfrage(konten.team, "POST", T(), { schichtId: ts!.id })).status,
+      (await anfrage(konten.mitglied, "POST", T(), { schichtId: ts!.id }))
+        .status,
     ).toBe(403);
   });
 
   test("eine gelöschte Schicht und eine Schicht eines gelöschten Dienstes sind unbekannt", async () => {
     const t = await neuerTag();
     const d = await neuerDienst(t.abschnitte[0]!);
-    const s = await neueSchicht(t.tag, t.abschnitte[0]!, d, konten.team.id!);
+    const s = await neueSchicht(
+      t.tag,
+      t.abschnitte[0]!,
+      d,
+      konten.mitglied.id!,
+    );
     await db.delete(schema.dienst).where(eq(schema.dienst.id, d));
     expect(
-      (await anfrage(konten.team, "POST", T(), { schichtId: s })).status,
+      (await anfrage(konten.mitglied, "POST", T(), { schichtId: s })).status,
     ).toBe(404);
     const d2 = await neuerDienst(t.abschnitte[1]!);
-    const s2 = await neueSchicht(t.tag, t.abschnitte[1]!, d2, konten.team.id!);
+    const s2 = await neueSchicht(
+      t.tag,
+      t.abschnitte[1]!,
+      d2,
+      konten.mitglied.id!,
+    );
     await db.delete(schema.schicht).where(eq(schema.schicht.id, s2));
     expect(
-      (await anfrage(konten.team, "POST", T(), { schichtId: s2 })).status,
+      (await anfrage(konten.mitglied, "POST", T(), { schichtId: s2 })).status,
     ).toBe(404);
   });
 
@@ -527,22 +567,22 @@ describe("Anfrage stellen", () => {
       t.tag,
       t.abschnitte[0]!,
       d,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const d2 = await neuerDienst(t.abschnitte[1]!);
     const zweite = await neueSchicht(
       t.tag,
       t.abschnitte[1]!,
       d2,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const post = (b: Record<string, unknown>) =>
-      anfrage(konten.team, "POST", T(), { schichtId: meine, ...b });
+      anfrage(konten.mitglied, "POST", T(), { schichtId: meine, ...b });
     expect(
       (await post({ mitSchichtId: zweite, mitPersonId: konten.leitung.id }))
         .status,
     ).toBe(400);
-    const selbst = await post({ mitPersonId: konten.team.id });
+    const selbst = await post({ mitPersonId: konten.mitglied.id });
     expect(selbst.status).toBe(400);
     expect(selbst.body.code).toBe("MIT_PERSON_UNGUELTIG");
     const eigene = await post({ mitSchichtId: zweite });
@@ -559,18 +599,18 @@ describe("Anfrage stellen", () => {
     expect((await post({ notiz: "x".repeat(501) })).status).toBe(400);
     expect((await post({ notiz: "   " })).status).toBe(400);
     expect((await post({ notiz: "Ein\u0000Zeichen" })).status).toBe(400);
-    expect((await anfrage(konten.team, "POST", T(), {})).status).toBe(400);
+    expect((await anfrage(konten.mitglied, "POST", T(), {})).status).toBe(400);
   });
 
   test("je Schicht höchstens eine offene Anfrage; nach dem Entscheid ist eine neue möglich", async () => {
     const s = await mitAnfrage();
-    const doppelt = await anfrage(konten.team, "POST", T(), {
+    const doppelt = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: s.schichtId,
     });
     expect(doppelt.status).toBe(409);
     expect(doppelt.body.code).toBe("ANFRAGE_OFFEN");
     await entscheide(s.tausch.id, { entscheid: "abgelehnt", version: 1 });
-    const neu = await anfrage(konten.team, "POST", T(), {
+    const neu = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: s.schichtId,
     });
     expect(neu.status).toBe(201);
@@ -580,11 +620,11 @@ describe("Anfrage stellen", () => {
 describe("Entscheiden", () => {
   test("annehmen (Übernahme): die Schicht wechselt, beide werden benachrichtigt, ein zweiter Entscheid scheitert", async () => {
     const uebernimmt = await wegwerfMitglied();
-    const tokenTeam = await pushToken(konten.team.id!);
+    const tokenTeam = await pushToken(konten.mitglied.id!);
     const s = await mitAnfrage(() => ({ mitPersonId: uebernimmt }));
-    // Das Team bekam in früheren Tests schon Entscheide: gezählt wird, was neu dazukommt
+    // Das Mitglied bekam in früheren Tests schon Entscheide: gezählt wird, was neu dazukommt
     const bisher = (
-      await benachrichtigungen(konten.team.id!, "diensttausch_entscheid")
+      await benachrichtigungen(konten.mitglied.id!, "diensttausch_entscheid")
     ).length;
     gesendet = [];
     const e = await entscheide(s.tausch.id, {
@@ -605,7 +645,7 @@ describe("Entscheiden", () => {
       version: 2,
     });
     expect(
-      await benachrichtigungen(konten.team.id!, "diensttausch_entscheid"),
+      await benachrichtigungen(konten.mitglied.id!, "diensttausch_entscheid"),
     ).toHaveLength(bisher + 1);
     expect(
       await benachrichtigungen(uebernimmt, "diensttausch_entscheid"),
@@ -637,10 +677,10 @@ describe("Entscheiden", () => {
       t.tag,
       t.abschnitte[0]!,
       d1,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const ihre = await neueSchicht(t.tag, t.abschnitte[1]!, d2, andere);
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: meine,
       mitSchichtId: ihre,
     });
@@ -650,7 +690,7 @@ describe("Entscheiden", () => {
     });
     expect(e.status).toBe(200);
     expect((await schichtZeile(meine)).personId).toBe(andere);
-    expect((await schichtZeile(ihre)).personId).toBe(konten.team.id);
+    expect((await schichtZeile(ihre)).personId).toBe(konten.mitglied.id);
     expect(
       await benachrichtigungen(andere, "diensttausch_entscheid"),
     ).toHaveLength(1);
@@ -665,10 +705,10 @@ describe("Entscheiden", () => {
       t.tag,
       t.abschnitte[0]!,
       d1,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const ihre = await neueSchicht(t.tag, t.abschnitte[0]!, d2, andere);
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: meine,
       mitSchichtId: ihre,
     });
@@ -679,7 +719,7 @@ describe("Entscheiden", () => {
     expect(e.status).toBe(200);
     expect(await schichtZeile(meine)).toMatchObject({
       dienstId: d2,
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
     });
     expect(await schichtZeile(ihre)).toMatchObject({
       dienstId: d1,
@@ -725,7 +765,7 @@ describe("Entscheiden", () => {
       mitPersonId: konten.leitung.id,
     });
     expect(e.status).toBe(400);
-    expect((await schichtZeile(s.schichtId)).personId).toBe(konten.team.id);
+    expect((await schichtZeile(s.schichtId)).personId).toBe(konten.mitglied.id);
   });
 
   test("ablehnen ändert die Schicht nicht und benachrichtigt die anfragende Person", async () => {
@@ -738,11 +778,11 @@ describe("Entscheiden", () => {
     expect(e.status).toBe(200);
     expect(e.body).toMatchObject({ status: "abgelehnt", version: 2 });
     expect(await schichtZeile(s.schichtId)).toMatchObject({
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
       version: 1,
     });
     expect(
-      await benachrichtigungen(konten.team.id!, "diensttausch_entscheid"),
+      await benachrichtigungen(konten.mitglied.id!, "diensttausch_entscheid"),
     ).not.toHaveLength(0);
     // Die Wunschperson erfährt von einer Ablehnung nichts
     expect(
@@ -798,7 +838,7 @@ describe("Entscheiden", () => {
       version: 1,
       status: "offen",
     });
-    expect((await schichtZeile(s.schichtId)).personId).toBe(konten.team.id);
+    expect((await schichtZeile(s.schichtId)).personId).toBe(konten.mitglied.id);
     const [zeile] = await db
       .select()
       .from(schema.diensttausch)
@@ -817,7 +857,9 @@ describe("Entscheiden", () => {
       });
       expect(e.status).toBe(409);
       expect(e.body.code).toBe("ABWESEND");
-      expect((await schichtZeile(s.schichtId)).personId).toBe(konten.team.id);
+      expect((await schichtZeile(s.schichtId)).personId).toBe(
+        konten.mitglied.id,
+      );
       expect(
         (await entscheide(s.tausch.id, { entscheid: "abgelehnt", version: 1 }))
           .status,
@@ -846,22 +888,22 @@ describe("Entscheiden", () => {
         t.tag,
         t.abschnitte[0]!,
         d1,
-        konten.team.id!,
+        konten.mitglied.id!,
       );
       const ihre = await neueSchicht(t.tag, t.abschnitte[1]!, d2, andere);
-      const a = await anfrage(konten.team, "POST", T(), {
+      const a = await anfrage(konten.mitglied, "POST", T(), {
         schichtId: meine,
         mitSchichtId: ihre,
       });
-      // Das Team wäre danach im zweiten Abschnitt, in dem es abwesend ist
-      await abwesend(konten.team.id!, t.tag, t.abschnitte[1]!);
+      // Das Mitglied wäre danach im zweiten Abschnitt, in dem es abwesend ist
+      await abwesend(konten.mitglied.id!, t.tag, t.abschnitte[1]!);
       const e = await entscheide(a.body.id, {
         entscheid: "angenommen",
         version: 1,
       });
       expect(e.status).toBe(409);
       expect(e.body.code).toBe("ABWESEND");
-      expect((await schichtZeile(meine)).personId).toBe(konten.team.id);
+      expect((await schichtZeile(meine)).personId).toBe(konten.mitglied.id);
       expect((await schichtZeile(ihre)).personId).toBe(andere);
     });
 
@@ -915,10 +957,10 @@ describe("Entscheiden", () => {
         t.tag,
         t.abschnitte[0]!,
         d1,
-        konten.team.id!,
+        konten.mitglied.id!,
       );
       const ihre = await neueSchicht(t.tag, t.abschnitte[1]!, d2, andere);
-      const a = await anfrage(konten.team, "POST", T(), {
+      const a = await anfrage(konten.mitglied, "POST", T(), {
         schichtId: meine,
         mitSchichtId: ihre,
       });
@@ -972,7 +1014,7 @@ describe("Entscheiden", () => {
         .where(eq(schema.diensttausch.id, s.tausch.id));
       expect(zeile!.version).toBe(2);
       expect((await schichtZeile(s.schichtId)).personId).toBe(
-        zeile!.status === "angenommen" ? wunsch : konten.team.id,
+        zeile!.status === "angenommen" ? wunsch : konten.mitglied.id,
       );
     });
 
@@ -985,7 +1027,7 @@ describe("Entscheiden", () => {
         t.tag,
         t.abschnitte[0]!,
         d1,
-        konten.team.id!,
+        konten.mitglied.id!,
       );
       const s2 = await neueSchicht(
         t.tag,
@@ -993,7 +1035,7 @@ describe("Entscheiden", () => {
         d2,
         konten.leitung.id!,
       );
-      const a1 = await anfrage(konten.team, "POST", T(), {
+      const a1 = await anfrage(konten.mitglied, "POST", T(), {
         schichtId: s1,
         mitPersonId: wunsch,
       });
@@ -1057,7 +1099,7 @@ describe("Entscheid zurücknehmen (#848)", () => {
       entschiedenAm: null,
     });
     expect(await schichtZeile(s.schichtId)).toMatchObject({
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
       version: 3,
     });
     const e = await entscheide(s.tausch.id, {
@@ -1076,16 +1118,16 @@ describe("Entscheid zurücknehmen (#848)", () => {
       t.tag,
       t.abschnitte[0]!,
       d1,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const ihre = await neueSchicht(t.tag, t.abschnitte[1]!, d2, andere);
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: meine,
       mitSchichtId: ihre,
     });
     await entscheide(a.body.id, { entscheid: "angenommen", version: 1 });
     expect((await zuruecknehmen(a.body.id, 2)).status).toBe(200);
-    expect((await schichtZeile(meine)).personId).toBe(konten.team.id);
+    expect((await schichtZeile(meine)).personId).toBe(konten.mitglied.id);
     expect((await schichtZeile(ihre)).personId).toBe(andere);
   });
 
@@ -1098,10 +1140,10 @@ describe("Entscheid zurücknehmen (#848)", () => {
       t.tag,
       t.abschnitte[0]!,
       d1,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const ihre = await neueSchicht(t.tag, t.abschnitte[0]!, d2, andere);
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: meine,
       mitSchichtId: ihre,
     });
@@ -1109,7 +1151,7 @@ describe("Entscheid zurücknehmen (#848)", () => {
     expect((await zuruecknehmen(a.body.id, 2)).status).toBe(200);
     expect(await schichtZeile(meine)).toMatchObject({
       dienstId: d1,
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
     });
     expect(await schichtZeile(ihre)).toMatchObject({
       dienstId: d2,
@@ -1125,7 +1167,7 @@ describe("Entscheid zurücknehmen (#848)", () => {
     expect(z.status).toBe(200);
     expect(z.body).toMatchObject({ status: "offen", version: 3 });
     expect(await schichtZeile(s.schichtId)).toMatchObject({
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
       version: vorher.version,
     });
   });
@@ -1135,16 +1177,21 @@ describe("Entscheid zurücknehmen (#848)", () => {
     const offen = await zuruecknehmen(s.tausch.id, 1);
     expect(offen.status).toBe(409);
     expect(offen.body.code).toBe("NICHT_ENTSCHIEDEN");
-    await anfrage(konten.team, "POST", `${T()}/${s.tausch.id}/zurueckziehen`, {
-      version: 1,
-    });
+    await anfrage(
+      konten.mitglied,
+      "POST",
+      `${T()}/${s.tausch.id}/zurueckziehen`,
+      {
+        version: 1,
+      },
+    );
     expect((await zuruecknehmen(s.tausch.id, 2)).body.code).toBe(
       "NICHT_ENTSCHIEDEN",
     );
 
     const r = await mitAnfrage();
     await entscheide(r.tausch.id, { entscheid: "abgelehnt", version: 1 });
-    const neu = await anfrage(konten.team, "POST", T(), {
+    const neu = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: r.schichtId,
     });
     expect(neu.status).toBe(201);
@@ -1175,7 +1222,7 @@ describe("Entscheid zurücknehmen (#848)", () => {
     const uebernimmt = await wegwerfMitglied();
     const s = await mitAnfrage(() => ({ mitPersonId: uebernimmt }));
     await entscheide(s.tausch.id, { entscheid: "angenommen", version: 1 });
-    await abwesend(konten.team.id!, s.tag, s.abschnitte[0]!);
+    await abwesend(konten.mitglied.id!, s.tag, s.abschnitte[0]!);
     const z = await zuruecknehmen(s.tausch.id, 2);
     expect(z.status).toBe(409);
     expect(z.body.code).toBe("ABWESEND");
@@ -1183,12 +1230,14 @@ describe("Entscheid zurücknehmen (#848)", () => {
     expect((await tauschZeile(s.tausch.id)).status).toBe("angenommen");
   });
 
-  test("Rechte: Team und Lesen 403, die Leitung darf; unbekannt 404, fremdes Lager 404, veraltete Version 409", async () => {
+  test("Rechte: ohne diensttausch.entscheiden 403, mit dem Recht erlaubt; unbekannt 404, fremdes Lager 404, veraltete Version 409", async () => {
     const s = await mitAnfrage();
     await entscheide(s.tausch.id, { entscheid: "abgelehnt", version: 1 });
-    for (const konto of [konten.team, konten.lesen]) {
+    const zurueck = await entziehe(lagerId, "diensttausch.entscheiden");
+    for (const konto of [konten.mitglied, konten.leitung]) {
       expect((await zuruecknehmen(s.tausch.id, 2, konto)).status).toBe(403);
     }
+    await zurueck();
     expect((await zuruecknehmen(UNBEKANNT, 1)).status).toBe(404);
     expect(
       (await zuruecknehmen(s.tausch.id, 2, leiter(), fremdLagerId)).status,
@@ -1206,7 +1255,7 @@ describe("Zurückziehen und Listen", () => {
   test("die anfragende Person zieht zurück; danach ist kein Entscheid mehr möglich", async () => {
     const s = await mitAnfrage();
     const z = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${T()}/${s.tausch.id}/zurueckziehen`,
       { version: 1 },
@@ -1215,7 +1264,7 @@ describe("Zurückziehen und Listen", () => {
     expect(z.body).toMatchObject({
       status: "zurueckgezogen",
       version: 2,
-      entschiedenVon: konten.team.id,
+      entschiedenVon: konten.mitglied.id,
     });
     const e = await entscheide(s.tausch.id, {
       entscheid: "angenommen",
@@ -1225,7 +1274,7 @@ describe("Zurückziehen und Listen", () => {
     expect(e.status).toBe(409);
     expect(e.body.code).toBe("BEREITS_ENTSCHIEDEN");
     const nochmal = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${T()}/${s.tausch.id}/zurueckziehen`,
       { version: 2 },
@@ -1246,7 +1295,7 @@ describe("Zurückziehen und Listen", () => {
     expect(
       (
         await anfrage(
-          konten.team,
+          konten.mitglied,
           "POST",
           `${T()}/${UNBEKANNT}/zurueckziehen`,
           { version: 1 },
@@ -1254,7 +1303,7 @@ describe("Zurückziehen und Listen", () => {
       ).status,
     ).toBe(404);
     const alt = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${T()}/${s.tausch.id}/zurueckziehen`,
       { version: 9 },
@@ -1276,14 +1325,14 @@ describe("Zurückziehen und Listen", () => {
     const b = await anfrage(konten.leitung, "POST", T(), {
       schichtId: fremdeSchicht,
     });
-    const eigene = await anfrage(konten.team, "GET", `${T()}/eigene`);
+    const eigene = await anfrage(konten.mitglied, "GET", `${T()}/eigene`);
     expect(eigene.status).toBe(200);
     const ids = eigene.body.tausche.map((x: { id: string }) => x.id);
     expect(ids).toContain(a.tausch.id);
     expect(ids).not.toContain(b.body.id);
     expect(
       eigene.body.tausche.every(
-        (x: { vonPersonId: string }) => x.vonPersonId === konten.team.id,
+        (x: { vonPersonId: string }) => x.vonPersonId === konten.mitglied.id,
       ),
     ).toBe(true);
 
@@ -1318,7 +1367,7 @@ describe("Zurückziehen und Listen", () => {
     // Nacheinander: der Zähler ist global, parallele Aufrufe würden sich gegenseitig mitzählen
     const messen = async () => [
       await zaehle(T(lager), leiter()),
-      await zaehle(`${T(lager)}/eigene`, konten.team),
+      await zaehle(`${T(lager)}/eigene`, konten.mitglied),
     ];
     // 30 offene Anfragen mit je einer eigenen Schicht, in drei Statements; die erste vorab, weil eine leere Seite die Abfragen für Namen und Schichten spart (#520)
     const tage = await db
@@ -1345,7 +1394,7 @@ describe("Zurückziehen und Listen", () => {
             lagertagId: t.id,
             tagesabschnittId: abschnitt!.id,
             dienstId: dienst,
-            personId: konten.team.id!,
+            personId: konten.mitglied.id!,
             lagerSeq: 0,
           })),
         )
@@ -1353,7 +1402,7 @@ describe("Zurückziehen und Listen", () => {
       await db.insert(schema.diensttausch).values(
         schichten.map((x) => ({
           lagerId: lager,
-          vonPersonId: konten.team.id!,
+          vonPersonId: konten.mitglied.id!,
           schichtId: x.id,
           lagerSeq: 0,
         })),
@@ -1397,7 +1446,7 @@ describe("Namen und Schicht-Details in den Antworten (#520)", () => {
       .from(schema.lagertag)
       .where(eq(schema.lagertag.id, m.tag));
     const erwartet = {
-      vonName: namen.get(konten.team.id!),
+      vonName: namen.get(konten.mitglied.id!),
       mitName: namen.get(konten.leitung.id!),
       schicht: {
         dienst: dienst!.name,
@@ -1409,8 +1458,8 @@ describe("Namen und Schicht-Details in den Antworten (#520)", () => {
     expect(erwartet.vonName).toBeTruthy();
     // Die Antwort auf das Anlegen
     expect(m.tausch).toMatchObject(erwartet);
-    // Die eigene Liste des Teams
-    const eigene = await anfrage(konten.team, "GET", `${T()}/eigene`);
+    // Die eigene Liste des Mitglieds
+    const eigene = await anfrage(konten.mitglied, "GET", `${T()}/eigene`);
     expect(
       eigene.body.tausche.find((t: { id: string }) => t.id === m.tausch.id),
     ).toMatchObject(erwartet);
@@ -1433,7 +1482,7 @@ describe("Namen und Schicht-Details in den Antworten (#520)", () => {
     expect(m.tausch.mitName).toBeNull();
     expect(m.tausch.mitSchicht).toBeNull();
     const z = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${T()}/${m.tausch.id}/zurueckziehen`,
       { version: m.tausch.version },
@@ -1450,7 +1499,7 @@ describe("Namen und Schicht-Details in den Antworten (#520)", () => {
       t.tag,
       t.abschnitte[0]!,
       dienst,
-      konten.team.id!,
+      konten.mitglied.id!,
     );
     const dienst2 = await neuerDienst(t.abschnitte[1]!);
     const ihre = await neueSchicht(
@@ -1459,7 +1508,7 @@ describe("Namen und Schicht-Details in den Antworten (#520)", () => {
       dienst2,
       konten.leitung.id!,
     );
-    const a = await anfrage(konten.team, "POST", T(), {
+    const a = await anfrage(konten.mitglied, "POST", T(), {
       schichtId: meine,
       mitSchichtId: ihre,
     });

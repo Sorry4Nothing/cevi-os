@@ -37,23 +37,24 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
+  ["mitglied", "leitung"],
+  ["zweite", "leitung"],
 ] as const;
-// Jede Persona, die im Lager arbeiten darf: die vier Rollen und die Abteilungsleitung ohne Mitgliedschaft
-const ARBEITER: LagerPersona[] = [
+// Jede Persona, die im Lager arbeiten darf: beide Rollen (die Leitung zweimal) und die Abteilungsleitung ohne Mitgliedschaft
+const ARBEITER: Wer[] = [
   "abteilungsleitung",
   "lagerleitung",
   "leitung",
-  "team",
-  "lesen",
+  "mitglied",
 ];
 
 async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
@@ -88,7 +89,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   lagerId = await neuesLager();
   geschlossenId = await neuesLager("abgeschlossen");
 });
@@ -118,11 +121,11 @@ type Todo = {
   erledigt: boolean;
   reihenfolge: number;
 };
-const liste = async (p: LagerPersona, id = lagerId) =>
+const liste = async (p: Wer, id = lagerId) =>
   (await anfrage(konten[p], "GET", T(id))).body.todos as Todo[];
 
 describe("Private To-dos: nur für die Person selbst", () => {
-  const eigene = new Map<LagerPersona, Todo>();
+  const eigene = new Map<Wer, Todo>();
 
   test.each(ARBEITER)(
     "%s legt ein To-do an, liest es, ändert und hakt es ab",
@@ -226,7 +229,7 @@ describe("Private To-dos: nur für die Person selbst", () => {
 
 describe("Eingabe, Reihenfolge und Grenzen", () => {
   test("strikte Eingabe: unbekannte Felder, leerer und zu langer Text, leere Änderung", async () => {
-    const t = konten.team;
+    const t = konten.mitglied;
     for (const body of [
       { text: "a", personId: randomUUID() },
       { text: "" },
@@ -247,9 +250,9 @@ describe("Eingabe, Reihenfolge und Grenzen", () => {
 
   test("ohne Angabe ans Ende, mit Angabe an die genannte Stelle", async () => {
     const id = await neuesLager();
-    const a = await anfrage(konten.lesen, "POST", T(id), { text: "A" });
-    const b = await anfrage(konten.lesen, "POST", T(id), { text: "B" });
-    const c = await anfrage(konten.lesen, "POST", T(id), {
+    const a = await anfrage(konten.zweite, "POST", T(id), { text: "A" });
+    const b = await anfrage(konten.zweite, "POST", T(id), { text: "B" });
+    const c = await anfrage(konten.zweite, "POST", T(id), {
       text: "C",
       reihenfolge: 0,
     });
@@ -259,7 +262,7 @@ describe("Eingabe, Reihenfolge und Grenzen", () => {
       c.body.reihenfolge,
     ]).toEqual([0, 1, 0]);
     // Gleiche Stelle: die ID (zeitlich geordnet) entscheidet
-    expect((await liste("lesen", id)).map((t) => t.text)).toEqual([
+    expect((await liste("zweite", id)).map((t) => t.text)).toEqual([
       "A",
       "C",
       "B",
@@ -271,18 +274,20 @@ describe("Eingabe, Reihenfolge und Grenzen", () => {
     await db.insert(schema.todoPrivat).values(
       Array.from({ length: 200 }, (_, i) => ({
         lagerId: id,
-        personId: konten.team.id!,
+        personId: konten.mitglied.id!,
         text: `To-do ${i}`,
         reihenfolge: i,
       })),
     );
-    const zuViel = await anfrage(konten.team, "POST", T(id), { text: "201" });
+    const zuViel = await anfrage(konten.mitglied, "POST", T(id), {
+      text: "201",
+    });
     expect(zuViel.status).toBe(409);
     expect(zuViel.body.code).toBe("LIMIT_ERREICHT");
-    expect(await liste("team", id)).toHaveLength(200);
+    expect(await liste("mitglied", id)).toHaveLength(200);
     // Die Obergrenze gilt je Person
     expect(
-      (await anfrage(konten.lesen, "POST", T(id), { text: "Mein erstes" }))
+      (await anfrage(konten.zweite, "POST", T(id), { text: "Mein erstes" }))
         .status,
     ).toBe(201);
   });
@@ -312,10 +317,10 @@ describe("Abgeschlossenes Lager", () => {
   test("lesen geht, schreiben ist gesperrt (409), die Liste bleibt unverändert", async () => {
     await db.insert(schema.todoPrivat).values({
       lagerId: geschlossenId,
-      personId: konten.lesen.id!,
+      personId: konten.zweite.id!,
       text: "Aus der Zeit davor",
     });
-    expect((await liste("lesen", geschlossenId)).map((t) => t.text)).toEqual([
+    expect((await liste("zweite", geschlossenId)).map((t) => t.text)).toEqual([
       "Aus der Zeit davor",
     ]);
     const [zeile] = await db
@@ -328,20 +333,22 @@ describe("Abgeschlossenes Lager", () => {
       ["PATCH", pfad, { erledigt: true }],
       ["DELETE", pfad, undefined],
     ] as const) {
-      const a = await anfrage(konten.lesen, methode, url, body);
+      const a = await anfrage(konten.zweite, methode, url, body);
       expect(a.status, methode).toBe(409);
       expect(a.body.code).toBe("LAGER_GESCHLOSSEN");
     }
-    expect(await liste("lesen", geschlossenId)).toHaveLength(1);
+    expect(await liste("zweite", geschlossenId)).toHaveLength(1);
   });
 });
 
 describe("Löschen", () => {
   test("das eigene To-do ist endgültig weg; wiederholt: 404", async () => {
-    const neu = await anfrage(konten.team, "POST", T(), { text: "Weg damit" });
+    const neu = await anfrage(konten.mitglied, "POST", T(), {
+      text: "Weg damit",
+    });
     const pfad = `${T()}/${neu.body.id}`;
-    expect((await anfrage(konten.team, "DELETE", pfad)).status).toBe(204);
-    expect((await anfrage(konten.team, "DELETE", pfad)).status).toBe(404);
+    expect((await anfrage(konten.mitglied, "DELETE", pfad)).status).toBe(204);
+    expect((await anfrage(konten.mitglied, "DELETE", pfad)).status).toBe(404);
     expect(
       await db
         .select()
@@ -352,7 +359,7 @@ describe("Löschen", () => {
 
   test("das Lager nimmt die To-dos mit (CASCADE)", async () => {
     const id = await neuesLager();
-    await anfrage(konten.team, "POST", T(id), { text: "Geht mit" });
+    await anfrage(konten.mitglied, "POST", T(id), { text: "Geht mit" });
     await db.delete(schema.lager).where(eq(schema.lager.id, id));
     expect(
       await db
