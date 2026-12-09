@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1d (#374): Zeitplan mit Meilensteinen, Lagertagen, Tagesabschnitten und der Verschiebung. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Rechte (Standard): zeitplan.lesen haben alle vier Rollen (Team inklusive); zeitplan.bearbeiten nur Lagerleitung und Abteilungsleitung. Die Verschiebung braucht zusätzlich aufgaben.bearbeiten (beide haben es). Schreiben: Wer das Recht nicht hat, bekommt 403 vor dem Schreibschutz; im abgeschlossenen Lager antworten die beiden mit dem Recht 409. Lesen im abgeschlossenen Lager geht (200). Nicht-Mitglied und fremde Abteilung 404.
+// Rechte (Standard): zeitplan.lesen haben beide Rollen; zeitplan.bearbeiten nur Lagerleitung und Abteilungsleitung. Die Verschiebung braucht zusätzlich aufgaben.bearbeiten (beide haben es). Schreiben: Wer das Recht nicht hat, bekommt 403 vor dem Schreibschutz; im abgeschlossenen Lager antworten die beiden mit dem Recht 409. Lesen im abgeschlossenen Lager geht (200). Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -25,7 +23,7 @@ const status = (
 });
 const nichtMitglied = { ohneMitgliedschaft: 404, fremdeAbteilung: 404 };
 
-// Alle Rollen lesen den Zeitplan, auch das Team
+// Alle Rollen lesen den Zeitplan
 const lesenAlle = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),

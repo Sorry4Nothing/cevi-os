@@ -22,6 +22,8 @@ import { SUPERUSER_URL } from "../hilfen/datenbank.js";
 // 0061 und ihr Rückweg gegen eine eigene Datenbank: erst bis 0060 migrieren, ein Lager anlegen, dann 0061 durch den echten Migrator (füllt bestehende Lager mit den Standardwerten), dann der Rückweg
 // Der Stand von 0061: Spätere Rechte stehen in keiner Zeile, für sie gilt der Standard des Katalogs
 const RECHTE_0061 = LAGER_RECHTE.filter((r) => r !== "start.lesen");
+// 0061 schrieb auch die Rechte des Einkaufs; der Katalog kennt sie seit #943 nicht mehr
+const ENTFALLEN = ["einkauf.lesen", "einkauf.bearbeiten"];
 const dbName = `cevi_os_mig365_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 const url = (benutzer: string) =>
   `postgres://${benutzer}@localhost:5432/${dbName}`;
@@ -93,11 +95,21 @@ test("0061 legt lager_rolle_recht an, füllt bestehende Lager mit dem Standard, 
   for (const id of lagerIds) {
     const zeilen =
       await api`select rolle, recht, erlaubt from lager_rolle_recht where lager_id = ${id}`;
-    expect(zeilen).toHaveLength(3 * RECHTE_0061.length);
-    for (const z of zeilen) {
-      expect(z.erlaubt, `${z.rolle} ${z.recht}`).toBe(
-        standardErlaubt(z.rolle, z.recht),
-      );
+    expect(zeilen).toHaveLength(3 * (RECHTE_0061.length + ENTFALLEN.length));
+    for (const z of zeilen.filter(
+      (z) => z.rolle === "leitung" && !ENTFALLEN.includes(z.recht),
+    )) {
+      expect(z.erlaubt, z.recht).toBe(standardErlaubt("leitung", z.recht));
+    }
+    // Die seit 0182 entfallenen Rollen kennt der Katalog nicht mehr: Anzahl erlaubter Rechte im Stand von 0061
+    for (const [rolle, anzahl] of [
+      ["team", 17],
+      ["lesen", 20],
+    ] as const) {
+      expect(
+        zeilen.filter((z) => z.rolle === rolle && z.erlaubt),
+        rolle,
+      ).toHaveLength(anzahl);
     }
   }
 
@@ -130,6 +142,6 @@ test("0061 legt lager_rolle_recht an, füllt bestehende Lager mit dem Standard, 
   await migrate(drizzle(besitzer), { migrationsFolder: komplett });
   expect(await tabelleDa()).toBe(true);
   expect(await besitzer`select 1 from lager_rolle_recht`).toHaveLength(
-    3 * RECHTE_0061.length,
+    3 * (RECHTE_0061.length + ENTFALLEN.length),
   );
 }, 60_000);

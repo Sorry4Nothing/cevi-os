@@ -70,8 +70,6 @@ beforeEach(() => {
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -178,7 +176,7 @@ async function mitglied(lager = lagerId) {
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId: lager, personId: p!.id, rolle: "team" });
+    .values({ lagerId: lager, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 async function datei(id = lagerId) {
@@ -194,13 +192,36 @@ async function datei(id = lagerId) {
   return d!.id;
 }
 
+const entziehe = (id: string, ...rechte: string[]) =>
+  db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+
 describe("Rechte je Lager-Persona", () => {
+  test("ohne tagesseiten.bearbeiten liest die Leitung nur, ohne tagesseiten.lesen gar nichts", async () => {
+    const l = await neuesLager();
+    const tag = await neuerTag(l);
+    await entziehe(l, "tagesseiten.bearbeiten");
+    const k = konten.leitung;
+    const post = await anfrage(k, "POST", `${T(l)}/${tag.id}/bloecke`, {
+      art: "wichtig",
+      text: "X",
+    });
+    expect(post.status).toBe(403);
+    expect((await anfrage(k, "GET", `${T(l)}/${tag.id}`)).status).toBe(200);
+    await entziehe(l, "tagesseiten.lesen");
+    expect((await anfrage(k, "GET", `${T(l)}/${tag.id}`)).status).toBe(403);
+  });
+
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -209,8 +230,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -689,13 +708,8 @@ describe("Was der Tag zeigt", () => {
 
   test("wer nur eigene Aufgaben lesen darf, sieht nur diese", async () => {
     const l = await neuesLager();
-    // Das Team darf die Tagesseite lesen (Einstellung des Lagers), Aufgaben nur die eigenen
-    await db.insert(schema.lagerRolleRecht).values({
-      lagerId: l,
-      rolle: "team",
-      recht: "tagesseiten.lesen",
-      erlaubt: true,
-    });
+    // Die Leitung liest die Tagesseite, von den Aufgaben nur die eigenen
+    await entziehe(l, "aufgaben.lesen_alle", "aufgaben.bearbeiten");
     const tag = await neuerTag(l);
     const meine = await db
       .insert(schema.aufgabe)
@@ -703,7 +717,7 @@ describe("Was der Tag zeigt", () => {
         lagerId: l,
         titel: "Meine",
         frist: tag.datum,
-        verantwortlichPersonId: konten.team.id!,
+        verantwortlichPersonId: konten.leitung.id!,
         lagerSeq: 0,
       })
       .returning({ id: schema.aufgabe.id });
@@ -713,13 +727,13 @@ describe("Was der Tag zeigt", () => {
       frist: tag.datum,
       lagerSeq: 0,
     });
-    const team = await anfrage(konten.team, "GET", `${T(l)}/${tag.id}`);
-    expect(team.status).toBe(200);
-    expect(team.body.aufgaben.map((x: { id: string }) => x.id)).toEqual([
+    const sicht = await anfrage(konten.leitung, "GET", `${T(l)}/${tag.id}`);
+    expect(sicht.status).toBe(200);
+    expect(sicht.body.aufgaben.map((x: { id: string }) => x.id)).toEqual([
       meine[0]!.id,
     ]);
-    const leitung = await anfrage(leiter(), "GET", `${T(l)}/${tag.id}`);
-    expect(leitung.body.aufgaben).toHaveLength(2);
+    const chef = await anfrage(konten.lagerleitung, "GET", `${T(l)}/${tag.id}`);
+    expect(chef.body.aufgaben).toHaveLength(2);
   });
 
   test("das Wetter des Tages kommt aus dem Wetter des Lagers", async () => {
@@ -768,16 +782,11 @@ describe("Was der Tag zeigt", () => {
     const a = await anfrage(leiter(), "GET", `${T()}/${tag.id}`);
     expect(a.body.wetter).toBeNull();
     expect(a.body.wetterStand).toBeNull();
-    // wetter.lesen ausgeschaltet für die Rolle lesen
+    // wetter.lesen ausgeschaltet für die Leitung
     const l = await neuesLager({ breite: 47, laenge: 8 });
-    await db.insert(schema.lagerRolleRecht).values({
-      lagerId: l,
-      rolle: "lesen",
-      recht: "wetter.lesen",
-      erlaubt: false,
-    });
+    await entziehe(l, "wetter.lesen");
     const t = await neuerTag(l);
-    const b = await anfrage(konten.lesen, "GET", `${T(l)}/${t.id}`);
+    const b = await anfrage(konten.leitung, "GET", `${T(l)}/${t.id}`);
     expect(b.status).toBe(200);
     expect(b.body.wetter).toBeNull();
     expect(abrufe).toHaveLength(0);
@@ -866,7 +875,7 @@ describe("Was der Tag zeigt", () => {
     const person = await db
       .select()
       .from(schema.user)
-      .where(eq(schema.user.id, konten.lesen.id!));
+      .where(eq(schema.user.id, konten.leitung.id!));
     const zugriff = await ladeLagerZugriff(db, person[0]! as never, lagerId);
     expect(await sichtbareDateien(db, zugriff!, [dateiId])).toEqual(
       new Set([dateiId]),

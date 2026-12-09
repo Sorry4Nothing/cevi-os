@@ -343,7 +343,6 @@ const MATRIX: Record<string, Zeile> = {
   "GET /admin/lager-sitzungen.css": { erwartet: alle(200) },
   "GET /admin/lager-sm-gemeinsam.js": { erwartet: alle(200) },
   "GET /admin/lager-sm-traktanden.js": { erwartet: alle(200) },
-  "GET /admin/lager-m-einkauf.js": { erwartet: alle(200) },
   "GET /admin/lager-m-hilfen.js": { erwartet: alle(200) },
   "GET /admin/lager-m-infos.js": { erwartet: alle(200) },
   "GET /admin/lager-m-notfall.js": { erwartet: alle(200) },

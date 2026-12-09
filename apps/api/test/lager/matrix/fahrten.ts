@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L4c (#386): Fahrten und Mitfahrende. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung, Leitung, Team und Lesen; das Team sieht nur die eigene Fahrt (eine fremde Fahrt ist für das Team 404, «Personen ohne Fahrt» 403). Schreiben (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung und Leitung. Schreiben (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; im abgeschlossenen Lager 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -28,12 +26,7 @@ const lesen = (erfolg: number) => ({
   aktiv: status(nichtMitglied, erfolg),
   abgeschlossen: status(nichtMitglied, erfolg),
 });
-// Das Team sieht die Zeile nicht, die die Anfrage anlegt: Fremde Fahrt gleich 404, «ohne Fahrt» 403
-const lesenOhneTeam = (erfolg: number, team: number) => ({
-  aktiv: status({ ...nichtMitglied, team }, erfolg),
-  abgeschlossen: status({ ...nichtMitglied, team }, erfolg),
-});
-// Lagerleitung, Abteilungsleitung und Leitung
+// Beide Rollen sehen jede Fahrt und «ohne Fahrt»
 const bearbeiten = (erfolg: number) => ({
   aktiv: status(
     {
@@ -100,11 +93,11 @@ export const ZEILEN: LagerMatrix = {
   },
   "GET /api/v1/lager/:id/fahrten/ohne": {
     url: (w, z) => `${lagerPfad(w, z)}/fahrten/ohne?richtung=hin`,
-    erwartet: lesenOhneTeam(200, 403),
+    erwartet: lesen(200),
   },
   "GET /api/v1/lager/:id/fahrten/:fahrtId": {
     url: async (w, z) => `${lagerPfad(w, z)}/fahrten/${await neueFahrt(w, z)}`,
-    erwartet: lesenOhneTeam(200, 404),
+    erwartet: lesen(200),
   },
   "PATCH /api/v1/lager/:id/fahrten/:fahrtId": {
     url: async (w, z) => `${lagerPfad(w, z)}/fahrten/${await neueFahrt(w, z)}`,

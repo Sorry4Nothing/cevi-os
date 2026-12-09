@@ -107,29 +107,42 @@ beforeAll(async () => {
   await Promise.all([
     konto("lagerleitung", abteilungId),
     konto("leitung", abteilungId),
-    konto("team", abteilungId),
-    konto("lesen", abteilungId),
     konto("ohne", abteilungId),
     konto("admin", abteilungId, true),
     konto("lagerleitungOhne", abteilungId),
     konto("adminOhne", abteilungId, true),
-    konto("adminAlsLesen", abteilungId, true),
+    konto("adminAlsLeitung", abteilungId, true),
     konto("fremd", fremdeAbteilungId),
     konto("fremdAdmin", fremdeAbteilungId, true),
   ]);
   await legeLager("aktiv", "aktiv");
   await legeLager("zu", "abgeschlossen");
   await legeLager("archiv", "archiviert");
-  for (const l of ["aktiv", "zu", "archiv"]) {
+  await legeLager("entzogen", "aktiv");
+  for (const l of ["aktiv", "zu", "archiv", "entzogen"]) {
     await mitglied(l, "lagerleitung", "lagerleitung");
     await mitglied(l, "lagerleitungOhne", "lagerleitung");
     await mitglied(l, "leitung", "leitung");
-    await mitglied(l, "team", "team");
-    await mitglied(l, "lesen", "lesen");
-    await mitglied(l, "adminAlsLesen", "lesen");
+    await mitglied(l, "adminAlsLeitung", "leitung");
     // Eine falsche Zeile einer fremden Abteilung gibt nichts frei
     await mitglied(l, "fremd", "lagerleitung");
   }
+  // Ohne die Rechte: in «entzogen» lesen und schreiben, in den geschlossenen Lagern schreiben
+  await db.insert(schema.lagerRolleRecht).values(
+    (
+      [
+        ["entzogen", "aufgaben.lesen_alle"],
+        ["entzogen", "aufgaben.bearbeiten"],
+        ["zu", "aufgaben.bearbeiten"],
+        ["archiv", "aufgaben.bearbeiten"],
+      ] as const
+    ).map(([l, recht]) => ({
+      lagerId: lagerOf[l],
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
 });
 
 describe("lagerZugriff: Reihenfolge der Prüfungen", () => {
@@ -141,21 +154,15 @@ describe("lagerZugriff: Reihenfolge der Prüfungen", () => {
     expect((await rufe("leitung", "GET", pfad("aktiv", "lesen"))).status).toBe(
       200,
     );
-    expect((await rufe("lesen", "GET", pfad("aktiv", "lesen"))).status).toBe(
-      200,
-    );
-    // Team liest nicht alle Aufgaben
-    expect((await rufe("team", "GET", pfad("aktiv", "lesen"))).status).toBe(
-      403,
-    );
-    expect((await rufe("team", "GET", pfad("aktiv", "offen"))).status).toBe(
-      200,
-    );
+    // Ohne das Recht: 403, die Mitgliedschaft allein genügt für Routen ohne Recht
     expect(
-      (await rufe("lesen", "POST", pfad("aktiv", "schreiben"))).status,
+      (await rufe("leitung", "GET", pfad("entzogen", "lesen"))).status,
     ).toBe(403);
     expect(
-      (await rufe("team", "POST", pfad("aktiv", "schreiben"))).status,
+      (await rufe("leitung", "GET", pfad("entzogen", "offen"))).status,
+    ).toBe(200);
+    expect(
+      (await rufe("leitung", "POST", pfad("entzogen", "schreiben"))).status,
     ).toBe(403);
     expect(
       (await rufe("leitung", "POST", pfad("aktiv", "schreiben"))).status,
@@ -200,12 +207,9 @@ describe("lagerZugriff: Reihenfolge der Prüfungen", () => {
         wer,
       ).toBe(204);
     }
-    for (const wer of ["leitung", "team", "lesen"]) {
-      expect(
-        (await rufe(wer, "POST", `/${lagerOf.aktiv}/mitFaktor`)).status,
-        wer,
-      ).toBe(403);
-    }
+    expect(
+      (await rufe("leitung", "POST", `/${lagerOf.aktiv}/mitFaktor`)).status,
+    ).toBe(403);
     expect(
       (await rufe("ohne", "POST", `/${lagerOf.aktiv}/mitFaktor`)).status,
     ).toBe(404);
@@ -235,10 +239,10 @@ describe("lagerZugriff: Reihenfolge der Prüfungen", () => {
       mitglied: false,
     });
     // Eine schwächere Zeile ändert daran nichts
-    const mit = await rufe("adminAlsLesen", "GET", `/${lagerOf.aktiv}/lesen`);
+    const mit = await rufe("adminAlsLeitung", "GET", `/${lagerOf.aktiv}/lesen`);
     expect(await mit.json()).toEqual({ rolle: "lagerleitung", mitglied: true });
     expect(
-      (await rufe("adminAlsLesen", "POST", `/${lagerOf.aktiv}/schreiben`))
+      (await rufe("adminAlsLeitung", "POST", `/${lagerOf.aktiv}/schreiben`))
         .status,
     ).toBe(204);
   });
@@ -263,7 +267,7 @@ describe("lagerZugriff: Reihenfolge der Prüfungen", () => {
       ).toBe(409);
       // Das fehlende Recht kommt zuerst: Wer nicht schreiben dürfte, erfährt nichts über den Zustand
       expect(
-        (await rufe("lesen", "POST", `/${lagerOf[l]}/schreiben`)).status,
+        (await rufe("leitung", "POST", `/${lagerOf[l]}/schreiben`)).status,
         l,
       ).toBe(403);
       // Die Ausnahme der Route
@@ -275,20 +279,20 @@ describe("lagerZugriff: Reihenfolge der Prüfungen", () => {
   });
 
   test("die Rolle gilt ab der nächsten Anfrage, nie aus einem Zwischenspeicher", async () => {
-    const pfad = `/${lagerOf.aktiv}/schreiben`;
+    const pfad = `/${lagerOf.entzogen}/schreiben`;
     const bedingung = and(
-      eq(schema.lagerMitglied.lagerId, lagerOf.aktiv),
-      eq(schema.lagerMitglied.personId, personen.team.id),
+      eq(schema.lagerMitglied.lagerId, lagerOf.entzogen),
+      eq(schema.lagerMitglied.personId, personen.leitung.id),
     );
     const rolleSetzen = (rolle: LagerRolle) =>
       db.update(schema.lagerMitglied).set({ rolle }).where(bedingung);
-    expect((await rufe("team", "POST", pfad)).status).toBe(403);
+    expect((await rufe("leitung", "POST", pfad)).status).toBe(403);
+    await rolleSetzen("lagerleitung");
+    expect((await rufe("leitung", "POST", pfad)).status).toBe(204);
     await rolleSetzen("leitung");
-    expect((await rufe("team", "POST", pfad)).status).toBe(204);
-    await rolleSetzen("lesen");
-    expect((await rufe("team", "POST", pfad)).status).toBe(403);
+    expect((await rufe("leitung", "POST", pfad)).status).toBe(403);
     await db.delete(schema.lagerMitglied).where(bedingung);
-    expect((await rufe("team", "POST", pfad)).status).toBe(404);
+    expect((await rufe("leitung", "POST", pfad)).status).toBe(404);
   });
 });
 
@@ -310,8 +314,7 @@ describe("ladeLagerZugriff und darf", () => {
   });
 
   test("darf folgt der Standardmatrix und verbietet Unbekanntes", () => {
-    expect(darf({ rolle: "team" }, "eingang.senden")).toBe(true);
-    expect(darf({ rolle: "lesen" }, "eingang.senden")).toBe(false);
+    expect(darf({ rolle: "leitung" }, "eingang.senden")).toBe(true);
     expect(darf({ rolle: "leitung" }, "adressbuch.lesen")).toBe(false);
     expect(darf({ rolle: "lagerleitung" }, "adressbuch.lesen")).toBe(true);
     expect(darf({ rolle: "lagerleitung" }, "gibt.es.nicht" as LagerRecht)).toBe(

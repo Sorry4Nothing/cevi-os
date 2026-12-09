@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L2c (#380): Erwähnungen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Liste, «erledigt»: kein eigenes Recht, jedes Mitglied betrifft nur die eigenen Zeilen; Nicht-Mitglied und fremde Abteilung 404. Abgleich: das Recht, den Inhalt zu schreiben (hier eine Aufgabe: aufgaben.bearbeiten, Standard Lagerleitung, Abteilungsleitung, Leitung; Team und Lesen 403 vor dem Schreibschutz). Als Aufgabe: aufgaben.bearbeiten oder aufgaben.eigene (Standard auch Team; Lesen 403). «erledigt» und «Als Aufgabe» zeigen hier auf eine Erwähnung, die der Persona nicht gehört: 404 für jede; den Erfolg zeigt erwaehnungen.test.ts.
+// Liste, «erledigt»: kein eigenes Recht, jedes Mitglied betrifft nur die eigenen Zeilen; Nicht-Mitglied und fremde Abteilung 404. Abgleich: das Recht, den Inhalt zu schreiben (hier eine Aufgabe: aufgaben.bearbeiten, Standard Lagerleitung, Abteilungsleitung, Leitung). Als Aufgabe: aufgaben.bearbeiten oder aufgaben.eigene. «erledigt» und «Als Aufgabe» zeigen hier auf eine Erwähnung, die der Persona nicht gehört: 404 für jede; den Erfolg zeigt erwaehnungen.test.ts.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -54,8 +52,6 @@ export const ZEILEN: LagerMatrix = {
           abteilungsleitung: 200,
           lagerleitung: 200,
           leitung: 200,
-          team: 403,
-          lesen: 403,
         },
         200,
       ),
@@ -65,8 +61,6 @@ export const ZEILEN: LagerMatrix = {
           abteilungsleitung: 409,
           lagerleitung: 409,
           leitung: 409,
-          team: 403,
-          lesen: 403,
         },
         409,
       ),
@@ -83,16 +77,16 @@ export const ZEILEN: LagerMatrix = {
   "POST /api/v1/lager/:id/erwaehnungen/:erwaehnungId/als-aufgabe": {
     url: (w, z) => `${lagerPfad(w, z)}/erwaehnungen/${KEINE}/als-aufgabe`,
     erwartet: {
-      aktiv: status({ ...nichtMitglied, lesen: 403 }, 404),
-      abgeschlossen: status({ ...nichtMitglied, lesen: 403 }, 409),
+      aktiv: status({ ...nichtMitglied }, 404),
+      abgeschlossen: status({ ...nichtMitglied }, 409),
     },
   },
   // Zurücknehmen (#521): Recht wie beim Anlegen, eine fremde Erwähnung ist 404; den Erfolg zeigt erwaehnungen.test.ts
   "DELETE /api/v1/lager/:id/erwaehnungen/:erwaehnungId/als-aufgabe": {
     url: (w, z) => `${lagerPfad(w, z)}/erwaehnungen/${KEINE}/als-aufgabe`,
     erwartet: {
-      aktiv: status({ ...nichtMitglied, lesen: 403 }, 404),
-      abgeschlossen: status({ ...nichtMitglied, lesen: 403 }, 409),
+      aktiv: status({ ...nichtMitglied }, 404),
+      abgeschlossen: status({ ...nichtMitglied }, 409),
     },
   },
 };

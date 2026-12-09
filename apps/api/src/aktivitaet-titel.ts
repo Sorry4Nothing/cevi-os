@@ -240,12 +240,6 @@ export const AKTIVITAET_KATALOG: Record<string, AktivitaetKatalogEintrag> = {
     aktion: "zurückgenommen",
     gruppe: "geloescht",
   },
-  "DELETE /api/v1/lager/:p/einkauf/:p": {
-    titel: "Artikel von der Einkaufsliste nehmen",
-    objekt: "Artikel der Einkaufsliste",
-    aktion: "entfernt",
-    gruppe: "geloescht",
-  },
   "DELETE /api/v1/lager/:p/erwaehnungen/:p/als-aufgabe": {
     titel: "«Als Aufgabe» zurücknehmen",
     objekt: "Aufgabe aus Erwähnung",
@@ -615,12 +609,6 @@ export const AKTIVITAET_KATALOG: Record<string, AktivitaetKatalogEintrag> = {
     titel: "Eine Meldung beantworten, ihren Status setzen oder sie zuordnen",
     objekt: "Meldung an die Lagerleitung",
     aktion: "bearbeitet",
-    gruppe: "geaendert",
-  },
-  "PATCH /api/v1/lager/:p/einkauf/:p": {
-    titel: "Artikel ändern oder abhaken",
-    objekt: "Artikel der Einkaufsliste",
-    aktion: "geändert",
     gruppe: "geaendert",
   },
   "PATCH /api/v1/lager/:p/erwaehnungen/:p": {
@@ -1267,12 +1255,6 @@ export const AKTIVITAET_KATALOG: Record<string, AktivitaetKatalogEintrag> = {
     aktion: "gelesen",
     gruppe: "status",
     nicht: "pruefung",
-  },
-  "POST /api/v1/lager/:p/einkauf": {
-    titel: "Artikel auf die Einkaufsliste setzen",
-    objekt: "Artikel der Einkaufsliste",
-    aktion: "angelegt",
-    gruppe: "angelegt",
   },
   "POST /api/v1/lager/:p/erwaehnungen/:p/als-aufgabe": {
     titel: "Aus einer Erwähnung eine Aufgabe machen",

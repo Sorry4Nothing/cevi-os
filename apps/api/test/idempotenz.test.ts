@@ -203,7 +203,6 @@ describe("Verdrahtung an allen Routen", () => {
       "gruppen",
       "schichtplan/dienste",
       "diensttausch",
-      "einkauf",
       "packliste/punkte",
       "packliste/eigene",
       "adressbuch",

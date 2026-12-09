@@ -42,7 +42,9 @@ beforeEach(() => {
 });
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 
 beforeAll(async () => {
   welt = await erstelleWelt(db, auth);
@@ -51,7 +53,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
 });
 
 // Antworten prüft der Test Feld für Feld
@@ -75,7 +79,7 @@ async function anfrage(
 }
 const L = (id: string) => `/api/v1/lager/${id}`;
 
-// Ein frisches Lager mit den vier Lager-Rollen; Leitung hat ein Bild, Team und Lagerleitung nicht
+// Ein frisches Lager mit beiden Lager-Rollen; Leitung hat ein Bild, die anderen Mitglieder nicht
 async function neuesLager() {
   const [zeile] = await db
     .insert(schema.lager)
@@ -91,8 +95,8 @@ async function neuesLager() {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -119,7 +123,7 @@ beforeAll(async () => {
 describe("Mitglieder, Aufgaben, Ressorts", () => {
   test("Mitglieder: Pfad mit Bild, null ohne", async () => {
     const id = await neuesLager();
-    const a = await anfrage(konten.lesen, "GET", `${L(id)}/mitglieder`);
+    const a = await anfrage(konten.zweite, "GET", `${L(id)}/mitglieder`);
     expect(a.status).toBe(200);
     const je = new Map(
       a.body.mitglieder.map((m: { personId: string; bildUrl: unknown }) => [
@@ -128,7 +132,7 @@ describe("Mitglieder, Aufgaben, Ressorts", () => {
       ]),
     );
     expect(je.get(konten.leitung.id!)).toEqual(bildDe(konten.leitung.id));
-    expect(je.get(konten.team.id!)).toBeNull();
+    expect(je.get(konten.mitglied.id!)).toBeNull();
     expect(je.get(konten.lagerleitung.id!)).toBeNull();
   });
 
@@ -141,7 +145,7 @@ describe("Mitglieder, Aufgaben, Ressorts", () => {
       {
         titel: "Zelte",
         verantwortlichPersonId: konten.leitung.id,
-        unterstuetzungPersonIds: [konten.team.id],
+        unterstuetzungPersonIds: [konten.mitglied.id],
       },
     );
     expect(neu.status).toBe(201);
@@ -162,11 +166,11 @@ describe("Mitglieder, Aufgaben, Ressorts", () => {
         kuerzel: "KÜ",
         name: "Küche",
         leitungPersonId: konten.leitung.id,
-        stvPersonId: konten.team.id,
+        stvPersonId: konten.mitglied.id,
       },
     );
     expect(neu.status).toBe(201);
-    const a = await anfrage(konten.lesen, "GET", `${L(id)}/ressorts`);
+    const a = await anfrage(konten.zweite, "GET", `${L(id)}/ressorts`);
     const r = a.body.ressorts[0];
     expect(r.leitung.bildUrl).toEqual(bildDe(konten.leitung.id));
     expect(r.stv.bildUrl).toBeNull();
@@ -190,7 +194,7 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       },
     );
     expect(al.status).toBe(201);
-    const a = await anfrage(konten.team, "GET", `${L(id)}/pinnwand`);
+    const a = await anfrage(konten.mitglied, "GET", `${L(id)}/pinnwand`);
     const je = Object.fromEntries(
       a.body.beitraege.map(
         (b: { titel: string; von: { bildUrl: string | null } }) => [
@@ -231,7 +235,7 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       .returning({ id: schema.teilnehmer.id });
     for (const wer of [
       { teilnehmerId: kind!.id },
-      { personId: konten.team.id },
+      { personId: konten.mitglied.id },
     ]) {
       const m = await anfrage(
         konten.lagerleitung,
@@ -241,15 +245,15 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       );
       expect(m.status).toBe(201);
     }
-    const a = await anfrage(konten.lesen, "GET", `${L(id)}/fahrten`);
+    const a = await anfrage(konten.zweite, "GET", `${L(id)}/fahrten`);
     const f = a.body.fahrten[0];
     expect(f.fahrer.bildUrl).toEqual(bildDe(konten.leitung.id));
     expect(f.mitfahrer).toHaveLength(2);
     for (const m of f.mitfahrer) expect(m.bildUrl).toBeNull();
 
-    // Ohne Fahrt (Rückfahrt: niemand fährt): Personen mit Bild, Team ohne, Teilnehmende null
+    // Ohne Fahrt (Rückfahrt: niemand fährt): Personen mit Bild, die anderen ohne, Teilnehmende null
     const o = await anfrage(
-      konten.lesen,
+      konten.zweite,
       "GET",
       `${L(id)}/fahrten/ohne?richtung=rueck`,
     );
@@ -291,12 +295,12 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       {
         gruppeId: g.body.id,
         teilnehmerIds: [kind!.id],
-        personIds: [konten.leitung.id, konten.team.id],
+        personIds: [konten.leitung.id, konten.mitglied.id],
         rolle: "leitung",
       },
     );
     expect(z.status).toBe(200);
-    const a = await anfrage(konten.lesen, "GET", `${L(id)}/gruppen`);
+    const a = await anfrage(konten.zweite, "GET", `${L(id)}/gruppen`);
     const gruppe = a.body.gruppen[0];
     const je = new Map(
       gruppe.personen.map((p: { personId: string; bildUrl: unknown }) => [
@@ -305,7 +309,7 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       ]),
     );
     expect(je.get(konten.leitung.id!)).toEqual(bildDe(konten.leitung.id));
-    expect(je.get(konten.team.id!)).toBeNull();
+    expect(je.get(konten.mitglied.id!)).toBeNull();
     expect(gruppe.teilnehmer).toHaveLength(1);
     expect(gruppe.teilnehmer[0]).not.toHaveProperty("bildUrl");
   });
@@ -348,17 +352,17 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
     };
     await db.insert(schema.schicht).values([
       { ...basis, personId: konten.leitung.id! },
-      { ...basis, personId: konten.team.id! },
+      { ...basis, personId: konten.mitglied.id! },
       { ...basis, teilnehmerId: kind!.id },
     ]);
-    const a = await anfrage(konten.lesen, "GET", `${L(id)}/schichtplan`);
+    const a = await anfrage(konten.zweite, "GET", `${L(id)}/schichtplan`);
     expect(a.status).toBe(200);
     const mit = (personId: string) =>
       a.body.schichten.find(
         (s: { personId: string }) => s.personId === personId,
       );
     expect(mit(konten.leitung.id!).bildUrl).toEqual(bildDe(konten.leitung.id));
-    expect(mit(konten.team.id!).bildUrl).toBeNull();
+    expect(mit(konten.mitglied.id!).bildUrl).toBeNull();
     const k = a.body.schichten.find(
       (s: { teilnehmerId: string | null }) => s.teilnehmerId,
     );
@@ -402,7 +406,7 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       {
         eintraege: [
           { ...feld, personId: konten.leitung.id },
-          { ...feld, personId: konten.team.id },
+          { ...feld, personId: konten.mitglied.id },
           { ...feld, teilnehmerId: kind!.id },
         ],
       },
@@ -432,7 +436,7 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       .update(schema.pinnwandBeitrag)
       .set({ erstelltVon: konten.leitung.id! })
       .where(eq(schema.pinnwandBeitrag.id, neu.body.id));
-    const vorher = await anfrage(konten.lesen, "GET", `${L(id)}/pinnwand`);
+    const vorher = await anfrage(konten.zweite, "GET", `${L(id)}/pinnwand`);
     expect(vorher.body.beitraege[0].von.bildUrl).toEqual(
       bildDe(konten.leitung.id),
     );
@@ -441,7 +445,7 @@ describe("Pinnwand, Fahrten, Gruppen, Schichtplan", () => {
       .set({ deaktiviertAm: new Date() })
       .where(eq(schema.user.id, konten.leitung.id!));
     try {
-      const nachher = await anfrage(konten.lesen, "GET", `${L(id)}/pinnwand`);
+      const nachher = await anfrage(konten.zweite, "GET", `${L(id)}/pinnwand`);
       expect(nachher.body.beitraege[0].von.bildUrl).toBeNull();
     } finally {
       await db
@@ -460,7 +464,7 @@ describe("GET /api/v1/personen/{id}/bild: der Weg «gemeinsames Lager»", () => 
 
   test("Mitglieder desselben Lagers sehen das Bild, andere nicht", async () => {
     await neuesLager();
-    for (const p of ["lagerleitung", "team", "lesen"] as const) {
+    for (const p of ["lagerleitung", "mitglied", "zweite"] as const) {
       expect([p, (await bild(konten[p], konten.leitung.id!)).status]).toEqual([
         p,
         200,
@@ -491,7 +495,7 @@ describe("GET /api/v1/personen/{id}/bild: der Weg «gemeinsames Lager»", () => 
     await db.insert(schema.lagerMitglied).values({
       lagerId: zeile!.id,
       personId: konten.ohneMitgliedschaft.id!,
-      rolle: "team",
+      rolle: "leitung",
     });
     // Nur das zweite Lager gemeinsam: die Leitung ist dort kein Mitglied
     expect(

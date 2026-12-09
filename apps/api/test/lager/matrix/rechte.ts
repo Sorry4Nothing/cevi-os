@@ -8,8 +8,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -20,7 +18,7 @@ const gleich = (e: Record<LagerPersona, number>) => ({
   abgeschlossen: e,
 });
 
-// Lager-Route: Lagerleitung und Abteilungsleitung kommen durch, Leitung, Team und Lesen bekommen 403 (vor dem Schreibschutz), Nicht-Mitglieder und die fremde Abteilung 404
+// Lager-Route: Lagerleitung und Abteilungsleitung kommen durch, die Leitung bekommt 403 (vor dem Schreibschutz), Nicht-Mitglieder und die fremde Abteilung 404
 const leitung = (erfolg: number) =>
   status(
     {
@@ -36,7 +34,7 @@ const admin = (erfolg: number) =>
   status({ abteilungsleitung: erfolg, fremdeAbteilung: 404 }, 403);
 
 const body = () => ({
-  rechte: [{ rolle: "team", recht: "wetter.lesen", erlaubt: true }],
+  rechte: [{ rolle: "leitung", recht: "wetter.lesen", erlaubt: true }],
 });
 
 export const ZEILEN: LagerMatrix = {

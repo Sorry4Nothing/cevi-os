@@ -71,8 +71,6 @@ async function mitglieder(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -196,23 +194,21 @@ async function dateiUeberRoute(id: string) {
   expect(a.status).toBe(201);
   return a.body.id as string;
 }
-// Das Team bekommt das Leserecht eingestellt: Die Regel «nie Protokolle der Lagerleitung» gilt trotzdem
-async function teamDarfLesen(id: string) {
-  await db.insert(schema.lagerRolleRecht).values({
-    lagerId: id,
-    rolle: "team",
-    recht: "protokolle.lesen",
-    erlaubt: true,
-  });
-}
+const entziehe = (id: string, ...rechte: string[]) =>
+  db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
 
 describe("Rechte je Lager-Persona", () => {
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -221,8 +217,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -299,6 +293,32 @@ describe("Rechte je Lager-Persona", () => {
         )
       ).status,
     ).toBe(schreiben(204)[p]);
+  });
+
+  test("ohne protokolle.bearbeiten liest die Leitung nur, ohne protokolle.lesen gar nichts", async () => {
+    const id = await legeLager(welt.testabteilungId);
+    await mitglieder(id);
+    const p = await neu({}, id);
+    await entziehe(id, "protokolle.bearbeiten");
+    const k = konten.leitung;
+    for (const [methode, pfad, body] of [
+      ["POST", "protokolle", {}],
+      ["PATCH", `protokolle/${p.id}`, { version: 1, titel: "Y" }],
+      ["DELETE", `protokolle/${p.id}?version=1`, undefined],
+      ["POST", "beschluesse", { text: "Y" }],
+    ] as const) {
+      expect(
+        (await anfrage(k, methode, `${L(id)}/${pfad}`, body)).status,
+        `${methode} ${pfad}`,
+      ).toBe(403);
+    }
+    expect((await anfrage(k, "GET", `${L(id)}/protokolle`)).status).toBe(200);
+    await entziehe(id, "protokolle.lesen");
+    for (const pfad of ["protokolle", `protokolle/${p.id}`, "beschluesse"]) {
+      expect((await anfrage(k, "GET", `${L(id)}/${pfad}`)).status, pfad).toBe(
+        403,
+      );
+    }
   });
 
   test("ein abgeschlossenes Lager ist schreibgeschützt, Lesen geht", async () => {
@@ -639,11 +659,11 @@ describe("Höck und Zeiger hoeck.protokollId", () => {
   });
 });
 
-describe("Protokolle der Lagerleitung sieht das Team nie", () => {
-  test("auch mit eingestelltem Leserecht: Liste, Einzelabruf, Beschlüsse, Feed und Datei blenden sie aus", async () => {
+describe("Protokolle der Lagerleitung sieht nie, wer nicht alle Höcks liest", () => {
+  test("trotz protokolle.lesen: Liste, Einzelabruf, Beschlüsse, Feed und Datei blenden sie aus", async () => {
     const id = await legeLager(welt.testabteilungId);
     await mitglieder(id);
-    await teamDarfLesen(id);
+    await entziehe(id, "hoecks.lesen_alle", "hoecks.bearbeiten");
     const intern = await hoeck("lagerleitung", id);
     const offen = await hoeck("team", id);
     const pIntern = await neu(
@@ -675,7 +695,7 @@ describe("Protokolle der Lagerleitung sieht das Team nie", () => {
       await neuerBeschluss({ hoeckId: intern.id, text: "geheim 2" }, id)
     ).body as B;
 
-    const team = konten.team;
+    const team = konten.leitung;
     const liste = await anfrage(team, "GET", `${L(id)}/protokolle`);
     expect((liste.body.protokolle as P[]).map((p) => p.titel).sort()).toEqual([
       "offen",
@@ -717,7 +737,7 @@ describe("Protokolle der Lagerleitung sieht das Team nie", () => {
       (await anfrage(leiter(), "GET", `${L(id)}/beschluesse`)).body.beschluesse,
     ).toHaveLength(3);
 
-    // Änderungsfeed: das Team bekommt weder Protokoll noch Beschluss der Lagerleitung noch deren Datei
+    // Änderungsfeed: die Leitung bekommt weder Protokoll noch Beschluss der Lagerleitung noch deren Datei
     const feed = (await anfrage(team, "GET", `${L(id)}/aenderungen?seit=0`))
       .body.eintraege as { objekttyp: string; id: string }[];
     const ids = feed.map((e) => e.id);
@@ -733,7 +753,7 @@ describe("Protokolle der Lagerleitung sieht das Team nie", () => {
       expect(ids).not.toContain(verborgen);
     }
     expect(ids).toContain(pOffen.dateiId);
-    // Die Datei des Protokolls der Lagerleitung gibt es für das Team nicht (404)
+    // Die Datei des Protokolls der Lagerleitung gibt es für sie nicht (404)
     expect(
       (await anfrage(team, "GET", `${L(id)}/dateien/${pIntern.dateiId}`))
         .status,
@@ -748,33 +768,14 @@ describe("Protokolle der Lagerleitung sieht das Team nie", () => {
     await mitglieder(id);
     const intern = await hoeck("lagerleitung", id);
     const p = await neu({ art: "sitzung", hoeckId: intern.id }, id);
-    await db.insert(schema.lagerRolleRecht).values([
-      {
-        lagerId: id,
-        rolle: "lesen",
-        recht: "hoecks.lesen_alle",
-        erlaubt: false,
-      },
-      {
-        lagerId: id,
-        rolle: "leitung",
-        recht: "hoecks.lesen_alle",
-        erlaubt: false,
-      },
-      {
-        lagerId: id,
-        rolle: "leitung",
-        recht: "hoecks.bearbeiten",
-        erlaubt: false,
-      },
-    ]);
-    // Die Rolle «lesen» hat protokolle.lesen, aber keinen Höck mehr: Das Protokoll der Lagerleitung gibt es für sie nicht
+    await entziehe(id, "hoecks.lesen_alle", "hoecks.bearbeiten");
+    // Die Leitung hat protokolle.lesen, aber keinen Höck mehr: Das Protokoll der Lagerleitung gibt es für sie nicht
     expect(
-      (await anfrage(konten.lesen, "GET", `${L(id)}/protokolle/${p.id}`))
+      (await anfrage(konten.leitung, "GET", `${L(id)}/protokolle/${p.id}`))
         .status,
     ).toBe(404);
     expect(
-      (await anfrage(konten.lesen, "GET", `${L(id)}/protokolle`)).body
+      (await anfrage(konten.leitung, "GET", `${L(id)}/protokolle`)).body
         .protokolle,
     ).toEqual([]);
     // Wer schreiben darf, aber den Höck nicht sieht, kann nichts an ihn hängen
@@ -929,14 +930,18 @@ describe("Beschlüsse", () => {
 describe("Datei im Verweisregister", () => {
   test("die Datei eines Protokolls sieht, wer das Protokoll sieht; der Fremdschlüssel hält sie fest", async () => {
     const p = await neu();
-    expect(
-      (await anfrage(konten.lesen, "GET", `${L()}/dateien/${p.dateiId}`))
-        .status,
-    ).toBe(200);
-    // Das Team hat protokolle.lesen nicht: Die Datei gibt es für es nicht
-    expect(
-      (await anfrage(konten.team, "GET", `${L()}/dateien/${p.dateiId}`)).status,
-    ).toBe(404);
+    const datei = () =>
+      anfrage(konten.leitung, "GET", `${L()}/dateien/${p.dateiId}`);
+    expect((await datei()).status).toBe(200);
+    // Ohne protokolle.lesen gibt es die Datei nicht
+    await entziehe(lagerId, "protokolle.lesen");
+    try {
+      expect((await datei()).status).toBe(404);
+    } finally {
+      await db
+        .delete(schema.lagerRolleRecht)
+        .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+    }
     await expect(
       db.delete(schema.lagerDatei).where(eq(schema.lagerDatei.id, p.dateiId)),
     ).rejects.toThrow();

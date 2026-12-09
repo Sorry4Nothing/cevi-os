@@ -1,4 +1,4 @@
-/* Material und Infos im Lager-Arbeitsbereich (#674): Packliste, Einkauf, Notfall, Infos, Tagesseiten, Wetter. Klassen mit dem Vorsatz «lm-»; Farben nur aus den Tokens, Masse in rem, Bewegung nur bei erlaubter Bewegung. */
+/* Material und Infos im Lager-Arbeitsbereich (#674): Packliste, Notfall, Infos, Tagesseiten, Wetter. Klassen mit dem Vorsatz «lm-»; Farben nur aus den Tokens, Masse in rem, Bewegung nur bei erlaubter Bewegung. */
 
 .lm-seite {
   display: flex;
@@ -107,8 +107,7 @@
 }
 
 /* Erledigt: durchgestrichen und leiser; das Kästchen trägt den Zustand ebenfalls */
-.lm-erledigt .wahl label,
-tr.lm-erledigt th label {
+.lm-erledigt .wahl label {
   color: var(--leise);
   text-decoration: line-through;
 }
@@ -151,52 +150,12 @@ tr.lm-erledigt th label {
   cursor: pointer;
 }
 
-/* Tabellen des Einkaufs: feste Spalten, damit alle Abteilungen untereinander gleich laufen */
-.lm-tabelle {
-  table-layout: fixed;
-}
-
-.lm-tabelle th:nth-child(1) {
-  width: 40%;
-}
-
-.lm-tabelle th:nth-child(2) {
-  width: 14%;
-}
-
-.lm-tabelle th:nth-child(3) {
-  width: 18%;
-}
-
-.lm-tabelle th:nth-child(4) {
-  width: 20rem;
-}
-
-.lm-tabelle .lm-zeilenknoepfe {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-}
-
 /* Neue Zeile: Felder nebeneinander, der Knopf am Fuss der Felder */
 .lm-neuzeile {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
   gap: 12px;
   align-items: end;
-}
-
-.lm-neuzeile--einkauf {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-}
-
-.lm-vorschlaege {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.lm-vorschlaege:empty {
-  display: none;
 }
 
 /* Zeilen mit Knöpfen rechts */
@@ -573,7 +532,6 @@ tr.lm-erledigt th label {
 
 @media (max-width: 640px) {
   .lm-neuzeile,
-  .lm-neuzeile--einkauf,
   .lm-linkzeile {
     grid-template-columns: minmax(0, 1fr);
   }

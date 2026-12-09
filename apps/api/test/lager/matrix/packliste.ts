@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5d (#393): Packliste. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Die Rechte (Standard): packliste.lesen Lagerleitung, Abteilungsleitung, Leitung, Team, Lesen; packliste.abhaken Lagerleitung, Abteilungsleitung, Leitung, Team (nicht Lesen); packliste.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
+// Die Rechte (Standard): packliste.lesen Lagerleitung, Abteilungsleitung, Leitung; packliste.abhaken Lagerleitung, Abteilungsleitung, Leitung; packliste.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
 // Die eigene Kopie und die eigenen Punkte gehören einer Person: Die Zeile gehört hier einem Wegwerf-Konto, also treffen PATCH und DELETE auf einen eigenen Punkt für jede Persona mit dem Recht auf eine fremde Zeile (404). Erfolge stehen in lagerinfos.test.ts.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
@@ -17,8 +17,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -46,10 +44,10 @@ const nurBearbeiten = (erfolg: number, abgeschlossen = 409) => ({
     403,
   ),
 });
-// packliste.abhaken: alle ausser Lesen
+// packliste.abhaken: alle Mitglieder
 const abhaken = (erfolg: number) => ({
-  aktiv: status({ ...nichtMitglied, lesen: 403 }, erfolg),
-  abgeschlossen: status({ ...nichtMitglied, lesen: 403 }, 409),
+  aktiv: status({ ...nichtMitglied }, erfolg),
+  abgeschlossen: status({ ...nichtMitglied }, 409),
 });
 
 const pfad = (w: LagerWelt, z: LagerZustand) =>

@@ -324,7 +324,7 @@ function zeichneDetail(bereich, ctx, lager, mitglieder, neuModul) {
           el(
             "p",
             { class: "leise" },
-            "Aushänge als PDF und was Leitung, Team und Lesen in diesem Lager dürfen. Die Lagerleitung darf immer alles.",
+            "Aushänge als PDF und was die Leitung in diesem Lager darf. Die Lagerleitung darf immer alles.",
           ),
           el(
             "div",

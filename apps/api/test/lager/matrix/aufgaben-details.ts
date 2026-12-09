@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1c (#373): Aufgaben-Details. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Standard der Rechte wie bei den Aufgaben (matrix/aufgaben.ts): Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alles; Lesen liest, schreibt nichts (403); Team hat nur aufgaben.eigene: Die Matrix-Aufgabe gehört niemandem, also 404 beim Lesen und beim Abhaken, 403 bei allem anderen. Der Verlauf braucht verlauf.lesen: Das hat das Team nicht (403). Duplikate lesen nur Rollen mit aufgaben.bearbeiten. Im abgeschlossenen Lager antwortet jede Rolle mit dem Recht 409, die anderen bleiben bei 403 (das Recht kommt vor dem Schreibschutz). Nicht-Mitglied und fremde Abteilung 404.
+// Standard der Rechte wie bei den Aufgaben (matrix/aufgaben.ts): Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alles, auch Verlauf und Duplikate. Im abgeschlossenen Lager antwortet Schreiben mit 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -28,35 +26,26 @@ const verwalter = ["abteilungsleitung", "lagerleitung", "leitung"] as const;
 const fuerVerwalter = (erfolg: number) =>
   Object.fromEntries(verwalter.map((p) => [p, erfolg]));
 
-// Wie lesen der Aufgabe: die Aufgabe gehört niemandem, das Team sieht sie nicht
+// Wie lesen der Aufgabe: Jede Rolle sieht sie
 const lesenEinzeln = {
-  aktiv: status({ ...nichtMitglied, team: 404 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 404 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const nurBearbeiter = {
-  aktiv: status({ ...nichtMitglied, team: 403, lesen: 403 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 403, lesen: 403 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const verlauf = {
-  aktiv: status({ ...nichtMitglied, team: 403 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 403 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const schreiben = (erfolg: number) => ({
-  aktiv: status(
-    { ...nichtMitglied, ...fuerVerwalter(erfolg), team: 403, lesen: 403 },
-    403,
-  ),
-  abgeschlossen: status(
-    { ...nichtMitglied, ...fuerVerwalter(409), team: 403, lesen: 403 },
-    403,
-  ),
+  aktiv: status({ ...nichtMitglied, ...fuerVerwalter(erfolg) }, 403),
+  abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),
 });
 // Wie schreiben, aber ein unbekanntes Ziel: Wer schreiben darf, bekommt 404 (der Erfolg steht in aufgaben-details.test.ts)
 const schreibenUnbekannt = {
-  aktiv: status(
-    { ...nichtMitglied, ...fuerVerwalter(404), team: 403, lesen: 403 },
-    403,
-  ),
+  aktiv: status({ ...nichtMitglied, ...fuerVerwalter(404) }, 403),
   abgeschlossen: schreiben(204).abgeschlossen,
 };
 
@@ -131,16 +120,10 @@ export const ZEILEN: LagerMatrix = {
   "PATCH /api/v1/lager/:id/aufgaben/:aufgabeId/checkliste/:checkpunktId": {
     url: neuerCheckpunkt,
     body: () => ({ version: 1, erledigt: true }),
-    // Wie der Status der Aufgabe: Das Team hat das Recht (eigene), die Aufgabe ist aber nicht seine: 404; im abgeschlossenen Lager zuerst 409. Lesen hat weder bearbeiten noch eigene: 403
+    // Wie der Status der Aufgabe: Beide Rollen dürfen; im abgeschlossenen Lager 409
     erwartet: {
-      aktiv: status(
-        { ...nichtMitglied, ...fuerVerwalter(200), team: 404, lesen: 403 },
-        403,
-      ),
-      abgeschlossen: status(
-        { ...nichtMitglied, ...fuerVerwalter(409), team: 409, lesen: 403 },
-        403,
-      ),
+      aktiv: status({ ...nichtMitglied, ...fuerVerwalter(200) }, 403),
+      abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),
     },
   },
   "DELETE /api/v1/lager/:id/aufgaben/:aufgabeId/checkliste/:checkpunktId": {

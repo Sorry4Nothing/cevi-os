@@ -70,9 +70,18 @@ import {
 
 // Modul «Aufgaben» des Lager-Arbeitsbereichs (#670): Tabelle mit Gruppen und Sortierung, Board, «Meine», die Reihenfolge der Leitung zum Ziehen; Filter, Mehrfachauswahl, Schnelleingabe, Vorlagen. Adressen: #lager/lager/<id>/aufgaben und …/aufgaben/<aufgabeId> (Detail). Rechte der Rolle blenden aus, was sie nicht darf; der Server prüft jede Anfrage. Kein Polling: Die Liste lädt beim Öffnen, «Aktualisieren» holt den Stand neu.
 
+// Ein Filter als Wort in der Adresse (#lager/lager/<id>/aufgaben/ueberfaellig, #944), wie der Lager-Check ihn zählt
+export const FILTER_ADRESSE = {
+  ueberfaellig: { status: "offene", frist: "ueberfaellig" },
+  "ohne-verantwortliche": { status: "offene", person: "niemand" },
+};
+
 export function zeige(bereich, ctx, lagerId, lager) {
   const aufgabeId = ctx.pfad[2];
-  if (aufgabeId !== undefined) {
+  const vorgabe = Object.hasOwn(FILTER_ADRESSE, aufgabeId ?? "")
+    ? FILTER_ADRESSE[aufgabeId]
+    : null;
+  if (aufgabeId !== undefined && !vorgabe) {
     if (!ID.test(aufgabeId)) return ctx.lade(nichtGefunden, () => {});
     return import("./lager-aufgaben-detail.js").then((m) =>
       m.zeige(bereich, ctx, lagerId, lager, aufgabeId),
@@ -93,7 +102,7 @@ export function zeige(bereich, ctx, lagerId, lager) {
       ]);
       return { lager: l, rechte, aufgaben, mitglieder, ressorts };
     },
-    (daten, neu) => zeichne(bereich, ctx, lagerId, daten, neu),
+    (daten, neu) => zeichne(bereich, ctx, lagerId, daten, neu, vorgabe),
     { skeleton: () => skeletonAufgaben() },
   );
 }
@@ -119,7 +128,7 @@ const SPALTEN = [
   "Aktionen",
 ];
 
-function zeichne(bereich, ctx, lagerId, daten, neuLaden) {
+function zeichne(bereich, ctx, lagerId, daten, neuLaden, vorgabe) {
   const { rechte } = daten;
   const S = {
     aufgaben: daten.aufgaben,
@@ -136,6 +145,7 @@ function zeichne(bereich, ctx, lagerId, daten, neuLaden) {
       status: "alle",
       frist: "alle",
       gemerkt: "alle",
+      ...vorgabe,
     },
     sort: { schluessel: "frist", richtung: "auf" },
     jetzt: heute(),
@@ -319,18 +329,21 @@ function zeichne(bereich, ctx, lagerId, daten, neuLaden) {
         schluessel: "person",
         label: "Person",
         grundwert: "alle",
+        wert: S.filter.person,
         optionen: optionen.person(),
       },
       {
         schluessel: "status",
         label: "Status",
         grundwert: "alle",
+        wert: S.filter.status,
         optionen: [["alle", "Alle"], ["offene", "Nicht erledigt"], ...STATUS],
       },
       {
         schluessel: "frist",
         label: "Frist",
         grundwert: "alle",
+        wert: S.filter.frist,
         optionen: FRIST_FILTER,
       },
       {

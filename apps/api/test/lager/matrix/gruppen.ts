@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L4d (#387): Programmgruppen, Zuordnen, «nicht dabei» und Mischen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung, Leitung, Team und Lesen. Ändern (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Das Mischen mit uebernehmen=false ist eine Vorschau, hat aber dasselbe Recht und denselben Schreibschutz. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung und Leitung. Ändern (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; im abgeschlossenen Lager 409. Das Mischen mit uebernehmen=false ist eine Vorschau, hat aber dasselbe Recht und denselben Schreibschutz. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,

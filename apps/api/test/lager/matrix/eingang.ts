@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L3c (#383): Eingang. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Senden und eigene Meldungen lesen: eingang.senden (Standard: Lagerleitung, Abteilungsleitung, Leitung, Team); Lesen 403. Alles andere (alle lesen, antworten, zuordnen, löschen): nur Lagerleitung und Abteilungsleitung, die übrigen 403 vor dem Schreibschutz; im abgeschlossenen Lager 409 für Schreibende. Der Rückfragecode gilt auch im abgeschlossenen Lager (auchGeschlossen). Nicht-Mitglied und fremde Abteilung 404.
+// Senden und eigene Meldungen lesen: eingang.senden (Standard: Lagerleitung, Abteilungsleitung, Leitung). Alles andere (alle lesen, antworten, zuordnen, löschen): nur Lagerleitung und Abteilungsleitung, die übrigen 403 vor dem Schreibschutz; im abgeschlossenen Lager 409 für Schreibende. Der Rückfragecode gilt auch im abgeschlossenen Lager (auchGeschlossen). Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -31,8 +29,6 @@ const sendende = (erfolg: number) => ({
   abteilungsleitung: erfolg,
   lagerleitung: erfolg,
   leitung: erfolg,
-  team: erfolg,
-  lesen: 403,
 });
 // Nur die Lagerleitung (und die Abteilungsleitung)
 const nurLagerleitung = (erfolg: number) => ({
@@ -40,8 +36,6 @@ const nurLagerleitung = (erfolg: number) => ({
   abteilungsleitung: erfolg,
   lagerleitung: erfolg,
   leitung: 403,
-  team: 403,
-  lesen: 403,
 });
 
 const sendenLesend = (erfolg: number) => ({

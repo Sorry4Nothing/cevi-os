@@ -169,8 +169,8 @@ const bindungAnsicht = (d: typeof pinnwandDatei.$inferSelect) => ({
 const einmalig = (l: unknown[]) => new Set(l).size === l.length;
 const empfaengerSchema = z.strictObject({
   rollen: z
-    .array(z.enum(["leitung", "team", "lesen"]))
-    .max(3)
+    .array(z.enum(["leitung"]))
+    .max(1)
     .refine(einmalig),
   personen: z.array(z.uuid()).max(100).refine(einmalig),
   // Ressorts und Gruppen des Lagers als Empfänger (#520); ohne Angabe keine
@@ -445,7 +445,7 @@ async function gemeinteMitglieder(
       e.personen.includes(m.id) ||
       ausZielen.has(m.id),
   );
-  // Die Rechte je Rolle einmal (höchstens drei Abfragen)
+  // Die Rechte je Rolle einmal (höchstens eine Abfrage)
   const erlaubt = new Map<string, boolean>();
   for (const rolle of new Set(passend.map((m) => m.rolle))) {
     const rechte =

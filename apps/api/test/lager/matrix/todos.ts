@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1f (#376): private To-dos. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Jede Rolle im Lager führt eigene To-dos, auch «lesen»: ein Recht gibt es nicht, nur die Mitgliedschaft (Nicht-Mitglied und fremde Abteilung 404). Im abgeschlossenen Lager gilt der Schreibschutz (409) für jede Methode ausser GET.
+// Jede Rolle im Lager führt eigene To-dos: ein Recht gibt es nicht, nur die Mitgliedschaft (Nicht-Mitglied und fremde Abteilung 404). Im abgeschlossenen Lager gilt der Schreibschutz (409) für jede Methode ausser GET.
 // Das Ziel von PATCH und DELETE gehört hier einem Wegwerf-Konto, also trifft jede Persona auf eine fremde Zeile (404): auch die Lagerleitung und die Abteilungsleitung lesen und ändern keine fremden To-dos. Erfolge stehen in todos.test.ts.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
@@ -17,8 +17,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
