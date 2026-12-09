@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql as sqlTag } from "drizzle-orm";
+import { and, eq, sql as sqlTag } from "drizzle-orm";
 import { pgSchema, uuid } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 import {
@@ -107,8 +107,6 @@ beforeAll(async () => {
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
       ["leitung", "leitung"],
-      ["team", "team"],
-      ["lesen", "lesen"],
     ] as const) {
       await db.insert(schema.lagerMitglied).values({
         lagerId: id,
@@ -198,13 +196,11 @@ const titel = async (konto: PersonaKonto, abfrage = "") =>
 const marke = () => `T${randomUUID().slice(0, 8)}`;
 
 describe("Rechte je Lager-Persona", () => {
-  // Lesen: alle ausser Nicht-Mitgliedern (Team über team_lesen). Schreiben: Lagerleitung, Abteilungsleitung, Leitung
+  // Lesen: alle ausser Nicht-Mitgliedern. Schreiben: Lagerleitung, Abteilungsleitung, Leitung
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -213,8 +209,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -315,8 +309,7 @@ describe("Rechte je Lager-Persona", () => {
     const lager = await legeLager(welt.testabteilungId);
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
-      ["team", "team"],
-      ["lesen", "lesen"],
+      ["leitung", "leitung"],
     ] as const) {
       await db
         .insert(schema.lagerMitglied)
@@ -332,51 +325,75 @@ describe("Rechte je Lager-Persona", () => {
       dateiId: await datei({}, lager),
     });
     expect(frei.status).toBe(201);
-    // Lesen: nur die freigegebenen (das Recht lesen_alle nehmen wir ihm)
+    // Ohne lesen_alle: nur die freigegebenen
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: lager,
-      rolle: "lesen",
+      rolle: "leitung",
       recht: "dokumente.lesen_alle",
       erlaubt: false,
     });
     expect(
-      (await liste(konten.lesen, "", lager)).dokumente.map((d) => d.titel),
+      (await liste(konten.leitung, "", lager)).dokumente.map((d) => d.titel),
     ).toEqual(["frei"]);
     expect(
       (
         await anfrage(
-          konten.lesen,
+          konten.leitung,
           "GET",
           `${L(lager)}/dokumente/${zu.body.id}`,
         )
       ).status,
     ).toBe(404);
-    // Team: ohne team_lesen 403
+    // Auch ohne team_lesen: 403
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: lager,
-      rolle: "team",
+      rolle: "leitung",
       recht: "dokumente.team_lesen",
       erlaubt: false,
     });
     expect(
-      (await anfrage(konten.team, "GET", `${L(lager)}/dokumente`)).status,
+      (await anfrage(konten.leitung, "GET", `${L(lager)}/dokumente`)).status,
     ).toBe(403);
-    // Team mit lesen_alle sieht alle
-    await db.insert(schema.lagerRolleRecht).values({
-      lagerId: lager,
-      rolle: "team",
-      recht: "dokumente.lesen_alle",
-      erlaubt: true,
-    });
+    // Nur lesen_alle genügt für alle
+    await db
+      .update(schema.lagerRolleRecht)
+      .set({ erlaubt: true })
+      .where(
+        and(
+          eq(schema.lagerRolleRecht.lagerId, lager),
+          eq(schema.lagerRolleRecht.recht, "dokumente.lesen_alle"),
+        ),
+      );
     expect(
-      (await liste(konten.team, "", lager)).dokumente
+      (await liste(konten.leitung, "", lager)).dokumente
         .map((d) => d.titel)
         .sort(),
     ).toEqual(["frei", "zu"]);
   });
 });
 
-describe("Team sieht nur freigegebene Dokumente", () => {
+// Im gemeinsamen Lager für die Dauer eines Blocks: Die Leitung hat nur dokumente.team_lesen, weder lesen_alle noch bearbeiten
+function leitungNurFreigegebene() {
+  beforeAll(async () => {
+    await db.insert(schema.lagerRolleRecht).values(
+      ["dokumente.lesen_alle", "dokumente.bearbeiten"].map((recht) => ({
+        lagerId,
+        rolle: "leitung" as const,
+        recht,
+        erlaubt: false,
+      })),
+    );
+  });
+  afterAll(async () => {
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+  });
+}
+
+describe("Ohne lesen_alle nur freigegebene Dokumente", () => {
+  leitungNurFreigegebene();
+
   test("Liste, Einzelabruf, Suche und Filter blenden andere aus", async () => {
     const m = marke();
     const frei = await neu({
@@ -390,54 +407,56 @@ describe("Team sieht nur freigegebene Dokumente", () => {
       `?stichwort=packen&q=${m}`,
       `?typ=pdf&q=${m}`,
     ]) {
-      expect(await titel(konten.team, abfrage)).toEqual([`${m} frei`]);
+      expect(await titel(konten.leitung, abfrage)).toEqual([`${m} frei`]);
       expect((await titel(konten.lagerleitung, abfrage)).sort()).toEqual([
         `${m} frei`,
         `${m} intern`,
       ]);
     }
     expect(
-      (await anfrage(konten.team, "GET", `${L()}/dokumente/${frei.id}`)).status,
+      (await anfrage(konten.leitung, "GET", `${L()}/dokumente/${frei.id}`))
+        .status,
     ).toBe(200);
-    // Ein nicht freigegebenes Dokument gibt es für das Team nicht, auch nicht zum Ändern oder Löschen
+    // Ein nicht freigegebenes Dokument gibt es für die Leitung ohne lesen_alle nicht
     expect(
-      (await anfrage(konten.team, "GET", `${L()}/dokumente/${zu.id}`)).status,
+      (await anfrage(konten.leitung, "GET", `${L()}/dokumente/${zu.id}`))
+        .status,
     ).toBe(404);
     expect(
-      (await anfrage(konten.lesen, "GET", `${L()}/dokumente/${zu.id}`)).status,
+      (await anfrage(leiter(), "GET", `${L()}/dokumente/${zu.id}`)).status,
     ).toBe(200);
   });
 
-  test("Freigabe zurücknehmen entzieht dem Team das Dokument sofort", async () => {
+  test("Freigabe zurücknehmen entzieht der Leitung ohne lesen_alle das Dokument sofort", async () => {
     const m = marke();
     const d = await neu({ titel: m, teamSichtbar: true });
-    expect(await titel(konten.team, `?q=${m}`)).toEqual([m]);
+    expect(await titel(konten.leitung, `?q=${m}`)).toEqual([m]);
     const p = await anfrage(leiter(), "PATCH", `${L()}/dokumente/${d.id}`, {
       version: d.version,
       teamSichtbar: false,
     });
     expect(p.status).toBe(200);
     expect(p.body.teamSichtbar).toBe(false);
-    expect(await titel(konten.team, `?q=${m}`)).toEqual([]);
+    expect(await titel(konten.leitung, `?q=${m}`)).toEqual([]);
     expect(
-      (await anfrage(konten.team, "GET", `${L()}/dokumente/${d.id}`)).status,
+      (await anfrage(konten.leitung, "GET", `${L()}/dokumente/${d.id}`)).status,
     ).toBe(404);
   });
 
-  test("die Antwort an das Team nennt nichts über nicht freigegebene Dokumente (kein Zähler, kein Cursor)", async () => {
+  test("die Antwort ohne lesen_alle nennt nichts über nicht freigegebene Dokumente (kein Zähler, kein Cursor)", async () => {
     const m = marke();
     await neu({ titel: `${m}1` });
     await neu({ titel: `${m}2` });
-    const a = await liste(konten.team, `?q=${m}&limit=1`);
+    const a = await liste(konten.leitung, `?q=${m}&limit=1`);
     expect(a).toEqual({ dokumente: [], naechster: null });
   });
 
-  test("Änderungsfeed: das Team bekommt nur Dokumente und Dateien, die es sieht", async () => {
+  test("Änderungsfeed: ohne lesen_alle kommen nur sichtbare Dokumente und Dateien", async () => {
     const vor = await anfrage(leiter(), "GET", `${L()}/aenderungen`);
     const seq = vor.body.seq as number;
     expect(vor.body.objekttypen).toContain("dokument");
     expect(
-      (await anfrage(konten.team, "GET", `${L()}/aenderungen`)).body
+      (await anfrage(konten.leitung, "GET", `${L()}/aenderungen`)).body
         .objekttypen,
     ).toContain("dokument");
     // Die Dateien über die Route anlegen, damit sie im Feed stehen
@@ -454,14 +473,14 @@ describe("Team sieht nur freigegebene Dokumente", () => {
     const feed = async (konto: PersonaKonto) =>
       (await anfrage(konto, "GET", `${L()}/aenderungen?seit=${seq}`)).body
         .eintraege as { objekttyp: string; id: string }[];
-    const leitungIds = (await feed(leiter())).map((e) => e.id);
-    expect(leitungIds).toEqual(expect.arrayContaining([frei.id, zu.id]));
-    const teamEintraege = await feed(konten.team);
-    const teamIds = teamEintraege.map((e) => e.id);
-    expect(teamIds).toContain(frei.id);
-    expect(teamIds).toContain(frei.datei!.id);
-    expect(teamIds).not.toContain(zu.id);
-    expect(teamIds).not.toContain(zu.datei!.id);
+    const alleIds = (await feed(leiter())).map((e) => e.id);
+    expect(alleIds).toEqual(expect.arrayContaining([frei.id, zu.id]));
+    const eigeneEintraege = await feed(konten.leitung);
+    const eigeneIds = eigeneEintraege.map((e) => e.id);
+    expect(eigeneIds).toContain(frei.id);
+    expect(eigeneIds).toContain(frei.datei!.id);
+    expect(eigeneIds).not.toContain(zu.id);
+    expect(eigeneIds).not.toContain(zu.datei!.id);
   });
 });
 
@@ -947,7 +966,7 @@ describe("Seitenwechsel", () => {
 });
 
 describe("Sammelabfrage mit Dateien anderer Module", () => {
-  // Zwei Tabellen, die auf lager_datei zeigen und nur dieser Test kennt: «beitrag» mit pinnwand.lesen (das Team darf lesen), «intern» mit vertrauliches.lesen (nur die Lagerleitung)
+  // Zwei Tabellen, die auf lager_datei zeigen und nur dieser Test kennt: «beitrag» mit pinnwand.lesen (die Leitung darf lesen), «intern» mit vertrauliches.lesen (nur die Lagerleitung)
   const testSchema = pgSchema(SCHEMA);
   const beitrag = testSchema.table("beitrag", {
     ...lagerSpalten(),
@@ -979,6 +998,8 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
       lagerSeq: 0,
       datei: dateiId,
     });
+
+  leitungNurFreigegebene();
 
   beforeAll(async () => {
     await besitzer.unsafe(`drop schema if exists ${SCHEMA} cascade`);
@@ -1037,12 +1058,12 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
       art: "pdf",
       datei: { id: offen, link: `${SP}/Plan.pdf` },
     });
-    // Das Team: nur, was ein lesbarer Datensatz einbindet; die Lagerleitung-Dateien fehlen
-    expect((await titel(konten.team, `?q=${m}`)).sort()).toEqual([
+    // Die Leitung: nur, was ein lesbarer Datensatz einbindet; die Lagerleitung-Dateien fehlen
+    expect((await titel(konten.leitung, `?q=${m}`)).sort()).toEqual([
       `${m}-frei.pdf`,
       `${m}-offen.pdf`,
     ]);
-    // Ohne pinnwand.lesen (Standard bietet es allen Rollen): Das Recht des Verweises entscheidet
+    // Ohne pinnwand.lesen (Standard bietet es beiden Rollen): Das Recht des Verweises entscheidet
     // Filter gelten auch für diese Dateien
     expect(await titel(leiter(), `?q=${m}&typ=excel`)).toEqual([
       `${m}-geheim.xlsx`,
@@ -1051,7 +1072,7 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
     expect(await titel(leiter(), `?q=${m}&stichwort=x`)).toEqual([]);
   });
 
-  test("eine Datei, die ein Dokument einbindet, steht nur als Dokument in der Liste; für das Team zählt die Freigabe des Dokuments", async () => {
+  test("eine Datei, die ein Dokument einbindet, steht nur als Dokument in der Liste; ohne lesen_alle zählt die Freigabe des Dokuments", async () => {
     const m = marke();
     const d = await neu({ titel: `${m} Dok` }, { anzeigename: `${m}.pdf` });
     await binde(beitrag, d.datei!.id);
@@ -1059,13 +1080,13 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
     expect(alle.dokumente.map((x) => [x.titel, x.quelle])).toEqual([
       [`${m} Dok`, "dokument"],
     ]);
-    expect(await titel(konten.team, `?q=${m}`)).toEqual([]);
+    expect(await titel(konten.leitung, `?q=${m}`)).toEqual([]);
   });
 
   test("Seitenwechsel über beide Quellen: lückenlos, ohne Doppelte, auch wenn unsichtbare Dateien Seiten füllen", async () => {
     const m = marke();
     const erwartet: string[] = [];
-    // Abwechselnd Dokument, sichtbare Datei und für das Team unsichtbare Datei, alle freigegeben bzw. eingebunden
+    // Abwechselnd Dokument, sichtbare Datei und für die Leitung unsichtbare Datei, alle freigegeben bzw. eingebunden
     for (let i = 0; i < 6; i++) {
       const dok = await neu(
         { titel: `${m} d${i}`, teamSichtbar: true },
@@ -1080,8 +1101,8 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
       }
     }
     for (const [konto, limit, anzahl] of [
-      [konten.team, 2, 12],
-      [konten.team, 5, 12],
+      [konten.leitung, 2, 12],
+      [konten.leitung, 5, 12],
       [leiter(), 4, 30],
       [leiter(), 200, 30],
     ] as const) {
@@ -1102,7 +1123,7 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
       expect(gesehen).toHaveLength(anzahl);
       expect(new Set(gesehen).size).toBe(anzahl);
       expect(gesehen).toEqual([...gesehen].sort().reverse());
-      if (konto === konten.team) {
+      if (konto === konten.leitung) {
         expect([...gesehen].sort()).toEqual([...erwartet].sort());
       }
     }
@@ -1110,14 +1131,14 @@ describe("Sammelabfrage mit Dateien anderer Module", () => {
 
   test("ein einzelnes Dokument kostet keine Abfrage auf andere Module", async () => {
     const d = await neu({ teamSichtbar: true });
-    const a = await anfrage(konten.team, "GET", `${L()}/dokumente/${d.id}`);
+    const a = await anfrage(konten.leitung, "GET", `${L()}/dokumente/${d.id}`);
     expect(a.status).toBe(200);
     expect(a.body.quelle).toBe("dokument");
   });
 });
 
 describe("Sammelabfrage mit den angemeldeten Modulen des Stacks", () => {
-  // Die Dateien der Info-Abschnitte (lager/lagerinfos.ts) stehen im Verweisregister: Sie erscheinen mit ihrer Quelle, und ein Abschnitt «nur Lagerleitung» bleibt für Leitung und Team verborgen
+  // Die Dateien der Info-Abschnitte (lager/lagerinfos.ts) stehen im Verweisregister: Sie erscheinen mit ihrer Quelle, und ein Abschnitt «nur Lagerleitung» bleibt für die Leitung verborgen
   test("Dateien von Info-Abschnitten erscheinen nach dem Recht der Rolle", async () => {
     const m = marke();
     const abschnitt = async (nurLagerleitung: boolean) =>
@@ -1145,10 +1166,8 @@ describe("Sammelabfrage mit den angemeldeten Modulen des Stacks", () => {
       `${m}-geheim.pdf|info_abschnitt_datei`,
       `${m}-offen.pdf|info_abschnitt_datei`,
     ]);
-    for (const p of ["leitung", "team", "lesen"] as const) {
-      expect(await quellen(konten[p])).toEqual([
-        `${m}-offen.pdf|info_abschnitt_datei`,
-      ]);
-    }
+    expect(await quellen(konten.leitung)).toEqual([
+      `${m}-offen.pdf|info_abschnitt_datei`,
+    ]);
   });
 });

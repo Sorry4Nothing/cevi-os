@@ -67,7 +67,7 @@ const NUR_MITGLIEDER = {
   message: "Nur Mitglieder des Lagers tauschen eigene Schichten.",
 } as const;
 
-// Diensttausch (#389), Regeln in lager/diensttausch.ts. Wer diensttausch.anfragen hat (Standard: Lagerleitung, Leitung, Team), stellt eine Anfrage für eine eigene Schicht, liest die eigenen und zieht sie zurück; wer diensttausch.entscheiden hat (Standard: Lagerleitung und Leitung), liest alle und entscheidet. Die Abteilungsleitung ist kein Mitglied und stellt keine Anfrage (403 KEIN_MITGLIED). Jede Schreibroute geht durch lager/sync.ts unter der Lagersperre
+// Diensttausch (#389), Regeln in lager/diensttausch.ts. Wer diensttausch.anfragen hat (Standard: Lagerleitung und Leitung), stellt eine Anfrage für eine eigene Schicht, liest die eigenen und zieht sie zurück; wer diensttausch.entscheiden hat (Standard: Lagerleitung und Leitung), liest alle und entscheidet. Die Abteilungsleitung ist kein Mitglied und stellt keine Anfrage (403 KEIN_MITGLIED). Jede Schreibroute geht durch lager/sync.ts unter der Lagersperre
 export function erstelleDiensttauschRouten({ db, fcm }: { db: Db; fcm?: Fcm }) {
   const anfragen = lagerZugriff(db, { recht: "diensttausch.anfragen" });
   const entscheiden = lagerZugriff(db, { recht: "diensttausch.entscheiden" });

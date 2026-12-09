@@ -54,13 +54,16 @@ beforeEach(() => {
 });
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Neben der Matrix zwei weitere Leitende, damit mehrere Mitglieder ohne Lagerleitung erwähnt werden
+const WEITERE = ["leitendeA", "leitendeB"] as const;
+type Wer = LagerPersona | (typeof WEITERE)[number];
+let konten: Record<Wer, PersonaKonto>;
 let fremdKontoId: string;
 
 const L = (id: string) => `/api/v1/lager/${id}`;
-const marke = (persona: LagerPersona) => `@{person:${konten[persona].id}}`;
+const marke = (persona: Wer) => `@{person:${konten[persona].id}}`;
 
-// Ein frisches Lager mit den vier Lager-Rollen; die Mitgliedszeile der fremden Abteilung gibt nichts frei
+// Ein frisches Lager mit beiden Lager-Rollen; die Mitgliedszeile der fremden Abteilung gibt nichts frei
 async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   const [zeile] = await db
     .insert(schema.lager)
@@ -81,8 +84,8 @@ async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["leitendeA", "leitung"],
+    ["leitendeB", "leitung"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -93,19 +96,20 @@ async function neuesLager(status: "aktiv" | "abgeschlossen" = "aktiv") {
 
 beforeAll(async () => {
   welt = await erstelleWelt(db, auth);
-  const liste = await Promise.all(
-    LAGER_PERSONAS.map(
+  const liste = await Promise.all([
+    ...LAGER_PERSONAS.map(
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
-  );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+    ...WEITERE.map(async (p) => [p, await legePersonaAn(welt, p)] as const),
+  ]);
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
   fremdKontoId = konten.fremdeAbteilung.id!;
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Antwort = { status: number; body: any };
 async function anfrage(
-  persona: LagerPersona,
+  persona: Wer,
   methode: string,
   pfad: string,
   body?: Record<string, unknown>,
@@ -172,11 +176,7 @@ async function beschluss(
     .returning({ id: schema.beschluss.id });
   return z!.id;
 }
-async function beitrag(
-  lagerId: string,
-  text: string,
-  nurRolle?: "leitung" | "team" | "lesen",
-) {
+async function beitrag(lagerId: string, text: string, nurRolle?: "leitung") {
   const [z] = await db
     .insert(schema.pinnwandBeitrag)
     .values({ lagerId, titel: "Packliste", text, lagerSeq: 0 })
@@ -188,12 +188,8 @@ async function beitrag(
   }
   return z!.id;
 }
-const abgleichen = (
-  persona: LagerPersona,
-  lagerId: string,
-  typ: string,
-  id: string,
-) => anfrage(persona, "PUT", `${L(lagerId)}/erwaehnungen/${typ}/${id}`);
+const abgleichen = (persona: Wer, lagerId: string, typ: string, id: string) =>
+  anfrage(persona, "PUT", `${L(lagerId)}/erwaehnungen/${typ}/${id}`);
 const zeilen = (lagerId: string) =>
   db
     .select()
@@ -231,7 +227,7 @@ async function legeToken(userId: string) {
 }
 const setzeRecht = (
   lagerId: string,
-  rolle: "leitung" | "team" | "lesen",
+  rolle: "leitung",
   recht: string,
   erlaubt: boolean,
 ) =>
@@ -246,6 +242,13 @@ const setzeRecht = (
       ],
       set: { erlaubt },
     });
+async function entziehe(lagerId: string, ...rechte: string[]) {
+  for (const recht of rechte) {
+    await setzeRecht(lagerId, "leitung", recht, false);
+  }
+}
+const adressiere = (lagerId: string, beitragId: string, personId: string) =>
+  db.insert(schema.pinnwandEmpfaenger).values({ lagerId, beitragId, personId });
 
 describe("Marken im Text", () => {
   const a = randomUUID();
@@ -265,25 +268,25 @@ describe("Marken im Text", () => {
 describe("Abgleich", () => {
   test("eine neue Marke legt eine Erwähnung an und benachrichtigt genau einmal, ohne Inhalt", async () => {
     const lagerId = await neuesLager();
-    const token = await legeToken(konten.team.id!);
+    const token = await legeToken(konten.leitendeA.id!);
     const id = await beitrag(
       lagerId,
-      `Geheimer Text für ${marke("team")}: Kind Ben fehlt`,
+      `Geheimer Text für ${marke("leitendeA")}: Kind Ben fehlt`,
     );
     const a = await abgleichen("leitung", lagerId, "pinnwand", id);
     expect(a.status).toBe(200);
-    expect(a.body).toEqual({ personIds: [konten.team.id], neu: 1 });
+    expect(a.body).toEqual({ personIds: [konten.leitendeA.id], neu: 1 });
 
     const z = await zeilen(lagerId);
     expect(z).toHaveLength(1);
     expect(z[0]).toMatchObject({
       quelleTyp: "pinnwand",
       quelleId: id,
-      personId: konten.team.id,
+      personId: konten.leitendeA.id,
       erledigtAm: null,
       aufgabeId: null,
     });
-    const g = await glocke(lagerId, konten.team.id!);
+    const g = await glocke(lagerId, konten.leitendeA.id!);
     expect(g).toHaveLength(1);
     expect(g[0]).toMatchObject({ objektTyp: "pinnwand", objektId: id });
     expect(gesendet.map((x) => x.token)).toEqual([token]);
@@ -299,15 +302,15 @@ describe("Abgleich", () => {
     // Erneut speichern und abgleichen: keine zweite Erwähnung, keine zweite Benachrichtigung, kein Push
     gesendet = [];
     const nochmal = await abgleichen("leitung", lagerId, "pinnwand", id);
-    expect(nochmal.body).toEqual({ personIds: [konten.team.id], neu: 0 });
+    expect(nochmal.body).toEqual({ personIds: [konten.leitendeA.id], neu: 0 });
     expect(await zeilen(lagerId)).toHaveLength(1);
-    expect(await glocke(lagerId, konten.team.id!)).toHaveLength(1);
+    expect(await glocke(lagerId, konten.leitendeA.id!)).toHaveLength(1);
     expect(gesendet).toEqual([]);
   });
 
   test("gleichzeitige Abgleiche benachrichtigen einmal", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, marke("team"));
+    const id = await beitrag(lagerId, marke("leitendeA"));
     const antworten = await Promise.all(
       Array.from({ length: 6 }, () =>
         abgleichen("leitung", lagerId, "pinnwand", id),
@@ -316,27 +319,25 @@ describe("Abgleich", () => {
     expect(antworten.every((a) => a.status === 200)).toBe(true);
     expect(antworten.reduce((n, a) => n + a.body.neu, 0)).toBe(1);
     expect(await zeilen(lagerId)).toHaveLength(1);
-    expect(await glocke(lagerId, konten.team.id!)).toHaveLength(1);
+    expect(await glocke(lagerId, konten.leitendeA.id!)).toHaveLength(1);
   });
 
   test("mehrere Marken in allen Textfeldern: eine Abfrage für alle Personen, jede bekommt genau eine Benachrichtigung", async () => {
     const lagerId = await neuesLager();
     const id = await aufgabe(lagerId, {
-      titel: `Zelt mit ${marke("lesen")}`,
-      notiz: `${marke("leitung")} und ${marke("lagerleitung")}, nochmals ${marke("lesen")}`,
-      verantwortlichPersonId: konten.team.id,
+      titel: `Zelt mit ${marke("leitendeB")}`,
+      notiz: `${marke("leitung")} und ${marke("lagerleitung")}, nochmals ${marke("leitendeB")}`,
     });
     const a = await abgleichen("lagerleitung", lagerId, "aufgabe", id);
-    // Das Team ist Verantwortliche, Lesen liest alle Aufgaben: Beide sehen sie
     expect(a.status).toBe(200);
     expect(a.body.neu).toBe(3);
     expect([...a.body.personIds].sort()).toEqual(
-      [konten.lesen.id, konten.leitung.id, konten.lagerleitung.id].sort(),
+      [konten.leitendeB.id, konten.leitung.id, konten.lagerleitung.id].sort(),
     );
     // Die Auslöserin bekommt nie eine Benachrichtigung, die Erwähnung bleibt
     expect(await glocke(lagerId, konten.lagerleitung.id!)).toHaveLength(0);
     expect(await glocke(lagerId, konten.leitung.id!)).toHaveLength(1);
-    expect(await glocke(lagerId, konten.lesen.id!)).toHaveLength(1);
+    expect(await glocke(lagerId, konten.leitendeB.id!)).toHaveLength(1);
     expect(await zeilen(lagerId)).toHaveLength(3);
   });
 
@@ -344,18 +345,25 @@ describe("Abgleich", () => {
     const lagerId = await neuesLager();
     await db
       .insert(schema.lagerBenachrichtigungEinstellung)
-      .values({ personId: konten.team.id!, art: "erwaehnung", aktiv: false })
+      .values({
+        personId: konten.leitendeA.id!,
+        art: "erwaehnung",
+        aktiv: false,
+      })
       .onConflictDoNothing();
     try {
-      const id = await beitrag(lagerId, marke("team"));
+      const id = await beitrag(lagerId, marke("leitendeA"));
       await abgleichen("leitung", lagerId, "pinnwand", id);
       expect(await zeilen(lagerId)).toHaveLength(1);
-      expect(await glocke(lagerId, konten.team.id!)).toHaveLength(0);
+      expect(await glocke(lagerId, konten.leitendeA.id!)).toHaveLength(0);
     } finally {
       await db
         .delete(schema.lagerBenachrichtigungEinstellung)
         .where(
-          eq(schema.lagerBenachrichtigungEinstellung.personId, konten.team.id!),
+          eq(
+            schema.lagerBenachrichtigungEinstellung.personId,
+            konten.leitendeA.id!,
+          ),
         );
     }
   });
@@ -376,13 +384,13 @@ describe("Abgleich", () => {
     // Gemischt: Wer eine ungültige Marke dabei hat, legt auch die gültigen nicht an
     const gemischt = await beitrag(
       lagerId,
-      `${marke("team")} @{person:${konten.ohneMitgliedschaft.id}}`,
+      `${marke("leitendeA")} @{person:${konten.ohneMitgliedschaft.id}}`,
     );
     expect(
       (await abgleichen("leitung", lagerId, "pinnwand", gemischt)).status,
     ).toBe(400);
     expect(await zeilen(lagerId)).toEqual([]);
-    expect(await glocke(lagerId, konten.team.id!)).toEqual([]);
+    expect(await glocke(lagerId, konten.leitendeA.id!)).toEqual([]);
   });
 
   test("mehr als 10 verschiedene Marken: 400", async () => {
@@ -399,17 +407,24 @@ describe("Abgleich", () => {
 
   test("eine entfallene Marke nimmt die Erwähnung mit, ausser es ist daraus eine Aufgabe entstanden", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, `${marke("team")} ${marke("lesen")}`);
+    const id = await beitrag(
+      lagerId,
+      `${marke("leitendeA")} ${marke("leitendeB")}`,
+    );
     await abgleichen("leitung", lagerId, "pinnwand", id);
     expect(await zeilen(lagerId)).toHaveLength(2);
 
-    // Das Team macht eine Aufgabe daraus; dann entfallen beide Marken
-    const liste = await anfrage("team", "GET", `${L(lagerId)}/erwaehnungen`);
+    // Eine erwähnte Person macht eine Aufgabe daraus; dann entfallen beide Marken
+    const liste = await anfrage(
+      "leitendeA",
+      "GET",
+      `${L(lagerId)}/erwaehnungen`,
+    );
     const e = liste.body.erwaehnungen[0];
     expect(
       (
         await anfrage(
-          "team",
+          "leitendeA",
           "POST",
           `${L(lagerId)}/erwaehnungen/${e.id}/als-aufgabe`,
         )
@@ -422,12 +437,12 @@ describe("Abgleich", () => {
     const a = await abgleichen("leitung", lagerId, "pinnwand", id);
     expect(a.body).toEqual({ personIds: [], neu: 0 });
     const rest = await zeilen(lagerId);
-    expect(rest.map((z) => z.personId)).toEqual([konten.team.id]);
+    expect(rest.map((z) => z.personId)).toEqual([konten.leitendeA.id]);
 
     // Dieselbe Marke wieder gesetzt: Die Erwähnung besteht, niemand wird noch einmal benachrichtigt
     await db
       .update(schema.pinnwandBeitrag)
-      .set({ text: marke("team") })
+      .set({ text: marke("leitendeA") })
       .where(eq(schema.pinnwandBeitrag.id, id));
     expect(
       (await abgleichen("leitung", lagerId, "pinnwand", id)).body.neu,
@@ -442,7 +457,7 @@ describe("Abgleich", () => {
     expect(a.body).toEqual({ personIds: [], neu: 0 });
     // Anmeldung und Policy eingerechnet; je Inhalt und Abgleich eine feste kleine Zahl
     expect(abfragen - vorher).toBeLessThan(20);
-    const mit = await beitrag(lagerId, marke("team"));
+    const mit = await beitrag(lagerId, marke("leitendeA"));
     await abgleichen("leitung", lagerId, "pinnwand", mit);
     const v2 = abfragen;
     await abgleichen("leitung", lagerId, "pinnwand", mit);
@@ -464,12 +479,10 @@ describe("Abgleich", () => {
 });
 
 describe("Rechte", () => {
-  test("Team und Lesen dürfen nicht abgleichen, Nicht-Mitglieder bekommen 404, im abgeschlossenen Lager 409", async () => {
+  test("ohne Schreibrecht kein Abgleich, Nicht-Mitglieder bekommen 404, im abgeschlossenen Lager 409", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, marke("lesen"));
+    const id = await beitrag(lagerId, marke("leitendeB"));
     for (const [persona, status] of [
-      ["team", 403],
-      ["lesen", 403],
       ["ohneMitgliedschaft", 404],
       ["fremdeAbteilung", 404],
       ["ohneLogin", 401],
@@ -480,8 +493,18 @@ describe("Rechte", () => {
         status,
       );
     }
+    await entziehe(
+      lagerId,
+      "aufgaben.bearbeiten",
+      "hoecks.bearbeiten",
+      "pinnwand.bearbeiten",
+      "protokolle.bearbeiten",
+    );
+    expect((await abgleichen("leitung", lagerId, "pinnwand", id)).status).toBe(
+      403,
+    );
     const zu = await neuesLager("abgeschlossen");
-    const zid = await beitrag(zu, marke("lesen"));
+    const zid = await beitrag(zu, marke("leitendeB"));
     expect((await abgleichen("leitung", zu, "pinnwand", zid)).status).toBe(409);
     expect(await zeilen(zu)).toEqual([]);
   });
@@ -506,7 +529,7 @@ describe("Rechte", () => {
     const lagerId = await neuesLager();
     await setzeRecht(lagerId, "leitung", "hoecks.bearbeiten", false);
     await setzeRecht(lagerId, "leitung", "hoecks.lesen_alle", false);
-    const b = await beschluss(lagerId, marke("lesen"), "lagerleitung");
+    const b = await beschluss(lagerId, marke("lagerleitung"), "lagerleitung");
     expect((await abgleichen("leitung", lagerId, "beschluss", b)).status).toBe(
       404,
     );
@@ -524,56 +547,67 @@ describe("Sichtbarkeit des Ziels für die erwähnte Person", () => {
   ): Promise<number> =>
     (await abgleichen("lagerleitung", lagerId, typ, id)).status;
 
-  test("Traktandum: nur Rollen, die alle Höcks lesen (Team nie), auch bei einem Höck der Art team", async () => {
+  test("Traktandum: nur wer alle Höcks liest, auch bei einem Höck der Art team", async () => {
     const lagerId = await neuesLager();
+    const ohne = await neuesLager();
+    await entziehe(ohne, "hoecks.lesen_alle", "hoecks.bearbeiten");
     for (const art of ["team", "lagerleitung"] as const) {
-      const id = await traktandum(lagerId, art, marke("team"));
-      expect(await abgleich(lagerId, "traktandum", id)).toBe(400);
-      const id2 = await traktandum(lagerId, art, marke("lesen"));
+      const id = await traktandum(ohne, art, marke("leitendeA"));
+      expect(await abgleich(ohne, "traktandum", id)).toBe(400);
+      const id2 = await traktandum(lagerId, art, marke("leitendeA"));
       expect(await abgleich(lagerId, "traktandum", id2)).toBe(200);
     }
   });
 
   test("Beschluss: Leserecht für Protokolle und Höck der Lagerleitung", async () => {
     const lagerId = await neuesLager();
-    // Das Team liest im Standard keine Protokolle und Beschlüsse
-    const ohneRecht = await beschluss(lagerId, marke("team"), "team");
+    await entziehe(
+      lagerId,
+      "protokolle.lesen",
+      "hoecks.lesen_alle",
+      "hoecks.bearbeiten",
+    );
+    const ohneRecht = await beschluss(lagerId, marke("leitendeA"), "team");
     expect(await abgleich(lagerId, "beschluss", ohneRecht)).toBe(400);
 
-    await setzeRecht(lagerId, "team", "protokolle.lesen", true);
-    const teamHoeck = await beschluss(lagerId, marke("team"), "team");
+    await setzeRecht(lagerId, "leitung", "protokolle.lesen", true);
+    const teamHoeck = await beschluss(lagerId, marke("leitendeA"), "team");
     expect(await abgleich(lagerId, "beschluss", teamHoeck)).toBe(200);
-    // Mit dem Recht, aber Höck der Lagerleitung: Das Team sieht ihn nie
+    // Mit dem Recht, aber Höck der Lagerleitung: ohne alle Höcks nie sichtbar
     const leitungsHoeck = await beschluss(
       lagerId,
-      marke("team"),
+      marke("leitendeA"),
       "lagerleitung",
     );
     expect(await abgleich(lagerId, "beschluss", leitungsHoeck)).toBe(400);
-    // Lesen liest alle Höcks
-    const lesen = await beschluss(lagerId, marke("lesen"), "lagerleitung");
-    expect(await abgleich(lagerId, "beschluss", lesen)).toBe(200);
+    // Im Standard liest die Leitung alle Höcks
+    const standard = await neuesLager();
+    const alle = await beschluss(standard, marke("leitendeB"), "lagerleitung");
+    expect(await abgleich(standard, "beschluss", alle)).toBe(200);
   });
 
-  test("Aufgabe: das Team sieht nur die eigenen", async () => {
+  test("Aufgabe: ohne Recht auf alle Aufgaben nur die eigenen", async () => {
     const lagerId = await neuesLager();
-    const fremd = await aufgabe(lagerId, { notiz: marke("team") });
+    await entziehe(lagerId, "aufgaben.lesen_alle", "aufgaben.bearbeiten");
+    const fremd = await aufgabe(lagerId, { notiz: marke("leitendeA") });
     expect(await abgleich(lagerId, "aufgabe", fremd)).toBe(400);
     const eigene = await aufgabe(lagerId, {
-      notiz: marke("team"),
-      verantwortlichPersonId: konten.team.id,
+      notiz: marke("leitendeA"),
+      verantwortlichPersonId: konten.leitendeA.id,
     });
     expect(await abgleich(lagerId, "aufgabe", eigene)).toBe(200);
   });
 
-  test("Pinnwand: Empfänger nach Rolle", async () => {
+  test("Pinnwand: Empfänger nach Person und Rolle", async () => {
     const lagerId = await neuesLager();
-    const nurLeitung = await beitrag(lagerId, marke("team"), "leitung");
-    expect(await abgleich(lagerId, "pinnwand", nurLeitung)).toBe(400);
-    const nurTeam = await beitrag(lagerId, marke("team"), "team");
-    expect(await abgleich(lagerId, "pinnwand", nurTeam)).toBe(200);
+    await entziehe(lagerId, "pinnwand.bearbeiten");
+    const nurB = await beitrag(lagerId, marke("leitendeA"));
+    await adressiere(lagerId, nurB, konten.leitendeB.id!);
+    expect(await abgleich(lagerId, "pinnwand", nurB)).toBe(400);
+    const nurLeitung = await beitrag(lagerId, marke("leitendeA"), "leitung");
+    expect(await abgleich(lagerId, "pinnwand", nurLeitung)).toBe(200);
     // Das Zeitfenster gilt wie im Änderungsfeed nicht: Die Route des Beitrags liefert den Inhalt erst im Fenster, die Erwähnung hängt nur an Rolle und Empfängern
-    const spaeter = await beitrag(lagerId, marke("lesen"));
+    const spaeter = await beitrag(lagerId, marke("leitendeB"));
     await db
       .update(schema.pinnwandBeitrag)
       .set({ sichtbarAb: new Date(Date.now() + 3_600_000) })
@@ -585,14 +619,13 @@ describe("Sichtbarkeit des Ziels für die erwähnte Person", () => {
 describe("Liste, erledigt und Als Aufgabe", () => {
   test("die Liste zeigt nur die eigenen Erwähnungen mit Titel, neueste zuerst, mit Seitenwechsel und Filter", async () => {
     const lagerId = await neuesLager();
-    const erste = await beitrag(lagerId, marke("team"));
-    const zweite = await beitrag(lagerId, marke("team"));
+    const erste = await beitrag(lagerId, marke("leitendeA"));
+    const zweite = await beitrag(lagerId, marke("leitendeA"));
     const beschlussId = await beschluss(lagerId, `Wir packen\nZweite Zeile`);
     await db
       .update(schema.beschluss)
-      .set({ text: `${marke("lesen")} Wir packen\nZweite Zeile` })
+      .set({ text: `${marke("leitendeB")} Wir packen\nZweite Zeile` })
       .where(eq(schema.beschluss.id, beschlussId));
-    await setzeRecht(lagerId, "lesen", "protokolle.lesen", true);
     for (const [typ, id] of [
       ["pinnwand", erste],
       ["pinnwand", zweite],
@@ -603,7 +636,11 @@ describe("Liste, erledigt und Als Aufgabe", () => {
       );
     }
 
-    const liste = await anfrage("team", "GET", `${L(lagerId)}/erwaehnungen`);
+    const liste = await anfrage(
+      "leitendeA",
+      "GET",
+      `${L(lagerId)}/erwaehnungen`,
+    );
     expect(liste.status).toBe(200);
     expect(liste.body.naechster).toBeNull();
     expect(
@@ -617,10 +654,14 @@ describe("Liste, erledigt und Als Aufgabe", () => {
       autor: { id: konten.lagerleitung.id },
     });
     expect(liste.body.anzahlOffen).toBe(2);
-    // Nur die eigenen: Lesen sieht nur den Beschluss, mit der ersten Zeile als Titel
-    const lesen = await anfrage("lesen", "GET", `${L(lagerId)}/erwaehnungen`);
-    expect(lesen.body.erwaehnungen).toHaveLength(1);
-    expect(lesen.body.erwaehnungen[0].titel).toMatch(
+    // Nur die eigenen: Die zweite Person sieht nur den Beschluss, mit der ersten Zeile als Titel
+    const zweitePerson = await anfrage(
+      "leitendeB",
+      "GET",
+      `${L(lagerId)}/erwaehnungen`,
+    );
+    expect(zweitePerson.body.erwaehnungen).toHaveLength(1);
+    expect(zweitePerson.body.erwaehnungen[0].titel).toMatch(
       /^@\{person:.*\} Wir packen$/,
     );
     expect(
@@ -630,14 +671,14 @@ describe("Liste, erledigt und Als Aufgabe", () => {
 
     // Seitenwechsel
     const s1 = await anfrage(
-      "team",
+      "leitendeA",
       "GET",
       `${L(lagerId)}/erwaehnungen?limit=1`,
     );
     expect(s1.body.erwaehnungen).toHaveLength(1);
     expect(s1.body.naechster).toBe(s1.body.erwaehnungen[0].id);
     const s2 = await anfrage(
-      "team",
+      "leitendeA",
       "GET",
       `${L(lagerId)}/erwaehnungen?limit=1&nach=${s1.body.naechster}`,
     );
@@ -646,13 +687,13 @@ describe("Liste, erledigt und Als Aufgabe", () => {
 
     // Erledigte fallen aus dem Filter «offen»
     await anfrage(
-      "team",
+      "leitendeA",
       "PATCH",
       `${L(lagerId)}/erwaehnungen/${s1.body.erwaehnungen[0].id}`,
       { erledigt: true },
     );
     const offen = await anfrage(
-      "team",
+      "leitendeA",
       "GET",
       `${L(lagerId)}/erwaehnungen?offen=true`,
     );
@@ -661,38 +702,41 @@ describe("Liste, erledigt und Als Aufgabe", () => {
     ).toEqual([erste]);
     expect(offen.body.anzahlOffen).toBe(1);
     expect(
-      (await anfrage("team", "GET", `${L(lagerId)}/erwaehnungen?limit=0`))
+      (await anfrage("leitendeA", "GET", `${L(lagerId)}/erwaehnungen?limit=0`))
         .status,
     ).toBe(400);
   });
 
   test("ein gelöschter Inhalt und ein Inhalt, den die Person nicht mehr sehen darf, fehlen in der Liste", async () => {
     const lagerId = await neuesLager();
-    const a = await beitrag(lagerId, marke("team"));
-    const b = await beitrag(lagerId, marke("team"));
+    const a = await beitrag(lagerId, marke("leitendeA"));
+    const b = await beitrag(lagerId, marke("leitendeA"));
     for (const id of [a, b])
       await abgleichen("leitung", lagerId, "pinnwand", id);
     const sehen = async () =>
-      (await anfrage("team", "GET", `${L(lagerId)}/erwaehnungen`)).body
+      (await anfrage("leitendeA", "GET", `${L(lagerId)}/erwaehnungen`)).body
         .erwaehnungen.length;
     expect(await sehen()).toBe(2);
     await db
       .delete(schema.pinnwandBeitrag)
       .where(eq(schema.pinnwandBeitrag.id, a));
     expect(await sehen()).toBe(1);
-    await db
-      .insert(schema.pinnwandEmpfaenger)
-      .values({ lagerId, beitragId: b, rolle: "leitung" });
+    await entziehe(lagerId, "pinnwand.bearbeiten");
+    await adressiere(lagerId, b, konten.leitendeB.id!);
     expect(await sehen()).toBe(0);
   });
 
   test("ein Pinnwand-Beitrag ausserhalb seines Zeitfensters fehlt in Liste, Zahl, «erledigt» und «Als Aufgabe»", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, `${marke("team")} ${marke("leitung")}`);
+    const id = await beitrag(
+      lagerId,
+      `${marke("leitendeA")} ${marke("lagerleitung")}`,
+    );
     await abgleichen("lagerleitung", lagerId, "pinnwand", id);
-    const liste = async (persona: LagerPersona) =>
+    await entziehe(lagerId, "pinnwand.bearbeiten");
+    const liste = async (persona: Wer) =>
       (await anfrage(persona, "GET", `${L(lagerId)}/erwaehnungen`)).body;
-    const eigene = (await liste("team")).erwaehnungen[0].id;
+    const eigene = (await liste("leitendeA")).erwaehnungen[0].id;
     const pfad = `${L(lagerId)}/erwaehnungen/${eigene}`;
 
     for (const fenster of [
@@ -703,35 +747,36 @@ describe("Liste, erledigt und Als Aufgabe", () => {
         .update(schema.pinnwandBeitrag)
         .set(fenster)
         .where(eq(schema.pinnwandBeitrag.id, id));
-      expect(await liste("team")).toMatchObject({
+      expect(await liste("leitendeA")).toMatchObject({
         erwaehnungen: [],
         anzahlOffen: 0,
       });
       expect(
-        (await anfrage("team", "PATCH", pfad, { erledigt: true })).status,
+        (await anfrage("leitendeA", "PATCH", pfad, { erledigt: true })).status,
       ).toBe(404);
       expect(
-        (await anfrage("team", "POST", `${pfad}/als-aufgabe`)).status,
+        (await anfrage("leitendeA", "POST", `${pfad}/als-aufgabe`)).status,
       ).toBe(404);
       // Wer die Pinnwand bearbeitet, liest den Beitrag auch ausserhalb
-      expect((await liste("leitung")).anzahlOffen).toBe(1);
+      expect((await liste("lagerleitung")).anzahlOffen).toBe(1);
     }
   });
 
   test("die Benachrichtigung trägt den Titel, solange die Person den Inhalt lesen darf", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, marke("team"));
+    const id = await beitrag(lagerId, marke("leitendeA"));
     await abgleichen("leitung", lagerId, "pinnwand", id);
     await db
       .update(schema.pinnwandBeitrag)
       .set({ titel: `Elternabend ${"x".repeat(100)}` })
       .where(eq(schema.pinnwandBeitrag.id, id));
     const titel = async () =>
-      (await anfrage("team", "GET", `${L(lagerId)}/benachrichtigungen`)).body
-        .eintraege[0].titel;
+      (await anfrage("leitendeA", "GET", `${L(lagerId)}/benachrichtigungen`))
+        .body.eintraege[0].titel;
     expect(await titel()).toBe(`Elternabend ${"x".repeat(67)}…`);
 
-    // Ausserhalb des Zeitfensters liest das Team den Beitrag nicht mehr
+    // Ausserhalb des Zeitfensters liest den Beitrag nur, wer die Pinnwand bearbeitet
+    await entziehe(lagerId, "pinnwand.bearbeiten");
     await db
       .update(schema.pinnwandBeitrag)
       .set({ sichtbarBis: new Date("2020-01-01T00:00:00Z") })
@@ -741,13 +786,13 @@ describe("Liste, erledigt und Als Aufgabe", () => {
       .update(schema.pinnwandBeitrag)
       .set({ sichtbarBis: null })
       .where(eq(schema.pinnwandBeitrag.id, id));
-    await setzeRecht(lagerId, "team", "pinnwand.lesen", false);
+    await entziehe(lagerId, "pinnwand.lesen");
     expect(await titel()).toBeNull();
   });
 
   test("erledigt setzen und zurücknehmen, nur an der eigenen Erwähnung", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, marke("team"));
+    const id = await beitrag(lagerId, marke("leitendeA"));
     await abgleichen("leitung", lagerId, "pinnwand", id);
     const [e] = await zeilen(lagerId);
     const pfad = `${L(lagerId)}/erwaehnungen/${e!.id}`;
@@ -756,35 +801,39 @@ describe("Liste, erledigt und Als Aufgabe", () => {
     expect(fremd.status).toBe(404);
     expect((await zeilen(lagerId))[0]!.erledigtAm).toBeNull();
 
-    const a = await anfrage("team", "PATCH", pfad, { erledigt: true });
+    const a = await anfrage("leitendeA", "PATCH", pfad, { erledigt: true });
     expect(a.status).toBe(200);
     expect(a.body).toMatchObject({ id: e!.id, erledigt: true });
     const erster = (await zeilen(lagerId))[0]!.erledigtAm;
     expect(erster).not.toBeNull();
     // Gleicher Aufruf, gleicher Zeitpunkt
-    await anfrage("team", "PATCH", pfad, { erledigt: true });
+    await anfrage("leitendeA", "PATCH", pfad, { erledigt: true });
     expect((await zeilen(lagerId))[0]!.erledigtAm).toEqual(erster);
-    const zurueck = await anfrage("team", "PATCH", pfad, { erledigt: false });
+    const zurueck = await anfrage("leitendeA", "PATCH", pfad, {
+      erledigt: false,
+    });
     expect(zurueck.body.erledigt).toBe(false);
     expect((await zeilen(lagerId))[0]!.erledigtAm).toBeNull();
 
     expect(
-      (await anfrage("team", "PATCH", pfad, { erledigt: "ja" })).status,
+      (await anfrage("leitendeA", "PATCH", pfad, { erledigt: "ja" })).status,
     ).toBe(400);
     expect(
-      (await anfrage("team", "PATCH", pfad, { erledigt: true, x: 1 })).status,
+      (await anfrage("leitendeA", "PATCH", pfad, { erledigt: true, x: 1 }))
+        .status,
     ).toBe(400);
   });
 
   test("Als Aufgabe legt genau eine Aufgabe für die erwähnte Person an, auch bei doppelter und gleichzeitiger Anfrage", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, `Geheim ${marke("team")}`);
+    await entziehe(lagerId, "aufgaben.lesen_alle", "aufgaben.bearbeiten");
+    const id = await beitrag(lagerId, `Geheim ${marke("leitendeA")}`);
     await abgleichen("leitung", lagerId, "pinnwand", id);
     const [e] = await zeilen(lagerId);
     const pfad = `${L(lagerId)}/erwaehnungen/${e!.id}/als-aufgabe`;
 
     const antworten = await Promise.all(
-      Array.from({ length: 4 }, () => anfrage("team", "POST", pfad)),
+      Array.from({ length: 4 }, () => anfrage("leitendeA", "POST", pfad)),
     );
     expect(antworten.map((a) => a.status).sort()).toEqual([200, 200, 200, 201]);
     const ids = new Set(antworten.map((a) => a.body.aufgabeId));
@@ -798,53 +847,61 @@ describe("Liste, erledigt und Als Aufgabe", () => {
     expect(aufgaben[0]).toMatchObject({
       id: [...ids][0],
       titel: "Packliste",
-      verantwortlichPersonId: konten.team.id,
+      verantwortlichPersonId: konten.leitendeA.id,
       status: "offen",
       notiz: null,
     });
     expect((await zeilen(lagerId))[0]!.aufgabeId).toBe(aufgaben[0]!.id);
 
     // Später noch einmal: dieselbe Aufgabe, keine zweite
-    const spaeter = await anfrage("team", "POST", pfad);
+    const spaeter = await anfrage("leitendeA", "POST", pfad);
     expect(spaeter.status).toBe(200);
     expect(spaeter.body.aufgabeId).toBe(aufgaben[0]!.id);
 
-    // Das Team sieht die Aufgabe als eigene
-    const liste = await anfrage("team", "GET", `${L(lagerId)}/aufgaben`);
+    // Die erwähnte Person sieht die Aufgabe als eigene
+    const liste = await anfrage("leitendeA", "GET", `${L(lagerId)}/aufgaben`);
     expect(liste.status).toBe(200);
     expect(liste.body.aufgaben.map((a: { id: string }) => a.id)).toContain(
       aufgaben[0]!.id,
     );
     // Und die Liste der Erwähnungen verweist auf sie
-    const meine = await anfrage("team", "GET", `${L(lagerId)}/erwaehnungen`);
+    const meine = await anfrage(
+      "leitendeA",
+      "GET",
+      `${L(lagerId)}/erwaehnungen`,
+    );
     expect(meine.body.erwaehnungen[0].aufgabeId).toBe(aufgaben[0]!.id);
   });
 
-  test("Als Aufgabe: fremde Erwähnung 404, Lesen ohne Recht 403", async () => {
+  test("Als Aufgabe: fremde Erwähnung 404, ohne Recht 403", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, `${marke("team")} ${marke("lesen")}`);
+    const id = await beitrag(
+      lagerId,
+      `${marke("leitendeA")} ${marke("leitendeB")}`,
+    );
     await abgleichen("leitung", lagerId, "pinnwand", id);
-    const zeile = (persona: LagerPersona) =>
+    const zeile = (persona: Wer) =>
       zeilen(lagerId).then((z) =>
         z.find((x) => x.personId === konten[persona].id)!,
       );
-    const team = await zeile("team");
-    const lesen = await zeile("lesen");
+    const a = await zeile("leitendeA");
+    const b = await zeile("leitendeB");
     expect(
       (
         await anfrage(
           "leitung",
           "POST",
-          `${L(lagerId)}/erwaehnungen/${team.id}/als-aufgabe`,
+          `${L(lagerId)}/erwaehnungen/${a.id}/als-aufgabe`,
         )
       ).status,
     ).toBe(404);
+    await entziehe(lagerId, "aufgaben.bearbeiten", "aufgaben.eigene");
     expect(
       (
         await anfrage(
-          "lesen",
+          "leitendeB",
           "POST",
-          `${L(lagerId)}/erwaehnungen/${lesen.id}/als-aufgabe`,
+          `${L(lagerId)}/erwaehnungen/${b.id}/als-aufgabe`,
         )
       ).status,
     ).toBe(403);
@@ -854,6 +911,7 @@ describe("Liste, erledigt und Als Aufgabe", () => {
         .from(schema.aufgabe)
         .where(eq(schema.aufgabe.lagerId, lagerId)),
     ).toEqual([]);
+    await setzeRecht(lagerId, "leitung", "aufgaben.eigene", true);
     // Die Aufgabe einer Erwähnung im abgeschlossenen Lager gibt es nicht
     await db
       .update(schema.lager)
@@ -862,9 +920,9 @@ describe("Liste, erledigt und Als Aufgabe", () => {
     expect(
       (
         await anfrage(
-          "team",
+          "leitendeA",
           "POST",
-          `${L(lagerId)}/erwaehnungen/${team.id}/als-aufgabe`,
+          `${L(lagerId)}/erwaehnungen/${a.id}/als-aufgabe`,
         )
       ).status,
     ).toBe(409);
@@ -872,7 +930,10 @@ describe("Liste, erledigt und Als Aufgabe", () => {
 
   test("ein entferntes Mitglied nimmt seine Erwähnungen mit, ein gelöschtes Lager alle", async () => {
     const lagerId = await neuesLager();
-    const id = await beitrag(lagerId, `${marke("team")} ${marke("lesen")}`);
+    const id = await beitrag(
+      lagerId,
+      `${marke("leitendeA")} ${marke("leitendeB")}`,
+    );
     await abgleichen("leitung", lagerId, "pinnwand", id);
     expect(await zeilen(lagerId)).toHaveLength(2);
     await db
@@ -880,11 +941,11 @@ describe("Liste, erledigt und Als Aufgabe", () => {
       .where(
         and(
           eq(schema.lagerMitglied.lagerId, lagerId),
-          eq(schema.lagerMitglied.personId, konten.team.id!),
+          eq(schema.lagerMitglied.personId, konten.leitendeA.id!),
         ),
       );
     expect((await zeilen(lagerId)).map((z) => z.personId)).toEqual([
-      konten.lesen.id,
+      konten.leitendeB.id,
     ]);
     await db.delete(schema.lager).where(eq(schema.lager.id, lagerId));
     expect(await zeilen(lagerId)).toEqual([]);
@@ -893,11 +954,11 @@ describe("Liste, erledigt und Als Aufgabe", () => {
 
 describe("Als Aufgabe zurücknehmen (#521)", () => {
   async function mitAufgabe(lagerId: string) {
-    const id = await beitrag(lagerId, `Plan ${marke("team")}`);
+    const id = await beitrag(lagerId, `Plan ${marke("leitendeA")}`);
     await abgleichen("leitung", lagerId, "pinnwand", id);
     const [e] = await zeilen(lagerId);
     const pfad = `${L(lagerId)}/erwaehnungen/${e!.id}/als-aufgabe`;
-    const a = await anfrage("team", "POST", pfad);
+    const a = await anfrage("leitendeA", "POST", pfad);
     expect(a.status).toBe(201);
     return { e: e!, pfad, aufgabeId: a.body.aufgabeId as string };
   }
@@ -907,7 +968,7 @@ describe("Als Aufgabe zurücknehmen (#521)", () => {
   test("entfernt die unveränderte Aufgabe, die Erwähnung ist wieder offen, ein zweiter Aufruf tut nichts", async () => {
     const lagerId = await neuesLager();
     const { e, pfad, aufgabeId } = await mitAufgabe(lagerId);
-    const weg = await anfrage("team", "DELETE", pfad);
+    const weg = await anfrage("leitendeA", "DELETE", pfad);
     expect(weg.status).toBe(204);
     expect(await aufgabeZeilen(aufgabeId)).toEqual([]);
     expect((await zeilen(lagerId))[0]).toMatchObject({
@@ -915,9 +976,9 @@ describe("Als Aufgabe zurücknehmen (#521)", () => {
       aufgabeId: null,
     });
     // Die Erwähnung bleibt, auch ihre Erledigung
-    expect((await anfrage("team", "DELETE", pfad)).status).toBe(204);
+    expect((await anfrage("leitendeA", "DELETE", pfad)).status).toBe(204);
     // Danach lässt sich wieder eine Aufgabe anlegen
-    const neu = await anfrage("team", "POST", pfad);
+    const neu = await anfrage("leitendeA", "POST", pfad);
     expect(neu.status).toBe(201);
     expect(neu.body.aufgabeId).not.toBe(aufgabeId);
   });
@@ -929,7 +990,7 @@ describe("Als Aufgabe zurücknehmen (#521)", () => {
       .update(schema.aufgabe)
       .set({ version: 2 })
       .where(eq(schema.aufgabe.id, a.aufgabeId));
-    const r = await anfrage("team", "DELETE", a.pfad);
+    const r = await anfrage("leitendeA", "DELETE", a.pfad);
     expect(r.status).toBe(409);
     expect(r.body.code).toBe("AUFGABE_VERAENDERT");
     expect(await aufgabeZeilen(a.aufgabeId)).toHaveLength(1);
@@ -944,22 +1005,24 @@ describe("Als Aufgabe zurücknehmen (#521)", () => {
       { text: "Punkt" },
     );
     expect(punkt.status).toBe(201);
-    const r2 = await anfrage("team", "DELETE", b.pfad);
+    const r2 = await anfrage("leitendeA", "DELETE", b.pfad);
     expect(r2.status).toBe(409);
     expect(r2.body.code).toBe("AUFGABE_VERAENDERT");
     expect(await aufgabeZeilen(b.aufgabeId)).toHaveLength(1);
   });
 
-  test("Recht wie beim Anlegen: Lesen 403, eine fremde Erwähnung 404, geschlossenes Lager 409", async () => {
+  test("Recht wie beim Anlegen: ohne Recht 403, eine fremde Erwähnung 404, geschlossenes Lager 409", async () => {
     const lagerId = await neuesLager();
     const { pfad, aufgabeId } = await mitAufgabe(lagerId);
-    expect((await anfrage("lesen", "DELETE", pfad)).status).toBe(403);
+    await entziehe(lagerId, "aufgaben.bearbeiten", "aufgaben.eigene");
+    expect((await anfrage("leitendeA", "DELETE", pfad)).status).toBe(403);
+    await setzeRecht(lagerId, "leitung", "aufgaben.eigene", true);
     expect((await anfrage("lagerleitung", "DELETE", pfad)).status).toBe(404);
     await db
       .update(schema.lager)
       .set({ status: "abgeschlossen" })
       .where(eq(schema.lager.id, lagerId));
-    expect((await anfrage("team", "DELETE", pfad)).status).toBe(409);
+    expect((await anfrage("leitendeA", "DELETE", pfad)).status).toBe(409);
     expect(await aufgabeZeilen(aufgabeId)).toHaveLength(1);
   });
 });

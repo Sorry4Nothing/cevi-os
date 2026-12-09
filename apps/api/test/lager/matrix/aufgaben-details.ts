@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1c (#373): Aufgaben-Details. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Standard der Rechte wie bei den Aufgaben (matrix/aufgaben.ts): Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alles; Lesen liest, schreibt nichts (403); Team hat nur aufgaben.eigene: Die Matrix-Aufgabe gehört niemandem, also 404 beim Lesen und beim Abhaken, 403 bei allem anderen. Der Verlauf braucht verlauf.lesen: Das hat das Team nicht (403). Duplikate lesen nur Rollen mit aufgaben.bearbeiten. Im abgeschlossenen Lager antwortet jede Rolle mit dem Recht 409, die anderen bleiben bei 403 (das Recht kommt vor dem Schreibschutz). Nicht-Mitglied und fremde Abteilung 404.
+// Standard der Rechte wie bei den Aufgaben (matrix/aufgaben.ts): Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alles, auch Verlauf und Duplikate. Im abgeschlossenen Lager antwortet Schreiben mit 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -26,7 +26,7 @@ const verwalter = ["abteilungsleitung", "lagerleitung", "leitung"] as const;
 const fuerVerwalter = (erfolg: number) =>
   Object.fromEntries(verwalter.map((p) => [p, erfolg]));
 
-// Wie lesen der Aufgabe: die Aufgabe gehört niemandem, das Team sieht sie nicht
+// Wie lesen der Aufgabe: Jede Rolle sieht sie
 const lesenEinzeln = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),
@@ -120,7 +120,7 @@ export const ZEILEN: LagerMatrix = {
   "PATCH /api/v1/lager/:id/aufgaben/:aufgabeId/checkliste/:checkpunktId": {
     url: neuerCheckpunkt,
     body: () => ({ version: 1, erledigt: true }),
-    // Wie der Status der Aufgabe: Das Team hat das Recht (eigene), die Aufgabe ist aber nicht seine: 404; im abgeschlossenen Lager zuerst 409. Lesen hat weder bearbeiten noch eigene: 403
+    // Wie der Status der Aufgabe: Beide Rollen dürfen; im abgeschlossenen Lager 409
     erwartet: {
       aktiv: status({ ...nichtMitglied, ...fuerVerwalter(200) }, 403),
       abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),

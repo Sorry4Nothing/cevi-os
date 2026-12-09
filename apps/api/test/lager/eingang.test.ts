@@ -76,7 +76,9 @@ beforeEach(() => {
 });
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Neben der Matrix eine weitere Leitende als meldende Person, getrennt von «leitung»
+type Wer = LagerPersona | "leitendeA";
+let konten: Record<Wer, PersonaKonto>;
 let fremdLagerId: string;
 
 async function neuesLager(
@@ -105,8 +107,7 @@ async function neuesLager(
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["leitendeA", "leitung"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -122,7 +123,8 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.leitendeA = await legePersonaAn(welt, "leitendeA");
   fremdLagerId = await neuesLager("aktiv", "Fremdlager", welt.demoAbteilungId);
 });
 
@@ -152,7 +154,7 @@ const meldung = {
   anonym: false,
 } as const;
 const sende = (
-  persona: LagerPersona,
+  persona: Wer,
   lagerId: string,
   felder: Record<string, unknown> = {},
 ) =>
@@ -245,8 +247,6 @@ describe("Senden und Lesen mit allen Lager-Personas", () => {
     ["abteilungsleitung", 201],
     ["lagerleitung", 201],
     ["leitung", 201],
-    ["team", 201],
-    ["lesen", 403],
     ["ohneMitgliedschaft", 404],
     ["fremdeAbteilung", 404],
     ["ohneLogin", 401],
@@ -259,8 +259,6 @@ describe("Senden und Lesen mit allen Lager-Personas", () => {
       ["abteilungsleitung", 200],
       ["lagerleitung", 200],
       ["leitung", 403],
-      ["team", 403],
-      ["lesen", 403],
       ["ohneMitgliedschaft", 404],
       ["fremdeAbteilung", 404],
       ["ohneLogin", 401],
@@ -276,7 +274,7 @@ describe("Senden und Lesen mit allen Lager-Personas", () => {
 
   test("nicht anonym: die Lagerleitung sieht Absender und Text, die Person ihre eigenen Meldungen", async () => {
     const id = await neuesLager();
-    const a = await sende("team", id, {
+    const a = await sende("leitendeA", id, {
       art: "frage",
       text: "Wo schlafen wir?",
     });
@@ -292,11 +290,15 @@ describe("Senden und Lesen mit allen Lager-Personas", () => {
     expect(liste.body.eintraege[0]).toMatchObject({
       text: "Wo schlafen wir?",
       anonym: false,
-      von: { id: konten.team.id },
+      von: { id: konten.leitendeA.id },
     });
     expect(JSON.stringify(liste.body)).not.toContain("rueckfragecode");
     // Die Person liest ihre Meldung, andere nicht
-    const eigene = await anfrage(konten.team, "GET", `${L(id)}/eingang/eigene`);
+    const eigene = await anfrage(
+      konten.leitendeA,
+      "GET",
+      `${L(id)}/eingang/eigene`,
+    );
     expect(eigene.body.eintraege.map((e: { id: string }) => e.id)).toEqual([
       a.body.id,
     ]);
@@ -312,17 +314,17 @@ describe("Senden und Lesen mit allen Lager-Personas", () => {
   test("Ungültiges und Unbekanntes: 400 (auch ein Feld für Gesundheitsdaten oder eine Person)", async () => {
     for (const falsch of [
       { gesundheit: "Allergie" },
-      { personId: konten.team.id },
+      { personId: konten.leitendeA.id },
       { art: "beschwerde" },
       { text: "" },
       { text: "   " },
       { text: "x".repeat(5001) },
       { anonym: "ja" },
     ]) {
-      expect((await sende("team", lagerId, falsch)).status).toBe(400);
+      expect((await sende("leitendeA", lagerId, falsch)).status).toBe(400);
     }
     const ohneAnonym = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "POST",
       `${L(lagerId)}/eingang`,
       { art: "idee", text: "Text" },
@@ -333,7 +335,7 @@ describe("Senden und Lesen mit allen Lager-Personas", () => {
   test("Seitenwechsel: eine Abfrage mit Cursor, zwei Seiten ohne Doppelte", async () => {
     const id = await neuesLager();
     for (let i = 0; i < 5; i++)
-      await sende("team", id, { text: `Meldung ${i}` });
+      await sende("leitendeA", id, { text: `Meldung ${i}` });
     const eins = await lies("lagerleitung", id, "?limit=3");
     expect(eins.body.eintraege).toHaveLength(3);
     expect(eins.body.naechster).toBeTruthy();
@@ -379,8 +381,8 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     const [konto] = await db
       .select({ email: schema.user.email })
       .from(schema.user)
-      .where(eq(schema.user.id, konten.team.id!));
-    const muster = [konten.team.id!, konto!.email];
+      .where(eq(schema.user.id, konten.leitendeA.id!));
+    const muster = [konten.leitendeA.id!, konto!.email];
     const [lagerVorher] = await db
       .select({ seq: schema.lager.seq })
       .from(schema.lager)
@@ -392,7 +394,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     // Senden, mehrfach, mit allen Arten
     let code = "";
     for (const art of ["idee", "wunsch", "frage", "feedback"]) {
-      const a = await sende("team", lagerId, {
+      const a = await sende("leitendeA", lagerId, {
         art,
         text: `Anonym ${art}`,
         anonym: true,
@@ -440,7 +442,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
 
     // Die meldende Person liest Status und Antwort mit dem Code, nicht über die Liste
     const status = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "POST",
       `${L(lagerId)}/eingang/status`,
       {
@@ -449,8 +451,8 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     );
     expect(status.status).toBe(200);
     expect(
-      (await anfrage(konten.team, "GET", `${L(lagerId)}/eingang/eigene`)).body
-        .eintraege,
+      (await anfrage(konten.leitendeA, "GET", `${L(lagerId)}/eingang/eigene`))
+        .body.eintraege,
     ).toEqual([]);
 
     // Keine Person, keine Spur: gleiche Zahl der Zeilen mit ihrer ID oder E-Mail-Adresse wie vorher, in jeder Tabelle
@@ -474,7 +476,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     expect(lagerNachher!.seq - lagerVorher!.seq).toBeLessThanOrEqual(1);
     // Kein Log nennt die Person
     const logs = JSON.stringify(logZeilen.mock.calls);
-    expect(logs).not.toContain(konten.team.id!);
+    expect(logs).not.toContain(konten.leitendeA.id!);
     expect(logs).not.toContain(konto!.email);
     expect(logs).not.toContain("Anonym");
   });
@@ -498,7 +500,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
         art: "idee",
         text: "x",
         anonym: true,
-        personId: konten.team.id!,
+        personId: konten.leitendeA.id!,
         rueckfragecodeHash: "abc",
       }),
     ).rejects.toThrow();
@@ -517,10 +519,10 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     const [konto] = await db
       .select({ email: schema.user.email })
       .from(schema.user)
-      .where(eq(schema.user.id, konten.team.id!));
-    const vorher = await vorkommen([konten.team.id!, konto!.email]);
-    await sende("team", lagerId);
-    const nachher = await vorkommen([konten.team.id!, konto!.email]);
+      .where(eq(schema.user.id, konten.leitendeA.id!));
+    const vorher = await vorkommen([konten.leitendeA.id!, konto!.email]);
+    await sende("leitendeA", lagerId);
+    const nachher = await vorkommen([konten.leitendeA.id!, konto!.email]);
     expect(nachher.eingang! - vorher.eingang!).toBe(1);
   });
 
@@ -532,7 +534,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
         .from(schema.aktivitaet)
         .where(
           and(
-            eq(schema.aktivitaet.userId, konten.team.id!),
+            eq(schema.aktivitaet.userId, konten.leitendeA.id!),
             eq(schema.aktivitaet.aktion, "POST /api/v1/lager/:id/eingang"),
           ),
         );
@@ -542,7 +544,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
       const res = await appMitProtokoll.request(`${L(lagerId)}/eingang`, {
         method: "POST",
         headers: {
-          ...konten.team.headers,
+          ...konten.leitendeA.headers,
           "content-type": "application/json",
           "content-length": String(Buffer.byteLength(body)),
         },
@@ -558,8 +560,8 @@ describe("Anonym heisst: die Person steht nirgends", () => {
   });
 
   test("Antwort an die anonyme Person: kein Push, keine Benachrichtigung; mit dem Code liest sie die Antwort, ein falscher Code gibt 404", async () => {
-    const t = await legeToken(konten.team.id!);
-    const a = await sende("team", lagerId, { anonym: true, art: "frage" });
+    const t = await legeToken(konten.leitendeA.id!);
+    const a = await sende("leitendeA", lagerId, { anonym: true, art: "frage" });
     const code = a.body.rueckfragecode;
     const [zeile] = await db
       .select()
@@ -580,7 +582,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
         .where(eq(schema.lagerBenachrichtigung.objektId, zeile!.id)),
     ).toEqual([]);
     const s = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "POST",
       `${L(lagerId)}/eingang/status`,
       {
@@ -596,8 +598,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     });
     // Der Code gilt nur in seinem Lager und nur für Mitglieder mit eingang.senden
     for (const [persona, lager, erwartet] of [
-      ["team", "falsch", 404],
-      ["lesen", lagerId, 403],
+      ["leitendeA", "falsch", 404],
       ["ohneMitgliedschaft", lagerId, 404],
     ] as const) {
       const r = await anfrage(
@@ -608,15 +609,31 @@ describe("Anonym heisst: die Person steht nirgends", () => {
       );
       expect(r.status, persona).toBe(erwartet);
     }
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId,
+      rolle: "leitung",
+      recht: "eingang.senden",
+      erlaubt: false,
+    });
+    const ohneRecht = await anfrage(
+      konten.leitendeA,
+      "POST",
+      `${L(lagerId)}/eingang/status`,
+      { code },
+    );
+    expect(ohneRecht.status).toBe(403);
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
     const falsch = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "POST",
       `${L(lagerId)}/eingang/status`,
       { code: neuerRueckfragecode().code },
     );
     expect(falsch.status).toBe(404);
     const unsinn = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "POST",
       `${L(lagerId)}/eingang/status`,
       { code: "kein code" },
@@ -629,15 +646,19 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     const id = await neuesLager();
     for (let i = 0; i < 60; i++) {
       // Wechselnde Konten: Das Limit zählt das Lager, nicht die Person
-      const persona = (["team", "leitung", "lagerleitung"] as const)[i % 3]!;
+      const persona = (["leitendeA", "leitung", "lagerleitung"] as const)[
+        i % 3
+      ]!;
       expect(
         (await sende(persona, id, { anonym: true, text: `m${i}` })).status,
       ).toBe(201);
     }
-    expect((await sende("team", id, { anonym: true })).status).toBe(429);
+    expect((await sende("leitendeA", id, { anonym: true })).status).toBe(429);
     expect((await sende("leitung", id, { anonym: true })).status).toBe(429);
     const anderes = await neuesLager();
-    expect((await sende("team", anderes, { anonym: true })).status).toBe(201);
+    expect((await sende("leitendeA", anderes, { anonym: true })).status).toBe(
+      201,
+    );
   });
 
   test("Rate-Limit für Rückfrage-Codes je Lager", async () => {
@@ -645,7 +666,7 @@ describe("Anonym heisst: die Person steht nirgends", () => {
     let letzte = 0;
     for (let i = 0; i < 121; i++) {
       letzte = (
-        await anfrage(konten.team, "POST", `${L(id)}/eingang/status`, {
+        await anfrage(konten.leitendeA, "POST", `${L(id)}/eingang/status`, {
           code: neuerRueckfragecode().code,
         })
       ).status;
@@ -656,18 +677,18 @@ describe("Anonym heisst: die Person steht nirgends", () => {
 
 describe("Benannte Rückfragen: Antwort per Push", () => {
   let lagerId: string;
-  let teamToken: string;
+  let absenderToken: string;
   beforeAll(async () => {
     lagerId = await neuesLager("aktiv", "Seelager");
     // Frisch: Ein Token aus einem früheren Test würde mitzählen
     await db
       .delete(schema.pushToken)
-      .where(eq(schema.pushToken.userId, konten.team.id!));
-    teamToken = await legeToken(konten.team.id!);
+      .where(eq(schema.pushToken.userId, konten.leitendeA.id!));
+    absenderToken = await legeToken(konten.leitendeA.id!);
   });
 
   test("die Antwort geht an die Person, ohne Text, mit Titel der Art und Lagertitel; eine Zeile in der Glocke", async () => {
-    const a = await sende("team", lagerId, {
+    const a = await sende("leitendeA", lagerId, {
       art: "frage",
       text: "Geheime Frage",
     });
@@ -681,9 +702,9 @@ describe("Benannte Rückfragen: Antwort per Push", () => {
     expect(p.body).toMatchObject({
       antwort: "Geheime Antwort",
       version: 2,
-      von: { id: konten.team.id },
+      von: { id: konten.leitendeA.id },
     });
-    expect(gesendet.map((g) => g.token)).toEqual([teamToken]);
+    expect(gesendet.map((g) => g.token)).toEqual([absenderToken]);
     expect(gesendet[0]!.notification).toEqual({
       title: "Antwort auf deine Nachricht",
       body: "Seelager",
@@ -697,19 +718,19 @@ describe("Benannte Rückfragen: Antwort per Push", () => {
       .where(eq(schema.lagerBenachrichtigung.objektId, a.body.id));
     expect(zeilen).toHaveLength(1);
     expect(zeilen[0]).toMatchObject({
-      personId: konten.team.id,
+      personId: konten.leitendeA.id,
       art: "eingang_antwort",
       objektTyp: "eingang",
     });
     // Die App öffnet das Ziel; die Person liest die Antwort unter «eigene»
     const auf = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "GET",
       `/api/v1/lager/aufloesen/lager_eingang/${a.body.id}`,
     );
     expect(auf.status).toBe(200);
     const eigene = await anfrage(
-      konten.team,
+      konten.leitendeA,
       "GET",
       `${L(lagerId)}/eingang/eigene`,
     );
@@ -731,11 +752,11 @@ describe("Benannte Rückfragen: Antwort per Push", () => {
 
   test("wer die Art abgeschaltet hat, bekommt weder Push noch Zeile", async () => {
     await db.insert(schema.lagerBenachrichtigungEinstellung).values({
-      personId: konten.team.id!,
+      personId: konten.leitendeA.id!,
       art: "eingang_antwort",
       aktiv: false,
     });
-    const a = await sende("team", lagerId, { art: "frage" });
+    const a = await sende("leitendeA", lagerId, { art: "frage" });
     await anfrage(
       konten.lagerleitung,
       "PATCH",
@@ -752,7 +773,10 @@ describe("Benannte Rückfragen: Antwort per Push", () => {
     await db
       .delete(schema.lagerBenachrichtigungEinstellung)
       .where(
-        eq(schema.lagerBenachrichtigungEinstellung.personId, konten.team.id!),
+        eq(
+          schema.lagerBenachrichtigungEinstellung.personId,
+          konten.leitendeA.id!,
+        ),
       );
   });
 
@@ -788,9 +812,9 @@ describe("Bearbeiten, Zuordnen, Löschen", () => {
   // Eine frische anonyme Meldung, gefunden über ihren Text (die Reihenfolge am selben Tag ist zufällig)
   const neu = async () => {
     const text = `neu-${randomUUID()}`;
-    expect((await sende("team", lagerId, { anonym: true, text })).status).toBe(
-      201,
-    );
+    expect(
+      (await sende("leitendeA", lagerId, { anonym: true, text })).status,
+    ).toBe(201);
     const liste = await lies("lagerleitung", lagerId, "?limit=100");
     return liste.body.eintraege.find((e: { text: string }) => e.text === text);
   };
@@ -950,7 +974,7 @@ describe("Bearbeiten, Zuordnen, Löschen", () => {
 
   test("Rechte je Lager: Lesen und Antworten sind getrennt; ohne Lesen kein Antworten; ohne «senden» kein Senden", async () => {
     const id = await neuesLager();
-    await sende("team", id, { anonym: true });
+    await sende("leitendeA", id, { anonym: true });
     const e = (await lies("lagerleitung", id)).body.eintraege[0];
     expect((await lies("leitung", id)).status).toBe(403);
     await db.insert(schema.lagerRolleRecht).values([
@@ -989,11 +1013,11 @@ describe("Bearbeiten, Zuordnen, Löschen", () => {
     ).toBe(200);
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: id,
-      rolle: "team",
+      rolle: "leitung",
       recht: "eingang.senden",
       erlaubt: false,
     });
-    expect((await sende("team", id)).status).toBe(403);
+    expect((await sende("leitendeA", id)).status).toBe(403);
   });
 
   test("Löschen: endgültig, mit Version; danach 404", async () => {
@@ -1067,12 +1091,12 @@ describe("Bearbeiten, Zuordnen, Löschen", () => {
 describe("Abgeschlossenes Lager, Feed und Last", () => {
   test("Senden und Antworten sind gesperrt (409), den Code lesen geht weiter", async () => {
     const id = await neuesLager();
-    const a = await sende("team", id, { anonym: true });
+    const a = await sende("leitendeA", id, { anonym: true });
     await db
       .update(schema.lager)
       .set({ status: "abgeschlossen" })
       .where(eq(schema.lager.id, id));
-    expect((await sende("team", id)).status).toBe(409);
+    expect((await sende("leitendeA", id)).status).toBe(409);
     const [z] = await db
       .select()
       .from(schema.eingang)
@@ -1092,7 +1116,7 @@ describe("Abgeschlossenes Lager, Feed und Last", () => {
     ).toBe(409);
     expect(
       (
-        await anfrage(konten.team, "POST", `${L(id)}/eingang/status`, {
+        await anfrage(konten.leitendeA, "POST", `${L(id)}/eingang/status`, {
           code: a.body.rueckfragecode,
         })
       ).status,
@@ -1107,8 +1131,8 @@ describe("Abgeschlossenes Lager, Feed und Last", () => {
       "GET",
       `${L(id)}/aenderungen`,
     );
-    await sende("team", id);
-    await sende("team", id, { anonym: true });
+    await sende("leitendeA", id);
+    await sende("leitendeA", id, { anonym: true });
     const nachher = await anfrage(
       konten.lagerleitung,
       "GET",
@@ -1128,9 +1152,9 @@ describe("Abgeschlossenes Lager, Feed und Last", () => {
       expect(a.status).toBe(200);
       return { n: abfragen - vorher, meldungen: a.body.eintraege.length };
     };
-    await sende("team", id, { anonym: true });
+    await sende("leitendeA", id, { anonym: true });
     const klein = await zaehle();
-    for (let i = 0; i < 11; i++) await sende("team", id, { anonym: true });
+    for (let i = 0; i < 11; i++) await sende("leitendeA", id, { anonym: true });
     const gross = await zaehle();
     expect(klein.meldungen).toBe(1);
     expect(gross.meldungen).toBe(12);
@@ -1146,9 +1170,9 @@ describe("Als Traktandum zurücknehmen (#521)", () => {
   const leitung = () => konten.lagerleitung;
   async function mitTraktandum() {
     const text = `neu-${randomUUID()}`;
-    expect((await sende("team", lagerId, { anonym: true, text })).status).toBe(
-      201,
-    );
+    expect(
+      (await sende("leitendeA", lagerId, { anonym: true, text })).status,
+    ).toBe(201);
     const e = (
       await lies("lagerleitung", lagerId, "?limit=100")
     ).body.eintraege.find((z: { text: string }) => z.text === text);
@@ -1227,11 +1251,16 @@ describe("Als Traktandum zurücknehmen (#521)", () => {
     });
   });
 
-  test("Recht wie beim Anlegen: Team 403, ungültige Version 400", async () => {
+  test("Recht wie beim Anlegen: Leitung 403, ungültige Version 400", async () => {
     const t = await mitTraktandum();
     expect(
-      (await anfrage(konten.team, "DELETE", `${t.pfad}?version=${t.version}`))
-        .status,
+      (
+        await anfrage(
+          konten.leitendeA,
+          "DELETE",
+          `${t.pfad}?version=${t.version}`,
+        )
+      ).status,
     ).toBe(403);
     expect(
       (await anfrage(leitung(), "DELETE", `${t.pfad}?version=0`)).status,

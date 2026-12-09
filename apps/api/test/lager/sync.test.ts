@@ -238,6 +238,23 @@ const feed = async (person: string, abfrage: string, id = lagerId) => {
   return { status: antwort.status, body: await antwort.json() };
 };
 
+// Nimmt der Leitung im Lager für die Dauer von fn das Leserecht an «objekt»
+async function ohneLeserecht<T>(fn: () => Promise<T>) {
+  await db.insert(schema.lagerRolleRecht).values({
+    lagerId,
+    rolle: "leitung",
+    recht: "aufgaben.lesen_alle",
+    erlaubt: false,
+  });
+  try {
+    return await fn();
+  } finally {
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+  }
+}
+
 beforeAll(async () => {
   await besitzer.unsafe(`drop schema if exists ${SCHEMA} cascade`);
   await besitzer.unsafe(`create schema ${SCHEMA}`);
@@ -315,9 +332,7 @@ beforeAll(async () => {
     };
   };
   await Promise.all(
-    ["lagerleitung", "leitung", "team", "lesen", "ohne"].map((n) =>
-      konto(n, abteilungId),
-    ),
+    ["lagerleitung", "leitung", "ohne"].map((n) => konto(n, abteilungId)),
   );
   await konto("fremd", fremdeAbteilungId);
   const legeLager = async (
@@ -340,7 +355,7 @@ beforeAll(async () => {
   zuId = await legeLager(abteilungId, "abgeschlossen");
   fremdLagerId = await legeLager(fremdeAbteilungId, "aktiv");
   for (const l of [lagerId, zuId]) {
-    for (const rolle of ["lagerleitung", "leitung", "team", "lesen"] as const) {
+    for (const rolle of ["lagerleitung", "leitung"] as const) {
       await db
         .insert(schema.lagerMitglied)
         .values({ lagerId: l, personId: personen[rolle]!.id, rolle });
@@ -923,9 +938,11 @@ describe("Feed", () => {
     const alle = ["fest", "objekt", "offen", "teil", "verweis"];
     expect(await stand("lagerleitung")).toEqual({ seq, objekttypen: alle });
     expect(await stand("leitung")).toEqual({ seq, objekttypen: alle });
-    expect(await stand("lesen")).toEqual({ seq, objekttypen: alle });
-    // Das Team liest nicht alle Aufgaben
-    expect(await stand("team")).toEqual({ seq, objekttypen: ["offen"] });
+    // Ohne das Recht auf alle Aufgaben fehlt der Typ
+    expect(await ohneLeserecht(() => stand("leitung"))).toEqual({
+      seq,
+      objekttypen: ["offen"],
+    });
   });
 
   test("ungültige Abfrage: 400, auch bei unbekanntem Schlüssel", async () => {
@@ -987,15 +1004,19 @@ describe("Feed: Rechte und Mandanten", () => {
     expect(typen(body).sort()).toEqual(["objekt", "offen"]);
   });
 
-  test("Team ohne Leserecht an «objekt» bekommt nur den Typ «offen», nie eine Zeilen-ID von objekt", async () => {
-    const { body } = await feed("team", `?seit=${startSeq}`);
+  test("Leitung ohne Leserecht an «objekt» bekommt nur den Typ «offen», nie eine Zeilen-ID von objekt", async () => {
+    const { body } = await ohneLeserecht(() =>
+      feed("leitung", `?seit=${startSeq}`),
+    );
     expect(typen(body)).toEqual(["offen"]);
     expect(ids(body)).not.toContain(normal);
     expect(ids(body)).not.toContain(intern);
   });
 
   test("auch eine Seite, deren Einträge alle herausgefiltert werden, bringt den Stand voran", async () => {
-    const { body } = await feed("team", `?seit=${startSeq}&limit=2`);
+    const { body } = await ohneLeserecht(() =>
+      feed("leitung", `?seit=${startSeq}&limit=2`),
+    );
     const seite = body as Feed;
     expect(seite.eintraege).toEqual([]);
     expect(seite.bis).toBe(startSeq + 2);
@@ -1049,7 +1070,7 @@ describe("abgeschlossenes Lager", () => {
     expect(await lagerSeq(zuId)).toEqual(vorher);
     expect((await eintraege(zuId)).length).toBe(0);
     expect((await feed("lagerleitung", "?seit=0", zuId)).status).toBe(200);
-    expect((await feed("team", "", zuId)).status).toBe(200);
+    expect((await feed("leitung", "", zuId)).status).toBe(200);
   });
 });
 

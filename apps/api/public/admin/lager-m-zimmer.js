@@ -1,7 +1,6 @@
 import { anfrage } from "./api.js";
 import {
   auswahl,
-  avatar,
   dialogFormular,
   el,
   feld,

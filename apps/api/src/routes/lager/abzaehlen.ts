@@ -43,7 +43,7 @@ const haken = z
 // Zurücksetzen verlangt die ausdrückliche Bestätigung im Body: Ein vergessener Aufruf oder ein falscher Pfad löscht keinen Stand
 const zuruecksetzen = z.strictObject({ bestaetigt: z.literal(true) });
 
-// Abzählliste des Lagers (#384): eine gemeinsame Liste für alle, die abzählen («x von y da»). Lesen braucht teilnehmer.lesen, Abhaken und Zurücksetzen abzaehlen.schreiben (Standard: Lagerleitung, Leitung und Team). Beides ändert nur den Haken, nie die Teilnehmenden: Das Team löscht nichts. Der Haken ist ein Zustand, den jeder Schreiber auf denselben Wert setzt; er hat darum keine Versionsprüfung und kein 409 bei zwei gleichzeitigen Antworten (lager/sync.ts setzeZeilen)
+// Abzählliste des Lagers (#384): eine gemeinsame Liste für alle, die abzählen («x von y da»). Lesen braucht teilnehmer.lesen, Abhaken und Zurücksetzen abzaehlen.schreiben (Standard: Lagerleitung und Leitung). Beides ändert nur den Haken, nie die Teilnehmenden: Das Team löscht nichts. Der Haken ist ein Zustand, den jeder Schreiber auf denselben Wert setzt; er hat darum keine Versionsprüfung und kein 409 bei zwei gleichzeitigen Antworten (lager/sync.ts setzeZeilen)
 export function erstelleAbzaehlenRouten({ db }: { db: Db }) {
   const lesen = lagerZugriff(db, { recht: "teilnehmer.lesen" });
   const schreiben = lagerZugriff(db, { recht: "abzaehlen.schreiben" });

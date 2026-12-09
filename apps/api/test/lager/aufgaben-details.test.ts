@@ -8,6 +8,7 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from "vitest";
@@ -70,8 +71,6 @@ afterEach(() => vi.restoreAllMocks());
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -141,7 +140,24 @@ async function anfrage(
 const L = (id = lagerId) => `/api/v1/lager/${id}`;
 const A = (aufgabeId: string, id = lagerId) => `${L(id)}/aufgaben/${aufgabeId}`;
 const leiter = () => konten.lagerleitung;
-const team = () => konten.team;
+const leitung = () => konten.leitung;
+// Rechte der Rolle leitung in einem Lager entziehen und wieder auf den Standard setzen
+async function entziehe(id: string, ...rechte: string[]) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+}
+async function standardRechte(id: string) {
+  await db
+    .delete(schema.lagerRolleRecht)
+    .where(eq(schema.lagerRolleRecht.lagerId, id));
+}
+const NUR_EIGENE = ["aufgaben.lesen_alle", "aufgaben.bearbeiten"];
 
 type AufgabeAntwort = {
   id: string;
@@ -205,7 +221,7 @@ async function mitglied(lager = lagerId) {
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId: lager, personId: p!.id, rolle: "team" });
+    .values({ lagerId: lager, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 async function ressort(lager = lagerId) {
@@ -229,24 +245,14 @@ const statusSetzen = (
 ) => anfrage(konto, "PUT", `${A(aufgabe.id, id)}/status`, { version, status });
 
 describe("Rechte je Lager-Persona", () => {
-  const erwartung = (
-    werte: Partial<Record<LagerPersona, number>>,
-    grundlage: number,
-  ): Record<LagerPersona, number> => ({
+  const erwartung = (grundlage: number): Record<LagerPersona, number> => ({
     abteilungsleitung: grundlage,
     lagerleitung: grundlage,
     leitung: grundlage,
-    team: grundlage,
-    lesen: grundlage,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
-    ...werte,
   });
-  // Die Aufgabe gehört niemandem: Das Team sieht sie nicht. Leitung und Lesen lesen alles
-  const lesen = erwartung({ team: 404 }, 200);
-  const schreiben = (erfolg: number) =>
-    erwartung({ team: 403, lesen: 403 }, erfolg);
 
   test.each(LAGER_PERSONAS)("%s: lesen und schreiben", async (p) => {
     const a = await neu();
@@ -282,19 +288,17 @@ describe("Rechte je Lager-Persona", () => {
         mitVersion: 1,
       }),
     };
-    const nurBearbeiter = erwartung({ team: 403, lesen: 403 }, 200);
-    expect(r.details.status).toBe(lesen[p]);
-    // Der Verlauf braucht verlauf.lesen: Das hat das Team nicht
-    expect(r.verlauf.status).toBe(erwartung({ team: 403 }, 200)[p]);
-    expect(r.duplikate.status).toBe(nurBearbeiter[p]);
+    expect(r.details.status).toBe(erwartung(200)[p]);
+    expect(r.verlauf.status).toBe(erwartung(200)[p]);
+    expect(r.duplikate.status).toBe(erwartung(200)[p]);
     // Anlegen 201, Ändern 200 (Version 1 ist noch frisch, ausser der Text-Test unten)
-    expect(r.anlegen.status).toBe(schreiben(201)[p]);
-    expect(r.aendern.status).toBe(erwartung({ team: 404, lesen: 403 }, 200)[p]);
-    expect(r.linkAnlegen.status).toBe(schreiben(201)[p]);
-    expect(r.linkAendern.status).toBe(schreiben(200)[p]);
-    expect(r.stichworte.status).toBe(schreiben(200)[p]);
+    expect(r.anlegen.status).toBe(erwartung(201)[p]);
+    expect(r.aendern.status).toBe(erwartung(200)[p]);
+    expect(r.linkAnlegen.status).toBe(erwartung(201)[p]);
+    expect(r.linkAendern.status).toBe(erwartung(200)[p]);
+    expect(r.stichworte.status).toBe(erwartung(200)[p]);
     // Die zweite Aufgabe gibt es nicht: Wer schreiben darf, bekommt 404
-    expect(r.zusammen.status).toBe(schreiben(404)[p]);
+    expect(r.zusammen.status).toBe(erwartung(404)[p]);
   });
 
   test("abgeschlossenes Lager: schreiben 409, lesen 200", async () => {
@@ -323,7 +327,7 @@ describe("Rechte je Lager-Persona", () => {
       expect(r.status, `${methode} ${url}`).toBe(409);
       expect(r.body.code).toBe("LAGER_GESCHLOSSEN");
     }
-    expect((await anfrage(konten.lesen, "GET", `${pfad}/details`)).status).toBe(
+    expect((await anfrage(leitung(), "GET", `${pfad}/details`)).status).toBe(
       200,
     );
   });
@@ -396,16 +400,19 @@ describe("Rechte je Lager-Persona", () => {
   });
 });
 
-describe("Team an eigenen Aufgaben", () => {
+describe("Nur aufgaben.eigene an eigenen Aufgaben", () => {
+  beforeAll(() => entziehe(lagerId, ...NUR_EIGENE));
+  afterAll(() => standardRechte(lagerId));
+
   test("liest die Details und hakt ab, ändert aber sonst nichts; eine fremde Aufgabe ist 404", async () => {
-    const eigene = await neu({ verantwortlichPersonId: team().id });
-    const unterstuetzt = await neu({ unterstuetzungPersonIds: [team().id] });
+    const eigene = await neu({ verantwortlichPersonId: leitung().id });
+    const unterstuetzt = await neu({ unterstuetzungPersonIds: [leitung().id] });
     const fremde = await neu();
     for (const a of [eigene, unterstuetzt]) {
       const p = await punkt(a.id);
-      expect((await details(a.id, team())).checkliste).toHaveLength(1);
+      expect((await details(a.id, leitung())).checkliste).toHaveLength(1);
       const hakt = await anfrage(
-        team(),
+        leitung(),
         "PATCH",
         `${A(a.id)}/checkliste/${p.id}`,
         {
@@ -416,12 +423,12 @@ describe("Team an eigenen Aufgaben", () => {
       expect(hakt.status).toBe(200);
       expect(hakt.body).toMatchObject({
         erledigt: true,
-        erledigtVonPersonId: team().id,
+        erledigtVonPersonId: leitung().id,
         version: 2,
       });
       // Wieder öffnen leert die Person
       const offen = await anfrage(
-        team(),
+        leitung(),
         "PATCH",
         `${A(a.id)}/checkliste/${p.id}`,
         {
@@ -433,7 +440,7 @@ describe("Team an eigenen Aufgaben", () => {
         erledigt: false,
         erledigtVonPersonId: null,
       });
-      // Den Text ändern, anlegen, löschen darf das Team nicht
+      // Den Text ändern, anlegen, löschen geht damit nicht
       for (const [methode, url, body] of [
         ["PATCH", `${A(a.id)}/checkliste/${p.id}`, { version: 3, text: "X" }],
         [
@@ -451,41 +458,51 @@ describe("Team an eigenen Aufgaben", () => {
         ["PUT", `${A(a.id)}/stichworte`, { version: 1, stichworte: [] }],
       ] as const) {
         expect(
-          (await anfrage(team(), methode, url, body)).status,
+          (await anfrage(leitung(), methode, url, body)).status,
           `${methode} ${url}`,
         ).toBe(403);
       }
     }
     const pf = await punkt(fremde.id);
     expect(
-      (await anfrage(team(), "GET", `${A(fremde.id)}/details`)).status,
+      (await anfrage(leitung(), "GET", `${A(fremde.id)}/details`)).status,
     ).toBe(404);
     expect(
       (
-        await anfrage(team(), "PATCH", `${A(fremde.id)}/checkliste/${pf.id}`, {
-          version: 1,
-          erledigt: true,
-        })
+        await anfrage(
+          leitung(),
+          "PATCH",
+          `${A(fremde.id)}/checkliste/${pf.id}`,
+          {
+            version: 1,
+            erledigt: true,
+          },
+        )
       ).status,
     ).toBe(404);
     // Auch mit einem Text: erst die Aufgabe (404), dann das Recht
     expect(
       (
-        await anfrage(team(), "PATCH", `${A(fremde.id)}/checkliste/${pf.id}`, {
-          version: 1,
-          text: "X",
-        })
+        await anfrage(
+          leitung(),
+          "PATCH",
+          `${A(fremde.id)}/checkliste/${pf.id}`,
+          {
+            version: 1,
+            text: "X",
+          },
+        )
       ).status,
     ).toBe(404);
   });
 
-  test("der Feed zeigt dem Team nur die Details eigener Aufgaben", async () => {
+  test("der Feed zeigt nur die Details eigener Aufgaben", async () => {
     const id = await neuesLager();
     const [vorher] = await db
       .select({ seq: schema.lager.seq })
       .from(schema.lager)
       .where(eq(schema.lager.id, id));
-    const eigene = await neu({ verantwortlichPersonId: team().id }, id);
+    const eigene = await neu({ verantwortlichPersonId: leitung().id }, id);
     const fremde = await neu({}, id);
     const pe = await punkt(eigene.id, "Eigen", id);
     const pf = await punkt(fremde.id, "Fremd", id);
@@ -497,8 +514,9 @@ describe("Team an eigenen Aufgaben", () => {
           (e: { objekttyp: string }) => e.objekttyp === "aufgabe_checkpunkt",
         )
         .map((e: { id: string }) => e.id);
-    expect(await feed(team())).toEqual([pe.id]);
-    expect((await feed(konten.lesen)).sort()).toEqual([pe.id, pf.id].sort());
+    expect((await feed(leitung())).sort()).toEqual([pe.id, pf.id].sort());
+    await entziehe(id, ...NUR_EIGENE);
+    expect(await feed(leitung())).toEqual([pe.id]);
   });
 });
 
@@ -653,14 +671,14 @@ describe("Checkliste", () => {
   });
 
   test("zwei Personen, die verschiedene Punkte abhaken, überschreiben sich nicht", async () => {
-    const a = await neu({ verantwortlichPersonId: team().id });
+    const a = await neu({ verantwortlichPersonId: leitung().id });
     const [p1, p2] = [await punkt(a.id, "Eins"), await punkt(a.id, "Zwei")];
     const [r1, r2] = await Promise.all([
       anfrage(leiter(), "PATCH", `${A(a.id)}/checkliste/${p1.id}`, {
         version: 1,
         erledigt: true,
       }),
-      anfrage(team(), "PATCH", `${A(a.id)}/checkliste/${p2.id}`, {
+      anfrage(leitung(), "PATCH", `${A(a.id)}/checkliste/${p2.id}`, {
         version: 1,
         erledigt: true,
       }),
@@ -671,7 +689,7 @@ describe("Checkliste", () => {
       d.checkliste.map((p) => [p.text, p.erledigt, p.erledigtVonPersonId]),
     ).toEqual([
       ["Eins", true, leiter().id],
-      ["Zwei", true, team().id],
+      ["Zwei", true, leitung().id],
     ]);
   });
 
@@ -1238,15 +1256,17 @@ describe("Wiederholung", () => {
     expect(await folgen(d.id)).toHaveLength(0);
   });
 
-  test("das Team erledigt eine eigene wiederkehrende Aufgabe; die Warteschlange legt die nächste einmal an", async () => {
+  test("mit aufgaben.eigene eine eigene wiederkehrende Aufgabe erledigen; die Warteschlange legt die nächste einmal an", async () => {
+    await entziehe(lagerId, ...NUR_EIGENE);
+    onTestFinished(() => standardRechte(lagerId));
     const a = await neu({
-      titel: "Team",
+      titel: "Eigene",
       wiederholung: "w1",
-      verantwortlichPersonId: team().id,
+      verantwortlichPersonId: leitung().id,
     });
-    expect((await statusSetzen(a, 1, "erledigt", lagerId, team())).status).toBe(
-      200,
-    );
+    expect(
+      (await statusSetzen(a, 1, "erledigt", lagerId, leitung())).status,
+    ).toBe(200);
     expect(await folgen(a.id)).toHaveLength(1);
 
     const b = await neu({ titel: "Queue", wiederholung: "w1" });
@@ -1662,12 +1682,13 @@ describe("Verlauf", () => {
     expect(
       (await anfrage(leiter(), "GET", `${A(a.id, id)}/verlauf?x=1`)).status,
     ).toBe(400);
-    // Lesen darf, das Team nicht
+    // Der Verlauf braucht verlauf.lesen
     expect(
-      (await anfrage(konten.lesen, "GET", `${A(a.id, id)}/verlauf`)).status,
+      (await anfrage(leitung(), "GET", `${A(a.id, id)}/verlauf`)).status,
     ).toBe(200);
+    await entziehe(id, "verlauf.lesen");
     expect(
-      (await anfrage(team(), "GET", `${A(a.id, id)}/verlauf`)).status,
+      (await anfrage(leitung(), "GET", `${A(a.id, id)}/verlauf`)).status,
     ).toBe(403);
   });
 });
@@ -1760,12 +1781,14 @@ describe("Warteschlange für Offline-Änderungen", () => {
     expect(await details(a.id)).toMatchObject({ checkliste: [], links: [] });
   });
 
-  test("das Team darf eigene Punkte abhaken, sonst nichts; eine fremde Aufgabe wird abgelehnt", async () => {
-    const eigene = await neu({ verantwortlichPersonId: team().id });
+  test("mit aufgaben.eigene nur eigene Punkte abhaken; eine fremde Aufgabe wird abgelehnt", async () => {
+    await entziehe(lagerId, ...NUR_EIGENE);
+    onTestFinished(() => standardRechte(lagerId));
+    const eigene = await neu({ verantwortlichPersonId: leitung().id });
     const fremde = await neu();
     const pe = await punkt(eigene.id);
     const pf = await punkt(fremde.id);
-    const [ok, fremd, anlegen, text] = await sende(team(), [
+    const [ok, fremd, anlegen, text] = await sende(leitung(), [
       {
         typ: "checkpunkt.abhaken",
         nutzlast: {

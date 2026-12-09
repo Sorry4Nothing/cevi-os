@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L2a (#378): Höcks, Traktanden, Anwesenheit, Höck-Modus, Entscheide und die Kalenderdatei. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Standard der Rechte: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alle Höcks; Lesen liest alle, schreibt nichts (403); das Team hat nur hoecks.team_lesen: Es liest die Liste (nur Team-Höcks), einen Höck der Lagerleitung gibt es für das Team nicht (404, auch als Kalenderdatei), Höck-Modus, Entscheide, wartende Punkte und jede Änderung sind 403. Das Ziel der Matrix ist ein Höck der Art «lagerleitung». Im abgeschlossenen Lager antwortet jede Rolle mit dem Recht 409 auf eine Änderung, die anderen bleiben bei 403 (das Recht kommt vor dem Schreibschutz). Nicht-Mitglied und fremde Abteilung 404.
+// Standard der Rechte: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten alle Höcks. Das Ziel der Matrix ist ein Höck der Art «lagerleitung». Im abgeschlossenen Lager antwortet eine Änderung mit 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -26,17 +26,17 @@ const verwalter = ["abteilungsleitung", "lagerleitung", "leitung"] as const;
 const fuerVerwalter = (erfolg: number) =>
   Object.fromEntries(verwalter.map((p) => [p, erfolg]));
 
-// Alle lesen: auch das Team (Liste mit Team-Höcks)
+// Alle Rollen lesen die Liste
 const lesenAlleRollen = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),
 };
-// Der Höck der Matrix gehört der Lagerleitung: Das Team sieht ihn nicht
+// Auch den Höck der Lagerleitung sieht jede Rolle
 const lesenEinzeln = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),
 };
-// Nur mit hoecks.lesen_alle: das Team nicht
+// Mit hoecks.lesen_alle: beide Rollen
 const lesenNurAlle = {
   aktiv: status({ ...nichtMitglied }, 200),
   abgeschlossen: status({ ...nichtMitglied }, 200),

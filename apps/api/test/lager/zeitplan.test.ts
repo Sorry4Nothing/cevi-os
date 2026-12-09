@@ -82,8 +82,6 @@ afterEach(() => vi.restoreAllMocks());
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -189,7 +187,10 @@ async function neueAufgabe(werte: Record<string, unknown>, id = lagerId) {
     fristVersatzTage: number | null;
   };
 }
-async function mitglied(lager = lagerId, rolle: "team" | "leitung" = "team") {
+async function mitglied(
+  lager = lagerId,
+  rolle: "leitung" | "lagerleitung" = "leitung",
+) {
   const [p] = await db
     .insert(schema.user)
     .values({
@@ -252,8 +253,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -262,8 +261,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: 403,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -329,12 +326,11 @@ describe("Rechte je Lager-Persona", () => {
     expect((await anfrage(leiter(), "GET", Z(geschlossenId))).status).toBe(200);
   });
 
-  test("die Rechte stehen je Lager in den Einstellungen: Leitung mit zeitplan.bearbeiten darf, Lesen ohne aufgaben.bearbeiten nicht verschieben", async () => {
+  test("die Rechte stehen je Lager in den Einstellungen: Leitung mit zeitplan.bearbeiten darf, ohne aufgaben.bearbeiten nicht verschieben", async () => {
     const l = await neuesLager();
     const einstellen = await anfrage(leiter(), "PUT", `${L(l)}/rechte`, {
       rechte: [
         { rolle: "leitung", recht: "zeitplan.bearbeiten", erlaubt: true },
-        { rolle: "lesen", recht: "zeitplan.bearbeiten", erlaubt: true },
       ],
     });
     expect(einstellen.status).toBe(204);
@@ -357,17 +353,23 @@ describe("Rechte je Lager-Persona", () => {
         )
       ).status,
     ).toBe(200);
-    // Lesen darf den Zeitplan ändern, aber keine Fristen von Aufgaben verschieben
+    // Ohne aufgaben.bearbeiten: Zeitplan ändern geht, Fristen von Aufgaben verschieben nicht
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: l,
+      rolle: "leitung",
+      recht: "aufgaben.bearbeiten",
+      erlaubt: false,
+    });
     expect(
       (
-        await anfrage(konten.lesen, "POST", `${Z(l)}/meilensteine`, {
-          titel: "Lesen",
+        await anfrage(konten.leitung, "POST", `${Z(l)}/meilensteine`, {
+          titel: "Ohne Aufgaben",
           datum: "2027-05-03",
         })
       ).status,
     ).toBe(201);
     const verboten = await anfrage(
-      konten.lesen,
+      konten.leitung,
       "POST",
       `${Z(l)}/meilensteine/${m.id}/verschieben`,
       { trocken: true, datum: "2027-05-09", version: m.version },
@@ -852,7 +854,7 @@ describe("Lagertage und Tagesabschnitte", () => {
     expect(viele.sql).toHaveLength(1);
   });
 
-  test("Meilensteine, Tage und Abschnitte stehen im Feed, auch für Team und Lesen", async () => {
+  test("Meilensteine, Tage und Abschnitte stehen im Feed, auch für die Leitung", async () => {
     const l = await neuesLager();
     const vorher = await lagerStand(l);
     const m = await neuerMeilenstein({}, l);
@@ -862,23 +864,21 @@ describe("Lagertage und Tagesabschnitte", () => {
     const a = await anfrage(leiter(), "POST", `${Z(l)}/tagesabschnitte`, {
       name: "Nacht",
     });
-    for (const p of ["team", "lesen", "leitung"] as const) {
-      const feed = await anfrage(
-        konten[p],
-        "GET",
-        `${L(l)}/aenderungen?seit=${vorher.seq}`,
-      );
-      expect(
-        feed.body.eintraege.map((e: { objekttyp: string; id: string }) => [
-          e.objekttyp,
-          e.id,
-        ]),
-      ).toEqual([
-        ["meilenstein", m.id],
-        ["lagertag", t.body.id],
-        ["tagesabschnitt", a.body.id],
-      ]);
-    }
+    const feed = await anfrage(
+      konten.leitung,
+      "GET",
+      `${L(l)}/aenderungen?seit=${vorher.seq}`,
+    );
+    expect(
+      feed.body.eintraege.map((e: { objekttyp: string; id: string }) => [
+        e.objekttyp,
+        e.id,
+      ]),
+    ).toEqual([
+      ["meilenstein", m.id],
+      ["lagertag", t.body.id],
+      ["tagesabschnitt", a.body.id],
+    ]);
   });
 });
 
@@ -1499,7 +1499,7 @@ describe("Fristverschiebung", () => {
           .where(
             and(
               eq(schema.lagerMitglied.lagerId, l),
-              eq(schema.lagerMitglied.rolle, "team"),
+              eq(schema.lagerMitglied.rolle, "leitung"),
             ),
           )
       )[0]!.id,
@@ -1947,23 +1947,28 @@ describe("Anwesenheit: Lagertag und Abschnitt gehören zum Lager", () => {
     ];
     const vorher = await lagerStand(l);
     for (const f of felder) {
-      const leitung = await anfrage(leiter(), "PUT", A(l), {
-        eintraege: [{ personId: konten.team.id, ...f, wert: "A" }],
+      const fremde = await anfrage(leiter(), "PUT", A(l), {
+        eintraege: [{ personId: konten.leitung.id, ...f, wert: "A" }],
       });
-      expect([leitung.status, leitung.body.code]).toEqual([
+      expect([fremde.status, fremde.body.code]).toEqual([
         400,
         "FELD_UNBEKANNT",
       ]);
-      const eigene = await anfrage(konten.team, "PUT", `${A(l)}/eigene`, {
+      const eigene = await anfrage(konten.leitung, "PUT", `${A(l)}/eigene`, {
         eintraege: [{ ...f, wert: "A" }],
       });
       expect([eigene.status, eigene.body.code]).toEqual([
         400,
         "FELD_UNBEKANNT",
       ]);
-      const anfrageAn = await anfrage(konten.team, "POST", `${A(l)}/anfragen`, {
-        eintraege: [{ ...f, wert: "F" }],
-      });
+      const anfrageAn = await anfrage(
+        konten.leitung,
+        "POST",
+        `${A(l)}/anfragen`,
+        {
+          eintraege: [{ ...f, wert: "F" }],
+        },
+      );
       expect([anfrageAn.status, anfrageAn.body.code]).toEqual([
         400,
         "FELD_UNBEKANNT",
@@ -1971,7 +1976,7 @@ describe("Anwesenheit: Lagertag und Abschnitt gehören zum Lager", () => {
     }
     expect((await lagerStand(l)).seq).toBe(vorher.seq);
     // Das eigene Feld geht
-    const ok = await anfrage(konten.team, "PUT", `${A(l)}/eigene`, {
+    const ok = await anfrage(konten.leitung, "PUT", `${A(l)}/eigene`, {
       eintraege: [
         {
           lagertagId: eigenes.lagertagId,
@@ -1990,7 +1995,7 @@ describe("Anwesenheit: Lagertag und Abschnitt gehören zum Lager", () => {
     await expect(
       db.insert(schema.anwesenheit).values({
         lagerId: l,
-        personId: konten.team.id!,
+        personId: konten.leitung.id!,
         lagertagId: anderes.lagertagId,
         tagesabschnittId: eigenes.tagesabschnittId,
         wert: "A",
@@ -2000,7 +2005,7 @@ describe("Anwesenheit: Lagertag und Abschnitt gehören zum Lager", () => {
     await expect(
       db.insert(schema.anwesenheitAnfrage).values({
         lagerId: l,
-        personId: konten.team.id!,
+        personId: konten.leitung.id!,
         lagertagId: eigenes.lagertagId,
         tagesabschnittId: anderes.tagesabschnittId,
         wert: "A",
@@ -2012,7 +2017,7 @@ describe("Anwesenheit: Lagertag und Abschnitt gehören zum Lager", () => {
   test("endgültig gelöschter Tag oder Abschnitt nimmt die Einträge mit (ON DELETE CASCADE)", async () => {
     const l = await neuesLager();
     const f = await tagUndAbschnitt(l);
-    await anfrage(konten.team, "PUT", `${A(l)}/eigene`, {
+    await anfrage(konten.leitung, "PUT", `${A(l)}/eigene`, {
       eintraege: [
         {
           lagertagId: f.lagertagId,

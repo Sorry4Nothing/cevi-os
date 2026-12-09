@@ -45,7 +45,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let geschlossenId: string;
 
 let ausgabe: MockInstance<typeof console.log>;
@@ -81,8 +83,8 @@ async function mitgliederEintragen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -99,7 +101,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, KONTO_FUER[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   await mitgliederEintragen(geschlossenId);
 });
@@ -292,7 +296,7 @@ describe("Zimmer anlegen, ändern, löschen", () => {
       ).status,
     ).toBe(404);
     expect(
-      (await einteilen(b, z.id, { personIds: [konten.team.id!] })).status,
+      (await einteilen(b, z.id, { personIds: [konten.mitglied.id!] })).status,
     ).toBe(404);
   });
 
@@ -338,7 +342,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     // Zwei Teilnehmende und ein Mitglied: 3 > 2 Plätze, trotzdem 200
     const a = await einteilen(id, z.id, {
       teilnehmerIds: kinder.slice(0, 2),
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
     });
     expect(a.status).toBe(200);
     expect(a.body).toEqual({
@@ -362,7 +366,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     // Entfernen senkt die Belegung; wer nicht drin liegt, wird übergangen
     const weg = await entfernen(id, z.id, {
       teilnehmerIds: [kinder[0]!, kinder[0]!].slice(0, 1),
-      personIds: [konten.lesen.id!],
+      personIds: [konten.zweite.id!],
     });
     expect(weg.body).toEqual({
       entfernt: 1,
@@ -383,7 +387,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     );
     await einteilen(id, z.id, {
       teilnehmerIds: [a!],
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
     });
     const offen = await anfrage(
       leiter(),
@@ -401,7 +405,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
       `${L(id)}/zimmer/offen?art=team`,
     );
     const ids = team.body.eintraege.map((e: { id: string }) => e.id);
-    expect(ids).not.toContain(konten.team.id);
+    expect(ids).not.toContain(konten.mitglied.id);
     expect(ids).toContain(konten.leitung.id);
     expect((await liste(id)).body.offen).toEqual({ teilnehmer: 2, team: 3 });
     // Seitenwechsel
@@ -429,17 +433,17 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     );
     await einteilen(id, eins.id, {
       teilnehmerIds: [a!],
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
     });
     const k = await einteilen(id, zwei.id, {
       teilnehmerIds: [a!, b!],
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
     });
     expect(k.status).toBe(409);
     expect(k.body).toMatchObject({
       code: "SCHON_EINGETEILT",
       teilnehmerIds: [a],
-      personIds: [konten.team.id],
+      personIds: [konten.mitglied.id],
     });
     // Auch Ben, der frei war, ist nicht eingeteilt
     const zeilen = await db
@@ -462,7 +466,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     await einteilen(id, eins.id, { teilnehmerIds: [a] });
     const r = await einteilen(id, zwei.id, {
       teilnehmerIds: [a],
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
       verschieben: true,
     });
     expect([r.status, r.body.eingeteilt, r.body.belegt]).toEqual([200, 2, 2]);
@@ -487,14 +491,14 @@ describe("Einteilen, Belegung und Überbelegung", () => {
       });
     await einfuegen(eins.id, { teilnehmerId: a });
     await expect(einfuegen(zwei.id, { teilnehmerId: a })).rejects.toThrow();
-    await einfuegen(eins.id, { personId: konten.team.id });
+    await einfuegen(eins.id, { personId: konten.mitglied.id });
     await expect(
-      einfuegen(zwei.id, { personId: konten.team.id }),
+      einfuegen(zwei.id, { personId: konten.mitglied.id }),
     ).rejects.toThrow();
     // Genau eines von beiden
     await expect(einfuegen(zwei.id, {})).rejects.toThrow();
     await expect(
-      einfuegen(zwei.id, { teilnehmerId: a, personId: konten.lesen.id }),
+      einfuegen(zwei.id, { teilnehmerId: a, personId: konten.zweite.id }),
     ).rejects.toThrow();
   });
 
@@ -569,7 +573,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
     const a = await neuerTeilnehmer(id, "Anna");
     await einteilen(id, eins.id, {
       teilnehmerIds: [a],
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
     });
     expect(
       (
@@ -584,7 +588,7 @@ describe("Einteilen, Belegung und Überbelegung", () => {
       (
         await einteilen(id, zwei.id, {
           teilnehmerIds: [a],
-          personIds: [konten.team.id!],
+          personIds: [konten.mitglied.id!],
         })
       ).body,
     ).toMatchObject({ eingeteilt: 2, belegt: 2 });
@@ -636,7 +640,7 @@ describe("Sicht je Rolle", () => {
     );
     await einteilen(id, eins.id, {
       teilnehmerIds: [anna!, ben!],
-      personIds: [konten.team.id!],
+      personIds: [konten.mitglied.id!],
     });
     await einteilen(id, zwei.id, {
       teilnehmerIds: [cleo!],
@@ -645,50 +649,10 @@ describe("Sicht je Rolle", () => {
     return { id, eins, zwei, anna: anna!, ben: ben!, cleo: cleo! };
   }
 
-  test("das Team sieht nur das eigene Zimmer und die Namen der Mitbewohner", async () => {
-    const { id, eins } = await aufbauen();
-    const a = await liste(id, konten.team);
-    expect(a.status).toBe(200);
-    expect(a.body.offen).toBeUndefined();
-    expect(a.body.zimmer).toHaveLength(1);
-    const z = a.body.zimmer[0];
-    expect(z).toEqual({
-      id: eins.id,
-      version: 1,
-      name: "Eins",
-      art: "zimmer",
-      mitglieder: expect.any(Array),
-    });
-    // Nur Namen: keine IDs, Plätze, Notiz, Belegung; der Cevi-Name der Teilnehmenden gehört zu teilnehmer.bearbeiten (#384), das Team sieht den Vornamen
-    expect(
-      z.mitglieder.every(
-        (m: object) => Object.keys(m).join() === "name,bildUrl",
-      ),
-    ).toBe(true);
-    expect(z.mitglieder.map((m: { name: string }) => m.name)).toEqual(
-      expect.arrayContaining(["Anna", "Ben"]),
-    );
-    expect(JSON.stringify(a.body)).not.toContain("Fuchs");
-    expect(JSON.stringify(a.body)).not.toContain("Muster");
-    expect(JSON.stringify(a.body)).not.toContain("geheim");
-    // Das Team ändert nichts und sieht die Auswahl nicht
-    for (const [methode, pfad, body] of [
-      ["POST", `${L(id)}/zimmer`, { name: "N", art: "zelt", plaetze: 2 }],
-      ["PATCH", `${L(id)}/zimmer/${eins.id}`, { version: 1, plaetze: 9 }],
-      ["DELETE", `${L(id)}/zimmer/${eins.id}?version=1`, undefined],
-      ["POST", `${L(id)}/zimmer/${eins.id}/zuordnung`, { teilnehmerIds: [] }],
-      ["GET", `${L(id)}/zimmer/offen`, undefined],
-    ] as const) {
-      expect((await anfrage(konten.team, methode, pfad, body)).status).toBe(
-        403,
-      );
-    }
-  });
-
   test("der Cevi-Name der Teilnehmenden erscheint nur mit teilnehmer.bearbeiten, in der Liste und in der Auswahl", async () => {
     const { id } = await aufbauen();
     const mit = ["lagerleitung", "abteilungsleitung"] as const;
-    const ohne = ["leitung", "team", "lesen"] as const;
+    const ohne = ["leitung"] as const;
     for (const p of mit) {
       const a = await liste(id, konten[p]);
       expect(JSON.stringify(a.body), p).toContain("Fuchs");
@@ -723,20 +687,12 @@ describe("Sicht je Rolle", () => {
     }
   });
 
-  test("das Team ohne Zimmer sieht eine leere Liste", async () => {
-    const id = await frischesLager();
-    await neuesZimmer(id);
-    const a = await liste(id, konten.team);
-    expect(a.body).toEqual({ zimmer: [] });
-  });
-
-  test("Lagerleitung, Abteilungsleitung, Leitung und Lesen sehen alles", async () => {
+  test("Lagerleitung, Abteilungsleitung und Leitung sehen alles", async () => {
     const { id } = await aufbauen();
     for (const konto of [
       konten.lagerleitung,
       konten.abteilungsleitung,
       konten.leitung,
-      konten.lesen,
     ]) {
       const a = await liste(id, konto);
       expect(a.status).toBe(200);
@@ -754,7 +710,7 @@ describe("Sicht je Rolle", () => {
     }
   });
 
-  test("Leitung darf einteilen, Lesen nicht", async () => {
+  test("Leitung darf einteilen, ohne einteilung.bearbeiten nicht", async () => {
     const id = await frischesLager();
     const z = await neuesZimmer(id, {}, konten.leitung);
     const a = await neuerTeilnehmer(id, "Anna");
@@ -762,33 +718,23 @@ describe("Sicht je Rolle", () => {
       (await einteilen(id, z.id, { teilnehmerIds: [a] }, konten.leitung))
         .status,
     ).toBe(200);
-    expect(
-      (await einteilen(id, z.id, { teilnehmerIds: [a] }, konten.lesen)).status,
-    ).toBe(403);
-  });
-
-  test("der Feed gibt dem Team nur das eigene Zimmer und dessen Zuordnungen frei", async () => {
-    const { id, eins, zwei } = await aufbauen();
-    const feed = (konto: PersonaKonto) =>
-      anfrage(konto, "GET", `${L(id)}/aenderungen?seit=0&limit=500`);
-    const team = await feed(konten.team);
-    expect(team.status).toBe(200);
-    const zimmerIds = team.body.eintraege
-      .filter((e: { objekttyp: string }) => e.objekttyp === "zimmer")
-      .map((e: { id: string }) => e.id);
-    expect(zimmerIds).toEqual([eins.id]);
-    // Drei Zuordnungen im Zimmer Eins, keine aus Zimmer Zwei
-    const zuordnungen = team.body.eintraege.filter(
-      (e: { objekttyp: string }) => e.objekttyp === "zimmer_zuordnung",
-    );
-    expect(zuordnungen).toHaveLength(3);
-    const alle = await feed(konten.lagerleitung);
-    expect(
-      alle.body.eintraege.filter(
-        (e: { objekttyp: string }) => e.objekttyp === "zimmer",
-      ),
-    ).toHaveLength(2);
-    expect(zimmerIds).not.toContain(zwei.id);
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: id,
+      rolle: "leitung",
+      recht: "einteilung.bearbeiten",
+      erlaubt: false,
+    });
+    for (const [methode, pfad, body] of [
+      ["POST", `${L(id)}/zimmer`, { name: "N", art: "zelt", plaetze: 2 }],
+      ["PATCH", `${L(id)}/zimmer/${z.id}`, { version: 1, plaetze: 9 }],
+      ["DELETE", `${L(id)}/zimmer/${z.id}?version=1`, undefined],
+      ["POST", `${L(id)}/zimmer/${z.id}/zuordnung`, { teilnehmerIds: [a] }],
+      ["GET", `${L(id)}/zimmer/offen`, undefined],
+    ] as const) {
+      expect((await anfrage(konten.leitung, methode, pfad, body)).status).toBe(
+        403,
+      );
+    }
   });
 });
 
@@ -874,7 +820,7 @@ describe("Anzeigenamen", () => {
     expect(n.get(c)).toBe("Anna B.");
     expect(n.has(weg)).toBe(false);
     // Mitglieder des Lagers sind dabei, die Mitgliedszeile eines fremden Kontos nicht
-    expect(n.has(konten.team.id!)).toBe(true);
+    expect(n.has(konten.mitglied.id!)).toBe(true);
     expect(n.has(konten.fremdeAbteilung.id!)).toBe(false);
     expect(n.has(konten.ohneMitgliedschaft.id!)).toBe(false);
   });

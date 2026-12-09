@@ -28,7 +28,7 @@ export function antwortAufAenderung(
   return c.body(null, 204);
 }
 
-// Rechte der Rollen eines Lagers (#365). Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung) lesen und ändern sie; Leitung, Team und Lesen bekommen 403 (Rechteausweitung). Die Rolle «lagerleitung» steht nicht zur Wahl. Eine Änderung wirkt bei der nächsten Anfrage: Die Policy liest die Rechte bei jeder Anfrage aus der Datenbank
+// Rechte der Rollen eines Lagers (#365). Nur die Lagerleitung und die Abteilungsleitung (gilt als Lagerleitung) lesen und ändern sie; die Leitung bekommt 403 (Rechteausweitung). Die Rolle «lagerleitung» steht nicht zur Wahl. Eine Änderung wirkt bei der nächsten Anfrage: Die Policy liest die Rechte bei jeder Anfrage aus der Datenbank
 export function erstelleLagerRechteRouten({ db }: { db: Db }) {
   const nurLeitung = lagerZugriff(db, { nurLagerleitung: true });
   // Ändern nur mit zweitem Faktor (gilt nur im Web, #523); Lesen braucht ihn nicht
