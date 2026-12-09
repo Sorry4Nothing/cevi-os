@@ -6,7 +6,7 @@ import { AushangZuGross, MAX_ABSCHNITTE, type Aushang } from "./pdf.js";
 import { darf, type LagerZugriff } from "./policy.js";
 import type { LagerRecht } from "./rechte-katalog.js";
 import { ladeSchichtplan } from "./schichtplan.js";
-import { anzeigeNamenLager, ladeZimmer, nurEigenes } from "./zimmer.js";
+import { anzeigeNamenLager, ladeZimmer } from "./zimmer.js";
 
 // Aushänge des Lagers als PDF (#405): Die Daten kommen aus den Lade-Funktionen der Ansichten (Schichtplan, Zimmer, Gruppen, Fahrten) und aus einer Abfrage für das Organigramm; nichts wird gespeichert. Abgewählte Teilnehmende stehen auf keinem Aushang. Hier ist nur der Inhalt, die Seite zeichnet pdf.ts.
 
@@ -83,12 +83,7 @@ async function schichtplan(db: Db, z: LagerZugriff): Promise<Aushang> {
 // Zimmer mit Namen: je Zimmer die Teilnehmenden und das Team, ohne Abgewählte
 async function zimmer(db: Db, z: LagerZugriff, art: Art): Promise<Aushang> {
   const [zeilen, namen, weg] = await Promise.all([
-    ladeZimmer(
-      db,
-      z.lager.id,
-      z.lager.abteilungId,
-      nurEigenes(z) ? { nurPerson: z.personId } : {},
-    ),
+    ladeZimmer(db, z.lager.id, z.lager.abteilungId),
     anzeigeNamenLager(db, z.lager.id),
     abgewaehlte(db, z.lager.id),
   ]);

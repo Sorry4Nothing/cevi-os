@@ -939,6 +939,20 @@
       "when": 1794100000000,
       "tag": "0181_koffer",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1794200000000,
+      "tag": "0182_lager_zwei_rollen",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1794300000000,
+      "tag": "0183_einkauf_entfernt",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,6 @@ export const GRUPPEN = [
   "Sitzungen",
   "Mitteilen",
   "Menschen",
-  "Material",
   "Infos",
   "Lager",
 ];
@@ -183,16 +182,9 @@ export const MODULE = [
   {
     schluessel: "packliste",
     titel: "Packliste",
-    gruppe: "Material",
+    gruppe: "Infos",
     recht: "packliste.lesen",
     laden: () => import("./lager-m-packliste.js"),
-  },
-  {
-    schluessel: "einkauf",
-    titel: "Einkauf",
-    gruppe: "Material",
-    recht: "einkauf.lesen",
-    laden: () => import("./lager-m-einkauf.js"),
   },
   {
     schluessel: "infos",

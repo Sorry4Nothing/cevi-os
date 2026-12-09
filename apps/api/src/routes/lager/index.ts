@@ -16,7 +16,6 @@ import { erstelleLagerBenachrichtigungenRouten } from "./benachrichtigungen.js";
 import { erstelleLagerDateiRouten } from "./dateien.js";
 import { erstelleDokumentRouten } from "./dokumente.js";
 import { erstelleLagerKernRouten } from "./lager.js";
-import { erstelleEinkaufRouten } from "./einkauf.js";
 import { erstelleEingangRouten } from "./eingang.js";
 import { erstelleEreignisRouten } from "./ereignisse.js";
 import { erstelleErwaehnungenRouten } from "./erwaehnungen.js";
@@ -96,7 +95,6 @@ export function erstelleLagerRouten({
     .route("/", erstellePacklisteRouten({ db }))
     .route("/", erstelleNotfallRouten({ db }))
     .route("/", erstelleInfosRouten({ db }))
-    .route("/", erstelleEinkaufRouten({ db }))
     .route("/", erstelleTodoRouten({ db }))
     .route("/", erstelleVorlagenAnwendenRouten({ db }))
     .route("/", erstelleZeitplanRouten({ db, fcm }))

@@ -13,7 +13,6 @@ import {
 type Modul = Record<string, (...a: any[]) => any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let hilfen: Modul;
 let packliste: Modul;
-let einkauf: Modul;
 let notfall: Modul;
 let infos: Modul;
 let wetter: Modul;
@@ -30,7 +29,6 @@ beforeAll(async () => {
     import(/* @vite-ignore */ `../public/admin/${name}`) as Promise<Modul>;
   hilfen = await lade("lager-m-hilfen.js");
   packliste = await lade("lager-m-packliste.js");
-  einkauf = await lade("lager-m-einkauf.js");
   notfall = await lade("lager-m-notfall.js");
   infos = await lade("lager-m-infos.js");
   wetter = await lade("lager-m-wetter.js");
@@ -51,7 +49,6 @@ describe("Material und Infos: Register und Rechte", () => {
   test("jedes Modul steht mit seinem Leserecht im Register", () => {
     const soll: Record<string, string> = {
       packliste: "packliste.lesen",
-      einkauf: "einkauf.lesen",
       infos: "infos.lesen",
       notfall: "notfall.lesen",
       tagesseiten: "tagesseiten.lesen",
@@ -66,10 +63,17 @@ describe("Material und Infos: Register und Rechte", () => {
     }
   });
 
+  test("die Packliste steht unter «Infos», eine Gruppe «Material» gibt es nicht (#943)", () => {
+    expect(
+      register.MODULE.find((m) => m.schluessel === "packliste")?.gruppe,
+    ).toBe("Infos");
+    expect(register.MODULE.some((m) => m.gruppe === "Material")).toBe(false);
+  });
+
   test("kannLesen und kannSchreiben: das geschlossene Lager ist schreibgeschützt", () => {
     const offen = { rechte: ["packliste.lesen", "packliste.bearbeiten"] };
     expect(hilfen.kannLesen!(offen, "packliste.lesen")).toBe(true);
-    expect(hilfen.kannLesen!(offen, "einkauf.lesen")).toBe(false);
+    expect(hilfen.kannLesen!(offen, "infos.lesen")).toBe(false);
     expect(hilfen.kannSchreiben!(offen, "packliste.bearbeiten")).toBe(true);
     expect(
       hilfen.kannSchreiben!(
@@ -195,69 +199,6 @@ describe("Material und Infos: Packliste", () => {
   });
 });
 
-describe("Material und Infos: Einkauf", () => {
-  test("parseMenge: Komma und Punkt, leer ist keine Menge, Unsinn ist ungültig", () => {
-    expect(einkauf.parseMenge!("")).toBeNull();
-    expect(einkauf.parseMenge!(" 1,5 ")).toBe(1.5);
-    expect(einkauf.parseMenge!("2")).toBe(2);
-    expect(einkauf.parseMenge!("0")).toBeUndefined();
-    expect(einkauf.parseMenge!("-3")).toBeUndefined();
-    expect(einkauf.parseMenge!("1,2345")).toBeUndefined();
-    expect(einkauf.parseMenge!("viel")).toBeUndefined();
-    expect(einkauf.parseMenge!("2000000")).toBeUndefined();
-  });
-
-  test("formatMenge: Zahl mit Einheit, ohne Menge nur die Einheit", () => {
-    expect(einkauf.formatMenge!(1.5, "kg")).toMatch(/^1[.,]5 kg$/);
-    expect(einkauf.formatMenge!(6, null)).toBe("6");
-    expect(einkauf.formatMenge!(null, "Packungen")).toBe("Packungen");
-    expect(einkauf.formatMenge!(null, null)).toBe("");
-  });
-
-  test("nachAbteilung: Reihenfolge des Ladens, Erledigte unten, unbekannte Gruppe ist Diverses", () => {
-    const g = einkauf.nachAbteilung!([
-      { name: "Wasser", warengruppe: "getraenke", erledigt: false },
-      { name: "Apfel", warengruppe: "obst_gemuese", erledigt: true },
-      { name: "Birne", warengruppe: "obst_gemuese", erledigt: false },
-      { name: "Etwas", warengruppe: "gibts_nicht", erledigt: false },
-    ]) as { schluessel: string; zeilen: { name: string }[] }[];
-    expect(g.map((x) => x.schluessel)).toEqual([
-      "obst_gemuese",
-      "getraenke",
-      "diverses",
-    ]);
-    expect(g[0]!.zeilen.map((z) => z.name)).toEqual(["Birne", "Apfel"]);
-  });
-
-  test("alsText nennt nur offene Artikel mit Menge", () => {
-    expect(
-      einkauf.alsText!([
-        {
-          name: "Milch",
-          menge: 6,
-          einheit: "l",
-          warengruppe: "milch_kaese",
-          erledigt: false,
-        },
-        {
-          name: "Brot",
-          menge: null,
-          einheit: null,
-          warengruppe: "brot",
-          erledigt: true,
-        },
-      ]),
-    ).toBe("Milch und Käse\n- Milch 6 l");
-  });
-
-  test("Zusammenzählen, Vorschläge und Abhaken laufen über die Routen des Servers", () => {
-    const q = quelle("lager-m-einkauf.js");
-    expect(q).toContain("/einkauf/vorschlaege");
-    expect(q).toContain('"/zusammen"');
-    expect(q).toContain("version: a.version");
-  });
-});
-
 describe("Material und Infos: Notfall, Infos, Wetter, Tagesseiten", () => {
   test("telefonLink enthält nur Ziffern und ein führendes Plus", () => {
     expect(notfall.telefonLink!("+41 79 123 45 67")).toBe("tel:+41791234567");
@@ -378,7 +319,6 @@ describe("Material und Infos: Regeln der Verwaltung", () => {
   const dateien = [
     "lager-m-hilfen.js",
     "lager-m-packliste.js",
-    "lager-m-einkauf.js",
     "lager-m-notfall.js",
     "lager-m-infos.js",
     "lager-m-tagesseiten.js",

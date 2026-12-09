@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -35,23 +33,17 @@ const lesenAlleRollen = {
 };
 // Der Höck der Matrix gehört der Lagerleitung: Das Team sieht ihn nicht
 const lesenEinzeln = {
-  aktiv: status({ ...nichtMitglied, team: 404 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 404 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 // Nur mit hoecks.lesen_alle: das Team nicht
 const lesenNurAlle = {
-  aktiv: status({ ...nichtMitglied, team: 403 }, 200),
-  abgeschlossen: status({ ...nichtMitglied, team: 403 }, 200),
+  aktiv: status({ ...nichtMitglied }, 200),
+  abgeschlossen: status({ ...nichtMitglied }, 200),
 };
 const schreiben = (erfolg: number) => ({
-  aktiv: status(
-    { ...nichtMitglied, ...fuerVerwalter(erfolg), team: 403, lesen: 403 },
-    403,
-  ),
-  abgeschlossen: status(
-    { ...nichtMitglied, ...fuerVerwalter(409), team: 403, lesen: 403 },
-    403,
-  ),
+  aktiv: status({ ...nichtMitglied, ...fuerVerwalter(erfolg) }, 403),
+  abgeschlossen: status({ ...nichtMitglied, ...fuerVerwalter(409) }, 403),
 });
 
 const lagerPfad = (w: LagerWelt, z: LagerZustand) =>
@@ -145,8 +137,6 @@ export const ZEILEN: LagerMatrix = {
         {
           ...nichtMitglied,
           ...fuerVerwalter(404),
-          team: 403,
-          lesen: 403,
         },
         403,
       ),

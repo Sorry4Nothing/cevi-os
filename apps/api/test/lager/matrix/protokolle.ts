@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -25,7 +23,7 @@ const status = (
 const nichtMitglied = { ohneMitgliedschaft: 404, fremdeAbteilung: 404 };
 
 const lesen = (erfolg: number) => {
-  const zeile = status({ ...nichtMitglied, team: 403 }, erfolg);
+  const zeile = status({ ...nichtMitglied }, erfolg);
   return { aktiv: zeile, abgeschlossen: zeile };
 };
 const schreiben = (erfolg: number) => ({
