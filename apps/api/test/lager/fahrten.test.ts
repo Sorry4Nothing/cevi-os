@@ -43,7 +43,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 let fremdLagerId: string;
@@ -81,8 +83,8 @@ async function mitgliederEintragen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -100,7 +102,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, gebraucht[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   lagerId = await legeLager(welt.testabteilungId);
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   fremdLagerId = await legeLager(welt.demoAbteilungId);
@@ -185,8 +189,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -195,8 +197,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -208,17 +208,14 @@ describe("Rechte je Lager-Persona", () => {
     );
   });
 
-  test.each(LAGER_PERSONAS)(
-    "%s: «Personen ohne Fahrt» (das Team nur mit eigener Sicht gesperrt)",
-    async (p) => {
-      const a = await anfrage(
-        konten[p],
-        "GET",
-        `${L()}/fahrten/ohne?richtung=hin`,
-      );
-      expect(a.status).toBe(p === "team" ? 403 : lesen[p]);
-    },
-  );
+  test.each(LAGER_PERSONAS)("%s: «Personen ohne Fahrt»", async (p) => {
+    const a = await anfrage(
+      konten[p],
+      "GET",
+      `${L()}/fahrten/ohne?richtung=hin`,
+    );
+    expect(a.status).toBe(lesen[p]);
+  });
 
   test.each(LAGER_PERSONAS)("%s: anlegen, ändern, löschen", async (p) => {
     const a = await anfrage(konten[p], "POST", `${L()}/fahrten`, {
@@ -229,8 +226,7 @@ describe("Rechte je Lager-Persona", () => {
     expect(a.status).toBe(schreiben(201)[p]);
     const f = await neueFahrt({ richtung: "rueck" });
     const g = await anfrage(konten[p], "GET", `${L()}/fahrten/${f.id}`);
-    // Das Team sieht eine fremde Fahrt nicht
-    expect(g.status).toBe(p === "team" ? 404 : lesen[p]);
+    expect(g.status).toBe(lesen[p]);
     const c = await anfrage(konten[p], "PATCH", `${L()}/fahrten/${f.id}`, {
       version: f.version,
       name: "Neu",
@@ -267,6 +263,42 @@ describe("Rechte je Lager-Persona", () => {
     },
   );
 
+  test("ohne einteilung.bearbeiten liest die Leitung nur", async () => {
+    const id = await frischesLager();
+    const f = await neueFahrt({}, id);
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: id,
+      rolle: "leitung",
+      recht: "einteilung.bearbeiten",
+      erlaubt: false,
+    });
+    for (const [methode, pfad, body] of [
+      ["POST", `/fahrten`, { richtung: "hin", art: "oev" }],
+      ["PATCH", `/fahrten/${f.id}`, { version: 1, name: "X" }],
+      ["DELETE", `/fahrten/${f.id}?version=1`, undefined],
+      ["POST", `/fahrten/${f.id}/mitfahrer`, { personId: konten.mitglied.id }],
+    ] as const) {
+      const a = await anfrage(
+        konten.leitung,
+        methode,
+        `${L(id)}${pfad}`,
+        body as Record<string, unknown> | undefined,
+      );
+      expect(a.status, `${methode} ${pfad}`).toBe(403);
+    }
+    expect((await liste(konten.leitung, id)).length).toBe(1);
+  });
+
+  test("ist einteilung.lesen für die Leitung abgeschaltet, ist die Liste 403", async () => {
+    const id = await frischesLager();
+    await anfrage(leiter(), "PUT", `${L(id)}/rechte`, {
+      rechte: [{ rolle: "leitung", recht: "einteilung.lesen", erlaubt: false }],
+    });
+    expect(
+      (await anfrage(konten.leitung, "GET", `${L(id)}/fahrten`)).status,
+    ).toBe(403);
+  });
+
   test("geschlossenes Lager: nichts schreiben, lesen geht", async () => {
     const [f] = await db
       .insert(schema.fahrt)
@@ -284,7 +316,7 @@ describe("Rechte je Lager-Persona", () => {
       ["POST", `/fahrten`, { richtung: "hin", art: "oev" }],
       ["PATCH", `/fahrten/${f!.id}`, { version: 1, name: "X" }],
       ["DELETE", `/fahrten/${f!.id}?version=1`, undefined],
-      ["POST", `/fahrten/${f!.id}/mitfahrer`, { personId: konten.team.id }],
+      ["POST", `/fahrten/${f!.id}/mitfahrer`, { personId: konten.mitglied.id }],
     ] as const;
     for (const [methode, pfad, body] of stand) {
       const a = await anfrage(
@@ -305,7 +337,7 @@ describe("Rechte je Lager-Persona", () => {
       ["GET", `/fahrten/${f.id}`, undefined],
       ["PATCH", `/fahrten/${f.id}`, { version: 1, name: "X" }],
       ["DELETE", `/fahrten/${f.id}?version=1`, undefined],
-      ["POST", `/fahrten/${f.id}/mitfahrer`, { personId: konten.team.id }],
+      ["POST", `/fahrten/${f.id}/mitfahrer`, { personId: konten.mitglied.id }],
     ] as const) {
       const a = await anfrage(
         leiter(),
@@ -382,7 +414,7 @@ describe("Fahrt anlegen und die Regeln über mehrere Felder", () => {
       [{ richtung: "hin", art: "auto" }, "PLAETZE_FEHLEN"],
       [{ richtung: "hin", art: "oev", plaetze: 3 }, "NUR_FUER_AUTO"],
       [
-        { richtung: "hin", art: "oev", fahrerPersonId: konten.team.id },
+        { richtung: "hin", art: "oev", fahrerPersonId: konten.mitglied.id },
         "NUR_FUER_AUTO",
       ],
       [
@@ -684,7 +716,7 @@ describe("Fahrer", () => {
         fahrerPersonId,
       });
     expect((await wechsel(konten.leitung.id!)).status).toBe(409);
-    expect((await wechsel(konten.team.id!)).status).toBe(200);
+    expect((await wechsel(konten.mitglied.id!)).status).toBe(200);
     // Der Fahrer, der sich nicht ändert, löst nichts aus
     const gleich = await anfrage(
       leiter(),
@@ -708,7 +740,7 @@ describe("Fahrer", () => {
     });
     // Wer in B mitfährt, fährt nicht auch A (anderer Fahrer als Wechsel)
     expect(
-      (await mitfahrt(b.id, { personId: konten.team.id }, id)).status,
+      (await mitfahrt(b.id, { personId: konten.mitglied.id }, id)).status,
     ).toBe(201);
     const wechsel = await anfrage(
       leiter(),
@@ -716,7 +748,7 @@ describe("Fahrer", () => {
       `${L(id)}/fahrten/${a.id}`,
       {
         version: 1,
-        fahrerPersonId: konten.team.id,
+        fahrerPersonId: konten.mitglied.id,
       },
     );
     expect(wechsel.status).toBe(409);
@@ -748,7 +780,7 @@ describe("Mitfahrende", () => {
       plaetze: 3,
       ueberbelegt: false,
     });
-    const b = await mitfahrt(f.id, { personId: konten.team.id }, id);
+    const b = await mitfahrt(f.id, { personId: konten.mitglied.id }, id);
     expect(b.status).toBe(201);
     expect(b.body.belegt).toBe(2);
     const g = await anfrage(leiter(), "GET", `${L(id)}/fahrten/${f.id}`);
@@ -763,7 +795,7 @@ describe("Mitfahrende", () => {
         stufe: "Wolf",
         bildUrl: null,
       },
-      expect.objectContaining({ personId: konten.team.id, stufe: null }),
+      expect.objectContaining({ personId: konten.mitglied.id, stufe: null }),
     ]);
     // Der Name kommt aus dem Konto, die Antwort trägt ausser dem Profilbild keine weiteren Felder der Person
     expect(Object.keys(g.body.mitfahrer[1]).sort()).toEqual(
@@ -812,7 +844,7 @@ describe("Mitfahrende", () => {
     const [f1, f2] = [await neueFahrt({}, id), await neueFahrt({}, id)];
     const r1 = await neueFahrt({ richtung: "rueck" }, id);
     const t = await kind(id);
-    for (const wer of [{ teilnehmerId: t }, { personId: konten.team.id }]) {
+    for (const wer of [{ teilnehmerId: t }, { personId: konten.mitglied.id }]) {
       expect((await mitfahrt(f1.id, wer, id)).status).toBe(201);
       const nochmal = await mitfahrt(f1.id, wer, id);
       expect(nochmal.status).toBe(409);
@@ -855,7 +887,7 @@ describe("Mitfahrende", () => {
     const t = await kind(id, "Anna");
     const u = await kind(id, "Ben");
     expect((await mitfahrt(a.id, { teilnehmerId: t }, id)).status).toBe(201);
-    const wer = { teilnehmerIds: [t, u], personIds: [konten.team.id] };
+    const wer = { teilnehmerIds: [t, u], personIds: [konten.mitglied.id] };
     const nein = await mitfahrt(b.id, wer, id);
     expect(nein.status).toBe(409);
     expect(nein.body).toMatchObject({
@@ -899,14 +931,14 @@ describe("Mitfahrende", () => {
     expect(r.body.fahrtId).toBe(a.id);
     const fremd = await mitfahrt(
       b.id,
-      { personIds: [konten.team.id, konten.fremdeAbteilung.id] },
+      { personIds: [konten.mitglied.id, konten.fremdeAbteilung.id] },
       id,
     );
     expect([fremd.status, fremd.body.code]).toEqual([400, "KEIN_MITGLIED"]);
     for (const body of [
       { personIds: [] },
-      { personId: konten.team.id, personIds: [konten.team.id] },
-      { personIds: [konten.team.id, konten.team.id] },
+      { personId: konten.mitglied.id, personIds: [konten.mitglied.id] },
+      { personIds: [konten.mitglied.id, konten.mitglied.id] },
     ]) {
       expect((await mitfahrt(b.id, body, id)).status).toBe(400);
     }
@@ -928,9 +960,9 @@ describe("Mitfahrende", () => {
     }
     for (const body of [
       {},
-      { personId: konten.team.id, teilnehmerId: fremdesKind },
+      { personId: konten.mitglied.id, teilnehmerId: fremdesKind },
       { personId: "kein-uuid" },
-      { personId: konten.team.id, gesundheit: "x" },
+      { personId: konten.mitglied.id, gesundheit: "x" },
     ]) {
       const c = await anfrage(
         leiter(),
@@ -1023,116 +1055,6 @@ describe("Mitfahrende", () => {
   });
 });
 
-describe("Sicht des Teams", () => {
-  test("das Team sieht nur die eigene Fahrt, Liste, Einzelabruf, Feed und «ohne Fahrt»", async () => {
-    const id = await frischesLager();
-    // Ein frisches Lager hat Folgenummer 0: Der Feed ab 0 zeigt alles, was danach geschieht
-    const lager = { seq: 0 };
-    const f1 = await neueFahrt({ name: "Meine" }, id);
-    const f2 = await neueFahrt({ name: "Fremde" }, id);
-    const f3 = await auto(
-      { richtung: "rueck", fahrerPersonId: konten.team.id },
-      id,
-    );
-    const meine = (await mitfahrt(f1.id, { personId: konten.team.id }, id))
-      .body;
-    const fremde = (await mitfahrt(f2.id, { personId: konten.lesen.id }, id))
-      .body;
-    const kameraden = (
-      await mitfahrt(f1.id, { teilnehmerId: await kind(id) }, id)
-    ).body;
-
-    expect((await liste(konten.team, id)).map((x) => x.id).sort()).toEqual(
-      [f1.id, f3.id].sort(),
-    );
-    expect(
-      (await liste(konten.team, id, "?richtung=hin")).map((x) => x.id),
-    ).toEqual([f1.id]);
-    // Die eigene Fahrt zeigt alle, die mitfahren
-    expect(
-      (await liste(konten.team, id, "?richtung=hin"))[0]!.mitfahrer,
-    ).toHaveLength(2);
-    expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/fahrten/${f1.id}`)).status,
-    ).toBe(200);
-    expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/fahrten/${f3.id}`)).status,
-    ).toBe(200);
-    expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/fahrten/${f2.id}`)).status,
-    ).toBe(404);
-    expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/fahrten/ohne?richtung=hin`))
-        .status,
-    ).toBe(403);
-    // Leitung, Lesen und Lagerleitung sehen alle
-    for (const p of [
-      "leitung",
-      "lesen",
-      "lagerleitung",
-      "abteilungsleitung",
-    ] as const) {
-      expect((await liste(konten[p], id)).length, p).toBe(3);
-    }
-    // Der Feed meldet dem Team nur die eigene Fahrt und die Mitfahrten in ihr
-    const feed = await anfrage(
-      konten.team,
-      "GET",
-      `${L(id)}/aenderungen?seit=${lager.seq}`,
-    );
-    const gesehen = feed.body.eintraege.map(
-      (e: { objekttyp: string; id: string }) => `${e.objekttyp}:${e.id}`,
-    );
-    expect(gesehen).toEqual(
-      expect.arrayContaining([
-        `fahrt:${f1.id}`,
-        `fahrt:${f3.id}`,
-        `fahrt_mitfahrer:${meine.id}`,
-        `fahrt_mitfahrer:${kameraden.id}`,
-      ]),
-    );
-    expect(gesehen).not.toContain(`fahrt:${f2.id}`);
-    expect(gesehen).not.toContain(`fahrt_mitfahrer:${fremde.id}`);
-    // Die Leitung sieht den Feed ganz
-    const leitung = await anfrage(
-      konten.leitung,
-      "GET",
-      `${L(id)}/aenderungen?seit=${lager.seq}`,
-    );
-    expect(leitung.body.eintraege.map((e: { id: string }) => e.id)).toEqual(
-      expect.arrayContaining([f2.id, fremde.id]),
-    );
-  });
-
-  test("mit einteilung.bearbeiten sieht das Team alle Fahrten und «ohne Fahrt»", async () => {
-    const id = await frischesLager();
-    await neueFahrt({}, id);
-    await neueFahrt({}, id);
-    expect((await liste(konten.team, id)).length).toBe(0);
-    const r = await anfrage(leiter(), "PUT", `${L(id)}/rechte`, {
-      rechte: [
-        { rolle: "team", recht: "einteilung.bearbeiten", erlaubt: true },
-      ],
-    });
-    expect(r.status).toBe(204);
-    expect((await liste(konten.team, id)).length).toBe(2);
-    expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/fahrten/ohne?richtung=hin`))
-        .status,
-    ).toBe(200);
-  });
-
-  test("ist einteilung.lesen für das Team abgeschaltet, ist die Liste 403", async () => {
-    const id = await frischesLager();
-    await anfrage(leiter(), "PUT", `${L(id)}/rechte`, {
-      rechte: [{ rolle: "team", recht: "einteilung.lesen", erlaubt: false }],
-    });
-    expect((await anfrage(konten.team, "GET", `${L(id)}/fahrten`)).status).toBe(
-      403,
-    );
-  });
-});
-
 describe("Personen ohne Fahrt", () => {
   test("Teilnehmende und Mitglieder ohne Zuordnung je Richtung, mit Gesamtzahl und Seitenwechsel", async () => {
     const id = await frischesLager();
@@ -1143,7 +1065,7 @@ describe("Personen ohne Fahrt", () => {
     ];
     const hin = await auto({ fahrerPersonId: konten.leitung.id }, id);
     await mitfahrt(hin.id, { teilnehmerId: a }, id);
-    await mitfahrt(hin.id, { personId: konten.team.id }, id);
+    await mitfahrt(hin.id, { personId: konten.mitglied.id }, id);
     const ohne = async (richtung: string, abfrage = "") =>
       (
         await anfrage(
@@ -1154,14 +1076,14 @@ describe("Personen ohne Fahrt", () => {
       ).body;
 
     const h = await ohne("hin");
-    // Berta, Carla, Lagerleitung, Lesen (Leitung fährt, Team und Anna sitzen)
+    // Berta, Carla, Lagerleitung, zweite (Leitung fährt, Mitglied und Anna sitzen)
     expect(h.gesamt).toBe(4);
     expect(h.personen.map((p: { name: string }) => p.name).sort()).toEqual(
       [
         "Berta Muster",
         "Carla Muster",
         await nameVon(konten.lagerleitung.id),
-        await nameVon(konten.lesen.id),
+        await nameVon(konten.zweite.id),
       ].sort(),
     );
     const berta = h.personen.find(
@@ -1226,14 +1148,14 @@ describe("Personen ohne Fahrt", () => {
     await db
       .update(schema.user)
       .set({ deaktiviertAm: new Date() })
-      .where(eq(schema.user.id, konten.lesen.id!));
+      .where(eq(schema.user.id, konten.zweite.id!));
     try {
       expect(await gesamt()).toBe(3);
     } finally {
       await db
         .update(schema.user)
         .set({ deaktiviertAm: null })
-        .where(eq(schema.user.id, konten.lesen.id!));
+        .where(eq(schema.user.id, konten.zweite.id!));
     }
   });
 });
@@ -1266,12 +1188,12 @@ describe("Datenbanklast", () => {
     // Anmeldung (Sitzung, Konto), Lager mit Mitgliedschaft, Rechte der Rolle und die eine Abfrage der Liste
     expect(listeWenige).toBeLessThanOrEqual(5);
     expect(ohneWenige).toBeLessThanOrEqual(5);
-    // Auch für das Team: dieselbe Zahl
+    // Auch für die Leitung: dieselbe Zahl
     const vor = abfragen;
-    expect((await anfrage(konten.team, "GET", `${L(id)}/fahrten`)).status).toBe(
-      200,
-    );
-    // Eine mehr als die Lagerleitung: Das Team liest die eingestellten Rechte
+    expect(
+      (await anfrage(konten.leitung, "GET", `${L(id)}/fahrten`)).status,
+    ).toBe(200);
+    // Eine mehr als die Lagerleitung: Die Leitung liest die eingestellten Rechte
     expect(abfragen - vor).toBeLessThanOrEqual(6);
   });
 });

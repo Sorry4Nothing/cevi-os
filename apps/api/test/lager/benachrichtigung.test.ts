@@ -206,10 +206,10 @@ describe("benachrichtige()", () => {
         wegwerfPerson({ abteilungId: welt.demoAbteilungId }),
       ]);
     const lagerId = await legeLager([
-      [a, "team"],
-      [b, "lesen"],
-      [deaktiviert, "team"],
-      [gesperrt, "team"],
+      [a, "leitung"],
+      [b, "leitung"],
+      [deaktiviert, "leitung"],
+      [gesperrt, "leitung"],
       // Eine Mitgliedszeile aus einer anderen Abteilung gibt nichts frei
       [fremd, "lagerleitung"],
     ]);
@@ -245,7 +245,7 @@ describe("benachrichtige()", () => {
 
   test("der Push trägt nur festen Titel, Lagertitel, typ und ID: nie Namen oder Inhalte", async () => {
     const empfaenger = await wegwerfPerson({ name: "Zora Einzigartig" });
-    const lagerId = await legeLager([[empfaenger, "team"]], {
+    const lagerId = await legeLager([[empfaenger, "leitung"]], {
       titel: "Sommerlager",
     });
     const token = await legeToken(empfaenger);
@@ -275,7 +275,7 @@ describe("benachrichtige()", () => {
     "Art %s: Typ und Kanal folgen aus der Art",
     async (art) => {
       const empfaenger = await wegwerfPerson();
-      const lagerId = await legeLager([[empfaenger, "team"]]);
+      const lagerId = await legeLager([[empfaenger, "leitung"]]);
       await legeToken(empfaenger);
       const objektId = randomUUID();
       await sende({
@@ -307,7 +307,7 @@ describe("benachrichtige()", () => {
     ]);
     const lagerId = await legeLager([
       [handelnd, "leitung"],
-      [andere, "team"],
+      [andere, "leitung"],
     ]);
     await Promise.all([legeToken(handelnd), legeToken(andere)]);
     const zustellung = await sende({
@@ -325,8 +325,8 @@ describe("benachrichtige()", () => {
   test("eine abgeschaltete Art wirkt je Person und je Art: weder Zeile noch Push", async () => {
     const [aus, an] = await Promise.all([wegwerfPerson(), wegwerfPerson()]);
     const lagerId = await legeLager([
-      [aus, "team"],
-      [an, "team"],
+      [aus, "leitung"],
+      [an, "leitung"],
     ]);
     const [tokenAus, tokenAn] = await Promise.all([
       legeToken(aus),
@@ -374,7 +374,7 @@ describe("benachrichtige()", () => {
 
   test("ein Fehler beim Push bricht nichts: Zeile bleibt, senden() wirft nicht", async () => {
     const empfaenger = await wegwerfPerson();
-    const lagerId = await legeLager([[empfaenger, "team"]]);
+    const lagerId = await legeLager([[empfaenger, "leitung"]]);
     await legeToken(empfaenger);
     wirft = Object.assign(new Error("FCM nicht erreichbar"), {
       code: "messaging/internal-error",
@@ -393,7 +393,7 @@ describe("benachrichtige()", () => {
 
   test("ohne FCM (kein Schlüssel) bleibt die Zeile und nichts geht hinaus", async () => {
     const empfaenger = await wegwerfPerson();
-    const lagerId = await legeLager([[empfaenger, "team"]]);
+    const lagerId = await legeLager([[empfaenger, "leitung"]]);
     await legeToken(empfaenger);
     await sende(
       {
@@ -410,7 +410,7 @@ describe("benachrichtige()", () => {
 
   test("ein Rollback nimmt die Zeilen mit, und ohne senden() geht nichts hinaus", async () => {
     const empfaenger = await wegwerfPerson();
-    const lagerId = await legeLager([[empfaenger, "team"]]);
+    const lagerId = await legeLager([[empfaenger, "leitung"]]);
     await legeToken(empfaenger);
     await expect(
       db.transaction(async (tx) => {
@@ -431,7 +431,7 @@ describe("benachrichtige()", () => {
 describe("Aufräumen", () => {
   test("gelesene Einträge verschwinden nach der Frist, ungelesene bleiben", async () => {
     const person = await wegwerfPerson();
-    const lagerId = await legeLager([[person, "team"]]);
+    const lagerId = await legeLager([[person, "leitung"]]);
     const tage = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
     const zeile = (gelesenAm: Date | null) => ({
       lagerId,
@@ -494,7 +494,7 @@ describe("GET und POST /api/v1/lager/{id}/benachrichtigungen", () => {
   test("liefert nur die eigenen Einträge, neueste zuerst, seitenweise", async () => {
     const lagerId = await legeLager([
       [sl.id!, "leitung"],
-      [leitende.id!, "team"],
+      [leitende.id!, "leitung"],
     ]);
     const meine = await fuelle(lagerId, sl.id!, 5);
     await fuelle(lagerId, leitende.id!, 3);
@@ -539,12 +539,12 @@ describe("GET und POST /api/v1/lager/{id}/benachrichtigungen", () => {
   test.each(["limit=0", "limit=101", "limit=x", "nach=x", "fremd=1"])(
     "ungültige Anfrage %s ergibt 400",
     async (query) => {
-      const lagerId = await legeLager([[sl.id!, "team"]]);
+      const lagerId = await legeLager([[sl.id!, "leitung"]]);
       expect((await liste(sl, lagerId, `?${query}`)).status).toBe(400);
     },
   );
 
-  test.each<Rolle>(["lagerleitung", "leitung", "team", "lesen"])(
+  test.each<Rolle>(["lagerleitung", "leitung"])(
     "Rolle %s liest und leert ihre eigene Glocke, auch im abgeschlossenen Lager",
     async (rolle) => {
       for (const status of ["aktiv", "abgeschlossen"]) {
@@ -571,10 +571,10 @@ describe("GET und POST /api/v1/lager/{id}/benachrichtigungen", () => {
 
   test("gelesen: ohne ids alle des Lagers, andere Lager und andere Personen bleiben", async () => {
     const lagerA = await legeLager([
-      [sl.id!, "team"],
-      [leitende.id!, "team"],
+      [sl.id!, "leitung"],
+      [leitende.id!, "leitung"],
     ]);
-    const lagerB = await legeLager([[sl.id!, "team"]]);
+    const lagerB = await legeLager([[sl.id!, "leitung"]]);
     const [a1, a2] = await fuelle(lagerA, sl.id!, 2);
     const [b1] = await fuelle(lagerB, sl.id!, 1);
     const [fremde] = await fuelle(lagerA, leitende.id!, 1);
@@ -620,7 +620,7 @@ describe("GET und POST /api/v1/lager/{id}/benachrichtigungen", () => {
     ["zu viele ids", { ids: Array.from({ length: 101 }, () => randomUUID()) }],
     ["unbekanntes Feld", { alle: true }],
   ])("gelesen: %s ergibt 400", async (_, body) => {
-    const lagerId = await legeLager([[sl.id!, "team"]]);
+    const lagerId = await legeLager([[sl.id!, "leitung"]]);
     const antwort = await anfrage(
       sl,
       "POST",
@@ -631,7 +631,7 @@ describe("GET und POST /api/v1/lager/{id}/benachrichtigungen", () => {
   });
 
   test("Nicht-Mitglied, fremde Abteilung und unbekanntes Lager sind 404; die Abteilungsleitung sieht ihre leere Glocke", async () => {
-    const lagerId = await legeLager([[sl.id!, "team"]]);
+    const lagerId = await legeLager([[sl.id!, "leitung"]]);
     await fuelle(lagerId, sl.id!, 1);
     for (const pfad of ["", "/ungelesen"]) {
       const url = (id: string) =>
@@ -679,8 +679,8 @@ describe("GET /api/v1/lager/aufloesen/{typ}/{id}", () => {
 
   test("liefert Lager und Ziel nur der benachrichtigten Person", async () => {
     const lagerId = await legeLager([
-      [sl.id!, "team"],
-      [leitende.id!, "team"],
+      [sl.id!, "leitung"],
+      [leitende.id!, "leitung"],
     ]);
     const objektId = randomUUID();
     await db.transaction((tx) =>
@@ -709,8 +709,8 @@ describe("GET /api/v1/lager/aufloesen/{typ}/{id}", () => {
 
   test("verrät nichts: jedes andere Ziel ergibt dieselbe 404", async () => {
     const lagerId = await legeLager([
-      [sl.id!, "team"],
-      [leitende.id!, "team"],
+      [sl.id!, "leitung"],
+      [leitende.id!, "leitung"],
     ]);
     const objektId = randomUUID();
     await db.transaction((tx) =>
@@ -773,7 +773,7 @@ describe("GET /api/v1/lager/aufloesen/{typ}/{id}", () => {
 
   test("ein entferntes Mitglied bekommt keine neue Benachrichtigung und keinen Push", async () => {
     const entfernt = await wegwerfPerson();
-    const lagerId = await legeLager([[entfernt, "team"]]);
+    const lagerId = await legeLager([[entfernt, "leitung"]]);
     await legeToken(entfernt);
     await db
       .delete(schema.lagerMitglied)

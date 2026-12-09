@@ -12,7 +12,7 @@ import { sperreLager } from "./ressorts.js";
 import { aendereZeile, legeZeileAn, loescheZeile, type Tx } from "./sync.js";
 import { registriereLagerTabelle } from "./tabellen.js";
 
-// Lager-Check «Sind wir bereit?» (#377): Der Server rechnet bei jeder Anfrage aus den Daten der Module, ob das Lager bereit ist. Nichts davon wird gespeichert (nur die eigenen Check-Punkte sind Daten). Lesen braucht check.lesen (Standard: Lagerleitung, Leitung, Lesen; das Team nur, wenn die Lagerleitung es einstellt); die eigenen Punkte ändert, wer zeitplan.bearbeiten hat.
+// Lager-Check «Sind wir bereit?» (#377): Der Server rechnet bei jeder Anfrage aus den Daten der Module, ob das Lager bereit ist. Nichts davon wird gespeichert (nur die eigenen Check-Punkte sind Daten). Lesen braucht check.lesen (Standard: Lagerleitung und Leitung); die eigenen Punkte ändert, wer zeitplan.bearbeiten hat.
 // Ein Prüfer ist eine Funktion, die aus einer Quelle Hinweise rechnet. Das Register kennt ihn mit dem Leserecht seiner Quelle: Wer die Quelle nicht lesen darf, sieht den Prüfer nicht, und der Gesamtstand rechnet ihn nicht mit (das Ergebnis verrät nichts, was die Rolle nicht lesen darf). Weitere Quellen tragen sich mit registrierePruefer ein.
 // Datenbanklast: Die sichtbaren Prüfer laufen mit Promise.all; je Prüfer ist die Zahl der Abfragen fest und nie von der Zahl der Zeilen abhängig (Aufgaben 1, Meilensteine 1, Packliste 1, Notfall 2, Adressbuch 0 oder 1, eigene Punkte 1). Die Zeit kommt von aussen, damit Tests deterministisch sind.
 

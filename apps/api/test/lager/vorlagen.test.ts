@@ -43,8 +43,6 @@ let konten: Record<LagerPersona, PersonaKonto>;
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -609,7 +607,7 @@ describe("Vorlage anwenden: Packliste", () => {
     expect(await seqVon(lager)).toBe(seq + 3);
     // Die Packliste der Person zeigt sie; der vertrauliche Punkt nur mit dem Recht
     const gelesen = await anfrage(
-      konten.team,
+      konten.leitung,
       "GET",
       `/api/v1/lager/${lager}/packliste`,
     );
@@ -668,13 +666,13 @@ describe("Vorlage anwenden: Packliste", () => {
 });
 
 describe("Vorlage anwenden: Recht und Zugriff", () => {
-  test("nur die Lagerleitung (vorlagen.anwenden); Leitung, Team und Lesen 403, Nicht-Mitglied 404, geschlossen 409", async () => {
+  test("nur die Lagerleitung (vorlagen.anwenden); Leitung 403, Nicht-Mitglied 404, geschlossen 409", async () => {
     const lager = await neuesLager();
     const zu = await neuesLager({ status: "abgeschlossen" });
     const id = await neueVorlage(aufgabenInhalt(1));
     const url = (l: string, q = "") =>
       `/api/v1/lager/${l}/vorlagen/${id}/anwenden${q}`;
-    for (const p of ["leitung", "team", "lesen"] as const) {
+    for (const p of ["leitung"] as const) {
       expect(
         (await anfrage(konten[p], "POST", url(lager, "?trocken=true"))).status,
         p,
@@ -885,7 +883,7 @@ describe("Vorlagen zum Anwenden auflisten (#520)", () => {
 
   test("ohne das Recht 403, Nicht-Mitglied 404, ohne Login 401; das Recht lässt sich geben", async () => {
     const lager = await neuesLager();
-    for (const p of ["leitung", "team", "lesen"] as const) {
+    for (const p of ["leitung"] as const) {
       expect((await anfrage(konten[p], "GET", url(lager))).status, p).toBe(403);
     }
     for (const p of ["ohneMitgliedschaft", "fremdeAbteilung"] as const) {

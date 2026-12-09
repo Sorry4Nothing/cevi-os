@@ -48,7 +48,7 @@ type Person = {
   bildUrl: string | null;
 };
 
-// Einkaufsliste des Lagers (#392). Lesen braucht einkauf.lesen, jede Änderung einkauf.bearbeiten (lager/rechte-katalog.ts; Standard: Lagerleitung, Leitung und Lesen lesen, Lagerleitung und Leitung schreiben, das Team nichts). Jede Schreibroute geht durch lager/sync.ts: Version prüfen (409 VERSION_KONFLIKT), Folgenummer, Eintrag im Änderungsfeed. Löschen ist endgültig (#427); das Entfernen ist endgültig (#427). Abhaken ist ein einzelnes PATCH mit erledigt
+// Einkaufsliste des Lagers (#392). Lesen braucht einkauf.lesen, jede Änderung einkauf.bearbeiten (lager/rechte-katalog.ts; Standard: Lagerleitung und Leitung lesen und schreiben). Jede Schreibroute geht durch lager/sync.ts: Version prüfen (409 VERSION_KONFLIKT), Folgenummer, Eintrag im Änderungsfeed. Löschen ist endgültig (#427); das Entfernen ist endgültig (#427). Abhaken ist ein einzelnes PATCH mit erledigt
 export function erstelleEinkaufRouten({ db }: { db: Db }) {
   const lesen = lagerZugriff(db, { recht: "einkauf.lesen" });
   const bearbeiten = lagerZugriff(db, { recht: "einkauf.bearbeiten" });
