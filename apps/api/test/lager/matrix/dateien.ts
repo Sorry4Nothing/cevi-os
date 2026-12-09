@@ -16,7 +16,7 @@ const status = (
 });
 const nichtMitglied = { ohneMitgliedschaft: 404, fremdeAbteilung: 404 };
 
-// Anlegen und Löschen: Lagerleitung, Abteilungsleitung und Leitung (Standardrecht pinnwand.bearbeiten) kommen durch, Team und Lesen bekommen 403 (vor dem Schreibschutz), Nicht-Mitglieder und die fremde Abteilung 404
+// Anlegen und Löschen: Lagerleitung, Abteilungsleitung und Leitung (Standardrecht pinnwand.bearbeiten) kommen durch, Nicht-Mitglieder und die fremde Abteilung 404
 const verwalten = (erfolg: number) =>
   status(
     {

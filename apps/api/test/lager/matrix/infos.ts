@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5d (#393): Infos. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Die Rechte (Standard): infos.lesen Lagerleitung, Abteilungsleitung, Leitung, Team, Lesen; infos.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409. Abschnitte mit nur_lagerleitung und das Merkmal «notfall» stehen in lagerinfos.test.ts.
+// Die Rechte (Standard): infos.lesen Lagerleitung, Abteilungsleitung, Leitung; infos.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409. Abschnitte mit nur_lagerleitung und das Merkmal «notfall» stehen in lagerinfos.test.ts.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

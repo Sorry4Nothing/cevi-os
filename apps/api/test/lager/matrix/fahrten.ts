@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L4c (#386): Fahrten und Mitfahrende. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung, Leitung, Team und Lesen; das Team sieht nur die eigene Fahrt (eine fremde Fahrt ist für das Team 404, «Personen ohne Fahrt» 403). Schreiben (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung und Leitung. Schreiben (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; im abgeschlossenen Lager 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -26,7 +26,7 @@ const lesen = (erfolg: number) => ({
   aktiv: status(nichtMitglied, erfolg),
   abgeschlossen: status(nichtMitglied, erfolg),
 });
-// Das Team sieht die Zeile nicht, die die Anfrage anlegt: Fremde Fahrt gleich 404, «ohne Fahrt» 403
+// Beide Rollen sehen jede Fahrt und «ohne Fahrt»
 const bearbeiten = (erfolg: number) => ({
   aktiv: status(
     {

@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L2c (#380): Erwähnungen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Liste, «erledigt»: kein eigenes Recht, jedes Mitglied betrifft nur die eigenen Zeilen; Nicht-Mitglied und fremde Abteilung 404. Abgleich: das Recht, den Inhalt zu schreiben (hier eine Aufgabe: aufgaben.bearbeiten, Standard Lagerleitung, Abteilungsleitung, Leitung; Team und Lesen 403 vor dem Schreibschutz). Als Aufgabe: aufgaben.bearbeiten oder aufgaben.eigene (Standard auch Team; Lesen 403). «erledigt» und «Als Aufgabe» zeigen hier auf eine Erwähnung, die der Persona nicht gehört: 404 für jede; den Erfolg zeigt erwaehnungen.test.ts.
+// Liste, «erledigt»: kein eigenes Recht, jedes Mitglied betrifft nur die eigenen Zeilen; Nicht-Mitglied und fremde Abteilung 404. Abgleich: das Recht, den Inhalt zu schreiben (hier eine Aufgabe: aufgaben.bearbeiten, Standard Lagerleitung, Abteilungsleitung, Leitung). Als Aufgabe: aufgaben.bearbeiten oder aufgaben.eigene. «erledigt» und «Als Aufgabe» zeigen hier auf eine Erwähnung, die der Persona nicht gehört: 404 für jede; den Erfolg zeigt erwaehnungen.test.ts.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

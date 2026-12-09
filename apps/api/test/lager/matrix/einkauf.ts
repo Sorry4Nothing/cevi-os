@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5c (#392): Einkaufsliste. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (einkauf.lesen): Lagerleitung, Abteilungsleitung, Leitung und Lesen; das Team hat das Recht im Standard nicht (403). Schreiben (einkauf.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (einkauf.lesen): Lagerleitung, Abteilungsleitung, Leitung. Schreiben (einkauf.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; im abgeschlossenen Lager 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

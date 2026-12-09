@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5a (#390): Anwesenheit mit Anfragen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Die Rechte (Standard): anwesenheit.lesen_alle Lagerleitung, Abteilungsleitung, Leitung, Lesen; anwesenheit.eigene Lagerleitung, Abteilungsleitung, Leitung, Team; anwesenheit.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
+// Die Rechte (Standard): anwesenheit.lesen_alle Lagerleitung, Abteilungsleitung, Leitung; anwesenheit.eigene Lagerleitung, Abteilungsleitung, Leitung; anwesenheit.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
 // Die Abteilungsleitung ist kein Mitglied: Die eigenen Wege (PUT eigene, POST anfragen) verweigert sie mit 403 KEIN_MITGLIED, ausser im abgeschlossenen Lager, wo der Schreibschutz (409) vor dem Handler greift.
 // Erfolge, die einen Stand brauchen (Anfrage stellen, entscheiden), stehen in anwesenheit.test.ts: Hier trifft die Anfrage ein offenes Feld (409 KEINE_ANFRAGE_NOETIG) und die Entscheidung eine unbekannte Anfrage (404).
 const status = (

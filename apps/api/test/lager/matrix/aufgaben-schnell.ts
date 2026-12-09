@@ -1,6 +1,6 @@
 import type { LagerMatrix, LagerPersona } from "../matrix.js";
 
-// Matrix-Zeile von L1e (#375): Schnelleingabe. Literale Werte, nicht aus der Policy berechnet. Das Recht ist aufgaben.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung); Team und Lesen bekommen 403, Nicht-Mitglied und fremde Abteilung 404. Die Route schreibt nichts, hängt aber am Schreibschutz wie jede POST-Route: im abgeschlossenen Lager antworten die Rollen mit dem Recht 409.
+// Matrix-Zeile von L1e (#375): Schnelleingabe. Literale Werte, nicht aus der Policy berechnet. Das Recht ist aufgaben.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung); Nicht-Mitglied und fremde Abteilung 404. Die Route schreibt nichts, hängt aber am Schreibschutz wie jede POST-Route: im abgeschlossenen Lager antworten die Rollen mit dem Recht 409.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

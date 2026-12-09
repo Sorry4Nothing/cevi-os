@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L1a (#371): Ressorts, Links und Notizen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen: Lagerleitung, Abteilungsleitung, Leitung und Lesen (ressorts.lesen); Team hat das Recht im Standard nicht (403). Schreiben: nur Lagerleitung und Abteilungsleitung (ressorts.bearbeiten); Leitung, Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die beiden anderen 409. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen: Lagerleitung, Abteilungsleitung, Leitung (ressorts.lesen). Schreiben: nur Lagerleitung und Abteilungsleitung (ressorts.bearbeiten); Leitung 403 vor dem Schreibschutz, im abgeschlossenen Lager die beiden anderen 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,

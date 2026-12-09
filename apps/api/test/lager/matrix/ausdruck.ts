@@ -1,6 +1,6 @@
 import type { LagerMatrix, LagerPersona } from "../matrix.js";
 
-// Matrix-Zeile von #405: Aushänge als PDF. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet. Die Zeile gilt für den Schichtplan (einteilung.lesen): Lagerleitung, Abteilungsleitung, Leitung, Team und Lesen 200, auch im abgeschlossenen Lager (lesend); Nicht-Mitglied und fremde Abteilung 404. Die anderen Arten (Zimmerliste, Türschilder, Gruppenlisten und Fahrtenliste mit teilnehmer.lesen, Organigramm mit ressorts.lesen, dort 403 für das Team) prüft aushaenge.test.ts je Persona und Art.
+// Matrix-Zeile von #405: Aushänge als PDF. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet. Die Zeile gilt für den Schichtplan (einteilung.lesen): Lagerleitung, Abteilungsleitung und Leitung 200, auch im abgeschlossenen Lager (lesend); Nicht-Mitglied und fremde Abteilung 404. Die anderen Arten (Zimmerliste, Türschilder, Gruppenlisten und Fahrtenliste mit teilnehmer.lesen, Organigramm mit ressorts.lesen) prüft aushaenge.test.ts je Persona und Art.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
 ): Record<LagerPersona, number> => ({
