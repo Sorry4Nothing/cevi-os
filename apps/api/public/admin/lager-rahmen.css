@@ -67,8 +67,8 @@
   gap: 8px;
   max-height: calc(100dvh - var(--leiste-hoehe, 0px) - 2rem);
   padding: 8px;
+  /* Ohne overscroll-behavior, damit am Ende der Leiste (und wenn sie gar nicht scrollt) die Seite weiterscrollt (#944) */
   overflow-y: auto;
-  overscroll-behavior: contain;
   background: var(--surface-container-low);
   border: 1px solid var(--rand-leise);
   border-radius: var(--r-md);
@@ -166,6 +166,13 @@
 .lg-nav-kopf:hover {
   color: var(--text);
   background: var(--surface-container);
+}
+
+/* Zugeklappte Gruppe mit der aktiven Seite */
+.lg-nav-kopf[aria-current],
+.lg-nav-kopf[aria-current]:hover {
+  color: var(--on-secondary-container);
+  background: var(--secondary-container);
 }
 
 .lg-nav-kopf .i {
@@ -370,6 +377,12 @@
 .lg-beispiele {
   margin: 4px 0 0;
   padding-left: 1.25rem;
+}
+
+/* Links im Check: mindestens 24 px hoch (WCAG 2.5.8) */
+.lg-zeile--hinweis a {
+  display: inline-block;
+  min-height: 24px;
 }
 
 /* Lager-Check: Gesamtstand oben */
@@ -595,7 +608,8 @@
     border-color: Highlight;
   }
 
-  .lg-nav a[aria-current="page"] {
+  .lg-nav a[aria-current="page"],
+  .lg-nav-kopf[aria-current] {
     text-decoration: underline;
     text-decoration-thickness: 3px;
   }

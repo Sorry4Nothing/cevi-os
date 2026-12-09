@@ -47,8 +47,6 @@ let fremdLagerId: string;
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -124,7 +122,7 @@ async function anfrage(
 
 const L = (id = lagerId) => `/api/v1/lager/${id}`;
 const leiter = () => konten.lagerleitung;
-const team = () => konten.team;
+const team = () => konten.leitung;
 
 async function neuerHoeck(werte: Record<string, unknown> = {}, id = lagerId) {
   const a = await anfrage(leiter(), "POST", `${L(id)}/hoecks`, {
@@ -173,7 +171,10 @@ async function neuesTraktandum(
   expect(a.status).toBe(201);
   return a.body as TraktandumAntwort;
 }
-async function mitglied(lager = lagerId, rolle: "team" | "leitung" = "team") {
+async function mitglied(
+  lager = lagerId,
+  rolle: "lagerleitung" | "leitung" = "leitung",
+) {
   const [p] = await db
     .insert(schema.user)
     .values({
@@ -191,7 +192,7 @@ async function mitglied(lager = lagerId, rolle: "team" | "leitung" = "team") {
 }
 const setzeRecht = (
   id: string,
-  rolle: "leitung" | "team" | "lesen",
+  rolle: "leitung",
   recht: string,
   erlaubt: boolean,
 ) =>
@@ -207,28 +208,26 @@ const setzeRecht = (
       set: { erlaubt },
     });
 
+// Die Leitung liest nur noch Team-Höcks
+const nurTeamHoecks = async (id: string) => {
+  await setzeRecht(id, "leitung", "hoecks.lesen_alle", false);
+  await setzeRecht(id, "leitung", "hoecks.bearbeiten", false);
+};
+
 describe("Rechte je Lager-Persona", () => {
-  // Standard: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten, Lesen liest alle, Team liest nur Team-Höcks (reduziert)
+  // Standard: Lagerleitung, Abteilungsleitung und Leitung lesen und bearbeiten
   const lesenListe: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
-  };
-  const nurAlle: Record<LagerPersona, number> = {
-    ...lesenListe,
-    team: 403,
   };
   const schreiben: Record<LagerPersona, number> = {
     abteilungsleitung: 201,
     lagerleitung: 201,
     leitung: 201,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -255,22 +254,22 @@ describe("Rechte je Lager-Persona", () => {
   test.each(LAGER_PERSONAS)("%s: Höck-Modus", async (p) => {
     const h = await neuerHoeck();
     const a = await anfrage(konten[p], "GET", `${L()}/hoecks/${h.id}/modus`);
-    expect(a.status).toBe(nurAlle[p]);
+    expect(a.status).toBe(lesenListe[p]);
   });
   test.each(LAGER_PERSONAS)("%s: Entscheide und wartende Punkte", async (p) => {
     expect((await anfrage(konten[p], "GET", `${L()}/entscheide`)).status).toBe(
-      nurAlle[p],
+      lesenListe[p],
     );
     expect(
       (await anfrage(konten[p], "GET", `${L()}/traktanden/naechster`)).status,
-    ).toBe(nurAlle[p]);
+    ).toBe(lesenListe[p]);
   });
   test.each(LAGER_PERSONAS)("%s: Anwesenheit abhaken", async (p) => {
     const h = await neuerHoeck();
     const a = await anfrage(
       konten[p],
       "PUT",
-      `${L()}/hoecks/${h.id}/anwesende/${konten.lesen.id}`,
+      `${L()}/hoecks/${h.id}/anwesende/${konten.leitung.id}`,
     );
     expect(a.status).toBe(
       { ...schreiben, abteilungsleitung: 204, lagerleitung: 204, leitung: 204 }[
@@ -320,9 +319,10 @@ describe("Rechte je Lager-Persona", () => {
   });
 });
 
-describe("Team-Sicht", () => {
-  test("das Team sieht von Höcks nur Team-Höcks mit Datum, Zeit, Titel und Ort", async () => {
+describe("Nur Team-Höcks (ohne hoecks.lesen_alle und hoecks.bearbeiten)", () => {
+  test("die Leitung sieht von Höcks nur Team-Höcks mit Datum, Zeit, Titel und Ort", async () => {
     const id = await neuesLager();
+    await nurTeamHoecks(id);
     const intern = await neuerHoeck(
       { titel: "Intern", art: "lagerleitung", ort: "Geheim" },
       id,
@@ -364,7 +364,7 @@ describe("Team-Sicht", () => {
     expect(einzeln.text).not.toContain(t.id);
     expect(einzeln.text).not.toContain("Essen");
 
-    // Der Höck der Lagerleitung gibt es für das Team nicht, wie einen unbekannten
+    // Der Höck der Lagerleitung gibt es für sie nicht, wie einen unbekannten
     const fremd = await anfrage(team(), "GET", `${L(id)}/hoecks/${intern.id}`);
     expect(fremd.status).toBe(404);
     const unbekannt = await anfrage(
@@ -381,9 +381,23 @@ describe("Team-Sicht", () => {
     expect(
       (await anfrage(team(), "GET", `${L(id)}/hoecks/${offen.id}.ics`)).status,
     ).toBe(200);
-    // Traktanden und Modus bleiben dem Team verschlossen
+    // Traktanden, Modus und Schreiben bleiben verschlossen
     expect(
       (await anfrage(team(), "GET", `${L(id)}/hoecks/${offen.id}/modus`))
+        .status,
+    ).toBe(403);
+
+    expect(
+      (
+        await anfrage(team(), "POST", `${L(id)}/hoecks`, {
+          titel: "x",
+          art: "team",
+          datum: "2027-06-15",
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await anfrage(team(), "POST", `${L(id)}/traktanden`, { titel: "x" }))
         .status,
     ).toBe(403);
 
@@ -401,26 +415,29 @@ describe("Team-Sicht", () => {
     });
   });
 
-  test("wird ein Höck zu «team», sieht das Team ihn ab sofort", async () => {
-    const h = await neuerHoeck({ art: "lagerleitung" });
-    expect((await anfrage(team(), "GET", `${L()}/hoecks/${h.id}`)).status).toBe(
-      404,
-    );
-    await anfrage(leiter(), "PATCH", `${L()}/hoecks/${h.id}`, {
+  test("wird ein Höck zu «team», ist er ab sofort sichtbar", async () => {
+    const id = await neuesLager();
+    await nurTeamHoecks(id);
+    const h = await neuerHoeck({ art: "lagerleitung" }, id);
+    expect(
+      (await anfrage(team(), "GET", `${L(id)}/hoecks/${h.id}`)).status,
+    ).toBe(404);
+    await anfrage(leiter(), "PATCH", `${L(id)}/hoecks/${h.id}`, {
       version: h.version,
       art: "team",
     });
-    expect((await anfrage(team(), "GET", `${L()}/hoecks/${h.id}`)).status).toBe(
-      200,
-    );
+    expect(
+      (await anfrage(team(), "GET", `${L(id)}/hoecks/${h.id}`)).status,
+    ).toBe(200);
   });
 
-  test("ohne hoecks.team_lesen sieht das Team nichts (403), mit hoecks.lesen_alle alles", async () => {
+  test("ohne Höck-Leserecht sieht die Leitung nichts (403), mit hoecks.lesen_alle alles", async () => {
     const id = await neuesLager();
     const h = await neuerHoeck({ art: "lagerleitung", gaeste: "Gast" }, id);
-    await setzeRecht(id, "team", "hoecks.team_lesen", false);
+    await nurTeamHoecks(id);
+    await setzeRecht(id, "leitung", "hoecks.team_lesen", false);
     expect((await anfrage(team(), "GET", `${L(id)}/hoecks`)).status).toBe(403);
-    await setzeRecht(id, "team", "hoecks.lesen_alle", true);
+    await setzeRecht(id, "leitung", "hoecks.lesen_alle", true);
     const a = await anfrage(team(), "GET", `${L(id)}/hoecks/${h.id}`);
     expect(a.status).toBe(200);
     expect(a.body.gaeste).toBe("Gast");
@@ -438,8 +455,9 @@ describe("Team-Sicht", () => {
     ).toBe(403);
   });
 
-  test("der Feed zeigt dem Team nur Team-Höcks, Traktanden gar nicht", async () => {
+  test("der Feed zeigt nur Team-Höcks, Traktanden gar nicht", async () => {
     const id = await neuesLager();
+    await nurTeamHoecks(id);
     const [vorher] = await db
       .select({ seq: schema.lager.seq })
       .from(schema.lager)
@@ -1001,7 +1019,7 @@ describe("Anwesenheit", () => {
         await anfrage(
           leiter(),
           "PUT",
-          `${L()}/hoecks/${randomUUID()}/anwesende/${konten.team.id}`,
+          `${L()}/hoecks/${randomUUID()}/anwesende/${konten.leitung.id}`,
         )
       ).status,
     ).toBe(404);
@@ -1103,12 +1121,12 @@ describe("Höck-Modus", () => {
       anwesend: boolean;
     }[];
     expect(mitglieder.find((x) => x.id === person)).toMatchObject({
-      rolle: "team",
+      rolle: "leitung",
       anwesend: true,
     });
     expect(mitglieder.filter((x) => x.anwesend)).toHaveLength(1);
-    // Alle vier Rollen des Lagers und die zusätzliche Person
-    expect(mitglieder).toHaveLength(6);
+    // Die Mitglieder des Lagers und die zusätzliche Person
+    expect(mitglieder).toHaveLength(4);
     expect(m.body.ressortRunde).toEqual([
       {
         id: ressortA!.id,
@@ -1168,9 +1186,11 @@ describe("Höck-Modus", () => {
       .values({ lagerId: id, kuerzel: "KU", name: "Küche", lagerSeq: 0 });
     const modus = (konto: PersonaKonto) =>
       anfrage(konto, "GET", `${L(id)}/hoecks/${h.id}/modus`);
-    expect((await modus(konten.lesen)).body.ressortRunde).toHaveLength(1);
-    await setzeRecht(id, "lesen", "aufgaben.lesen_alle", false);
-    const ohneAufgaben = await modus(konten.lesen);
+    expect((await modus(konten.leitung)).body.ressortRunde).toHaveLength(1);
+    await setzeRecht(id, "leitung", "aufgaben.lesen_alle", false);
+    await setzeRecht(id, "leitung", "aufgaben.bearbeiten", false);
+    await setzeRecht(id, "leitung", "aufgaben.eigene", false);
+    const ohneAufgaben = await modus(konten.leitung);
     expect(ohneAufgaben.body.ressortRunde).toEqual([
       expect.objectContaining({
         kuerzel: "KU",
@@ -1178,8 +1198,8 @@ describe("Höck-Modus", () => {
         offeneAufgaben: null,
       }),
     ]);
-    await setzeRecht(id, "lesen", "ressorts.lesen", false);
-    expect((await modus(konten.lesen)).body.ressortRunde).toBeNull();
+    await setzeRecht(id, "leitung", "ressorts.lesen", false);
+    expect((await modus(konten.leitung)).body.ressortRunde).toBeNull();
     // Die Lagerleitung bleibt unberührt
     expect(
       (await modus(leiter())).body.ressortRunde[0].aufgaben,

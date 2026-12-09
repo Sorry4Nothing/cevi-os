@@ -28,7 +28,6 @@ import {
   anzeigeNamenUndBilder,
   einteilung,
   ladeZimmer,
-  nurEigenes,
   versionAbfrage,
   zaehleOffene,
   zimmerAendern,
@@ -49,7 +48,7 @@ const offenAbfrage = z.strictObject({
   limit: z.coerce.number().int().min(1).max(200).default(SEITE),
 });
 
-// Zimmer und Zelte des Lagers (#385). Lesen braucht einteilung.lesen: Lagerleitung, Leitung und Lesen sehen alle Zimmer mit Plätzen, Belegung und Namen, das Team nur das eigene Zimmer mit den Namen der Mitbewohner (nur Namen, keine Plätze, keine Notiz). Einteilen und Zimmer ändern braucht einteilung.bearbeiten (Standard: Lagerleitung und Leitung). Mehr Personen als Plätze ist erlaubt: Die Antworten melden belegt, plaetze und ueberbelegt, die App warnt, die Route sperrt nicht. Jede Schreibroute geht durch lager/sync.ts (Version, Folgenummer, Feed); Zimmer löschen ist endgültig samt seinen Zuordnungen
+// Zimmer und Zelte des Lagers (#385). Lesen braucht einteilung.lesen und zeigt alle Zimmer mit Plätzen, Belegung und Namen. Einteilen und Zimmer ändern braucht einteilung.bearbeiten (Standard: Lagerleitung und Leitung). Mehr Personen als Plätze ist erlaubt: Die Antworten melden belegt, plaetze und ueberbelegt, die App warnt, die Route sperrt nicht. Jede Schreibroute geht durch lager/sync.ts (Version, Folgenummer, Feed); Zimmer löschen ist endgültig samt seinen Zuordnungen
 export function erstelleZimmerRouten({ db }: { db: Db }) {
   const lesen = lagerZugriff(db, { recht: "einteilung.lesen" });
   const bearbeiten = lagerZugriff(db, { recht: "einteilung.bearbeiten" });
@@ -143,25 +142,19 @@ export function erstelleZimmerRouten({ db }: { db: Db }) {
 
   return (
     new Hono<LagerEnv>()
-      // Drei Abfragen, unabhängig von der Zahl der Zimmer: Zimmer mit Belegung (GROUP BY), die Anzeigenamen des Lagers, bei voller Sicht die Zähler der Nichteingeteilten
+      // Drei Abfragen, unabhängig von der Zahl der Zimmer: Zimmer mit Belegung (GROUP BY), die Anzeigenamen des Lagers, die Zähler der Nichteingeteilten
       .get("/:id/zimmer", lesen, eingabe("param", lagerPfad), async (c) => {
         const zugriff = c.get("lager");
         const lagerId = zugriff.lager.id;
         const abteilungId = zugriff.lager.abteilungId;
-        const eigenes = nurEigenes(zugriff);
         const [zeilen, { namen, bilder }, offen] = await Promise.all([
-          ladeZimmer(
-            db,
-            lagerId,
-            abteilungId,
-            eigenes ? { nurPerson: zugriff.personId } : {},
-          ),
+          ladeZimmer(db, lagerId, abteilungId),
           anzeigeNamenUndBilder(
             db,
             lagerId,
             darf(zugriff, "teilnehmer.bearbeiten"),
           ),
-          eigenes ? undefined : zaehleOffene(db, lagerId, abteilungId),
+          zaehleOffene(db, lagerId, abteilungId),
         ]);
         const sortiert = (z: ZimmerZeile) =>
           z.mitglieder
@@ -172,20 +165,6 @@ export function erstelleZimmerRouten({ db }: { db: Db }) {
             }))
             .filter((m): m is typeof m & { name: string } => !!m.name)
             .sort((a, b) => a.name.localeCompare(b.name, "de"));
-        if (eigenes) {
-          return c.json({
-            zimmer: zeilen.map((z) => ({
-              id: z.id,
-              version: z.version,
-              name: z.name,
-              art: z.art,
-              mitglieder: sortiert(z).map((m) => ({
-                name: m.name,
-                bildUrl: m.bildUrl,
-              })),
-            })),
-          });
-        }
         return c.json({
           zimmer: zeilen.map((z) => ({
             ...mitBelegung(z),

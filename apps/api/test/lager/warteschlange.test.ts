@@ -72,8 +72,6 @@ const objekt = testSchema.table("objekt", {
 let welt: Welt;
 let lagerleitung: PersonaKonto;
 let leitung: PersonaKonto;
-let team: PersonaKonto;
-let lesen: PersonaKonto;
 let ohneMitgliedschaft: PersonaKonto;
 let fremd: PersonaKonto;
 let ohneLogin: PersonaKonto;
@@ -175,11 +173,10 @@ beforeAll(async () => {
   });
 
   welt = await erstelleWelt(db, auth);
-  [lagerleitung, team, lesen, ohneMitgliedschaft, fremd] = await Promise.all(
-    (["slA", "leitendeA", "leitendeB", "elternA", "demoEltern"] as const).map(
-      (p) =>
-        // Die Lagerleitung braucht den zweiten Faktor (#423)
-        p === "slA" ? legePersonaMitFaktorAn(welt, p) : legePersonaAn(welt, p),
+  [lagerleitung, ohneMitgliedschaft, fremd] = await Promise.all(
+    (["slA", "elternA", "demoEltern"] as const).map((p) =>
+      // Die Lagerleitung braucht den zweiten Faktor (#423)
+      p === "slA" ? legePersonaMitFaktorAn(welt, p) : legePersonaAn(welt, p),
     ),
   );
   ohneLogin = await legePersonaAn(welt, "ohneLogin");
@@ -194,15 +191,11 @@ beforeAll(async () => {
         status,
       })
       .returning({ id: schema.lager.id });
-    for (const [konto, rolle] of [
-      [lagerleitung, "lagerleitung"],
-      [team, "team"],
-      [lesen, "lesen"],
-    ] as const) {
-      await db
-        .insert(schema.lagerMitglied)
-        .values({ lagerId: zeile.id, personId: konto.id!, rolle });
-    }
+    await db.insert(schema.lagerMitglied).values({
+      lagerId: zeile.id,
+      personId: lagerleitung.id!,
+      rolle: "lagerleitung",
+    });
     return zeile.id;
   };
   lagerId = await legeLager("aktiv");
@@ -439,12 +432,22 @@ describe("Teilablehnung", () => {
   });
 
   test("das Recht der Operation gilt je Rolle, nicht eines der Route", async () => {
-    for (const konto of [team, lesen]) {
-      const [e] = await schicke(konto, [anlegen("Nicht erlaubt")]);
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId,
+      rolle: "leitung",
+      recht: "aufgaben.bearbeiten",
+      erlaubt: false,
+    });
+    try {
+      const [e] = await schicke(leitung, [anlegen("Nicht erlaubt")]);
       expect(e).toMatchObject({
         status: "abgelehnt",
         code: "KEINE_BERECHTIGUNG",
       });
+    } finally {
+      await db
+        .delete(schema.lagerRolleRecht)
+        .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
     }
     expect((await zeilen()).map((z) => z.titel)).not.toContain("Nicht erlaubt");
     const [ok] = await schicke(lagerleitung, [anlegen("Erlaubt")]);

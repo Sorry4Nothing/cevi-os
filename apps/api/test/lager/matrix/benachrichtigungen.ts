@@ -8,8 +8,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -20,7 +18,7 @@ const gleich = (e: Record<LagerPersona, number>) => ({
   abgeschlossen: e,
 });
 
-// Die eigene Glocke kennt keine Rolle: Jedes Mitglied, auch «lesen», liest und leert sie; wer nicht Mitglied ist oder zu einer anderen Abteilung gehört, bekommt 404
+// Die eigene Glocke kennt keine Rolle: Jedes Mitglied liest und leert sie; wer nicht Mitglied ist oder zu einer anderen Abteilung gehört, bekommt 404
 const mitglied = (erfolg: number) =>
   gleich(status({ ohneMitgliedschaft: 404, fremdeAbteilung: 404 }, erfolg));
 

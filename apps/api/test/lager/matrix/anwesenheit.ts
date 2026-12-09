@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L5a (#390): Anwesenheit mit Anfragen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Die Rechte (Standard): anwesenheit.lesen_alle Lagerleitung, Abteilungsleitung, Leitung, Lesen; anwesenheit.eigene Lagerleitung, Abteilungsleitung, Leitung, Team; anwesenheit.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
+// Die Rechte (Standard): anwesenheit.lesen_alle Lagerleitung, Abteilungsleitung, Leitung; anwesenheit.eigene Lagerleitung, Abteilungsleitung, Leitung; anwesenheit.bearbeiten nur Lagerleitung und Abteilungsleitung. Nicht-Mitglied und fremde Abteilung 404; Recht 403 vor dem Schreibschutz 409.
 // Die Abteilungsleitung ist kein Mitglied: Die eigenen Wege (PUT eigene, POST anfragen) verweigert sie mit 403 KEIN_MITGLIED, ausser im abgeschlossenen Lager, wo der Schreibschutz (409) vor dem Handler greift.
 // Erfolge, die einen Stand brauchen (Anfrage stellen, entscheiden), stehen in anwesenheit.test.ts: Hier trifft die Anfrage ein offenes Feld (409 KEINE_ANFRAGE_NOETIG) und die Entscheidung eine unbekannte Anfrage (404).
 const status = (
@@ -18,8 +18,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -29,12 +27,12 @@ const nichtMitglied = { ohneMitgliedschaft: 404, fremdeAbteilung: 404 };
 
 // lesen_alle
 const lesenAlle = (erfolg: number) => {
-  const e = status({ ...nichtMitglied, team: 403 }, erfolg);
+  const e = status({ ...nichtMitglied }, erfolg);
   return { aktiv: e, abgeschlossen: e };
 };
 // anwesenheit.eigene lesen
 const lesenEigene = (erfolg: number) => {
-  const e = status({ ...nichtMitglied, lesen: 403 }, erfolg);
+  const e = status({ ...nichtMitglied }, erfolg);
   return { aktiv: e, abgeschlossen: e };
 };
 // Nur bearbeiten (Lagerleitung, Abteilungsleitung)
@@ -69,7 +67,6 @@ const eigeneSchreiben = (erfolg: number) => ({
       abteilungsleitung: 403,
       lagerleitung: erfolg,
       leitung: erfolg,
-      team: erfolg,
     },
     403,
   ),
@@ -79,7 +76,6 @@ const eigeneSchreiben = (erfolg: number) => ({
       abteilungsleitung: 409,
       lagerleitung: 409,
       leitung: 409,
-      team: 409,
     },
     403,
   ),

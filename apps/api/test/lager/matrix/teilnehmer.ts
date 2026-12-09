@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L4a (#384): Teilnehmende, Import und Abzählen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (teilnehmer.lesen): Lagerleitung, Abteilungsleitung, Leitung, Team und Lesen. Erfassen, ändern, löschen, importieren (teilnehmer.bearbeiten): nur Lagerleitung und Abteilungsleitung; Leitung, Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die beiden anderen 409. Abhaken und Zurücksetzen (abzaehlen.schreiben): Lagerleitung, Abteilungsleitung, Leitung und Team; Lesen 403. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (teilnehmer.lesen): Lagerleitung, Abteilungsleitung und Leitung. Erfassen, ändern, löschen, importieren (teilnehmer.bearbeiten): nur Lagerleitung und Abteilungsleitung; Leitung 403 vor dem Schreibschutz, im abgeschlossenen Lager die beiden anderen 409. Abhaken und Zurücksetzen (abzaehlen.schreiben): Lagerleitung, Abteilungsleitung und Leitung. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -39,7 +37,7 @@ const bearbeiten = (erfolg: number) => ({
     403,
   ),
 });
-// Lagerleitung, Abteilungsleitung, Leitung und Team
+// Lagerleitung, Abteilungsleitung und Leitung
 const abzaehlen = (erfolg: number) => ({
   aktiv: status(
     {
@@ -47,7 +45,6 @@ const abzaehlen = (erfolg: number) => ({
       abteilungsleitung: erfolg,
       lagerleitung: erfolg,
       leitung: erfolg,
-      team: erfolg,
     },
     403,
   ),
@@ -57,7 +54,6 @@ const abzaehlen = (erfolg: number) => ({
       abteilungsleitung: 409,
       lagerleitung: 409,
       leitung: 409,
-      team: 409,
     },
     403,
   ),
@@ -131,7 +127,6 @@ export const ZEILEN: LagerMatrix = {
           abteilungsleitung: 404,
           lagerleitung: 404,
           leitung: 404,
-          team: 404,
         },
         403,
       ),

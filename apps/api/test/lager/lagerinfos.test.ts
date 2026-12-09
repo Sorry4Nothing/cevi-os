@@ -44,7 +44,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 
 let ausgabe: MockInstance<typeof console.log>;
 beforeEach(() => {
@@ -53,12 +55,12 @@ beforeEach(() => {
 afterEach(() => ausgabe.mockRestore());
 
 const TELEFON = {
-  team: "+41 79 111 22 33",
+  mitglied: "+41 79 111 22 33",
   leitung: "+41 79 222 33 44",
-  lesen: "+41 79 333 44 55",
+  zweite: "+41 79 333 44 55",
 };
 
-// Ein Lager der Testabteilung mit allen Rollen; die falsche Zeile der fremden Abteilung gibt nichts frei
+// Ein Lager der Testabteilung mit beiden Rollen; die falsche Zeile der fremden Abteilung gibt nichts frei
 async function legeLager(
   abteilungId = welt.testabteilungId,
   status: "aktiv" | "abgeschlossen" = "aktiv",
@@ -86,8 +88,8 @@ async function legeLager(
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
       ["leitung", "leitung"],
-      ["team", "team"],
-      ["lesen", "lesen"],
+      ["mitglied", "leitung"],
+      ["zweite", "leitung"],
     ] as const) {
       await db.insert(schema.lagerMitglied).values({
         lagerId: id,
@@ -107,13 +109,15 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, gebraucht[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   // Telefonnummern der Konten: Sie dürfen nur dort erscheinen, wo ein Notfall-Kontakt sie zeigt
   for (const [persona, telefon] of Object.entries(TELEFON)) {
     await db
       .update(schema.user)
       .set({ telefon })
-      .where(eq(schema.user.id, konten[persona as LagerPersona].id!));
+      .where(eq(schema.user.id, konten[persona as Wer].id!));
   }
 });
 
@@ -140,13 +144,7 @@ const L = (id: string) => `/api/v1/lager/${id}`;
 const leiter = () => konten.lagerleitung;
 
 // Alle Personas ausser den Lager-Mitgliedern gleichen Rechts; die Lesenden eines Lagers
-const LESENDE = [
-  "abteilungsleitung",
-  "lagerleitung",
-  "leitung",
-  "team",
-  "lesen",
-] as const;
+const LESENDE = ["abteilungsleitung", "lagerleitung", "leitung"] as const;
 
 describe("Packliste", () => {
   let id: string;
@@ -180,7 +178,7 @@ describe("Packliste", () => {
       expect(a.body.punkte[0]).toMatchObject({ zustand: "offen" });
     }
     // Der einzelne Punkt ist für die anderen unbekannt, auch zum Abhaken
-    for (const p of ["leitung", "team"] as const) {
+    for (const p of ["leitung", "mitglied"] as const) {
       const a = await anfrage(
         konten[p],
         "PUT",
@@ -197,24 +195,34 @@ describe("Packliste", () => {
         (await anfrage(konten[p], "GET", `${L(id)}/packliste`)).status,
       ).toBe(404);
     }
-    for (const p of ["leitung", "team", "lesen"] as const) {
-      expect(
-        (
-          await anfrage(konten[p], "POST", `${L(id)}/packliste/punkte`, {
-            abschnitt: "A",
-            text: "B",
-          })
-        ).status,
-        p,
-      ).toBe(403);
-    }
-    // Lesen darf nicht abhaken
+    expect(
+      (
+        await anfrage(konten.leitung, "POST", `${L(id)}/packliste/punkte`, {
+          abschnitt: "A",
+          text: "B",
+        })
+      ).status,
+    ).toBe(403);
+    // Ohne packliste.abhaken wird nicht abgehakt
+    const ohne = await legeLager();
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: ohne,
+      rolle: "leitung",
+      recht: "packliste.abhaken",
+      erlaubt: false,
+    });
+    const punkt = await anfrage(
+      leiter(),
+      "POST",
+      `${L(ohne)}/packliste/punkte`,
+      { abschnitt: "A", text: "B" },
+    );
     expect(
       (
         await anfrage(
-          konten.lesen,
+          konten.leitung,
           "PUT",
-          `${L(id)}/packliste/punkte/${normal.id}/zustand`,
+          `${L(ohne)}/packliste/punkte/${punkt.body.id}/zustand`,
           { zustand: "abgehakt" },
         )
       ).status,
@@ -230,7 +238,7 @@ describe("Packliste", () => {
     ).length;
     for (const zustand of ["abgehakt", "abgehakt", "entfernt"]) {
       const a = await anfrage(
-        konten.team,
+        konten.mitglied,
         "PUT",
         `${L(id)}/packliste/punkte/${normal.id}/zustand`,
         { zustand },
@@ -238,8 +246,12 @@ describe("Packliste", () => {
       expect(a.status).toBe(200);
       expect(a.body).toEqual({ id: normal.id, zustand });
     }
-    const team = await anfrage(konten.team, "GET", `${L(id)}/packliste`);
-    expect(team.body.punkte[0].zustand).toBe("entfernt");
+    const mitglied = await anfrage(
+      konten.mitglied,
+      "GET",
+      `${L(id)}/packliste`,
+    );
+    expect(mitglied.body.punkte[0].zustand).toBe("entfernt");
     // Die Leitung sieht ihre eigene Kopie, unberührt
     const leitung = await anfrage(konten.leitung, "GET", `${L(id)}/packliste`);
     expect(leitung.body.punkte[0].zustand).toBe("offen");
@@ -251,7 +263,7 @@ describe("Packliste", () => {
     expect(nachher.length - vorher).toBe(1);
     // «offen» nimmt die Abweichung zurück: keine Zeile
     await anfrage(
-      konten.team,
+      konten.mitglied,
       "PUT",
       `${L(id)}/packliste/punkte/${normal.id}/zustand`,
       { zustand: "offen" },
@@ -266,7 +278,7 @@ describe("Packliste", () => {
     expect(
       (
         await anfrage(
-          konten.team,
+          konten.mitglied,
           "PUT",
           `${L(id)}/packliste/punkte/${normal.id}/zustand`,
           { zustand: "fertig" },
@@ -277,7 +289,7 @@ describe("Packliste", () => {
 
   test("eigene Punkte sehen nur ihre Besitzer, auch die Lagerleitung nicht", async () => {
     const neu = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${L(id)}/packliste/eigene`,
       {
@@ -287,8 +299,12 @@ describe("Packliste", () => {
     );
     expect(neu.status).toBe(201);
     expect(neu.body).toMatchObject({ text: "Gitarre", abgehakt: false });
-    const team = await anfrage(konten.team, "GET", `${L(id)}/packliste`);
-    expect(team.body.eigene).toHaveLength(1);
+    const mitglied = await anfrage(
+      konten.mitglied,
+      "GET",
+      `${L(id)}/packliste`,
+    );
+    expect(mitglied.body.eigene).toHaveLength(1);
     for (const p of ["lagerleitung", "leitung", "abteilungsleitung"] as const) {
       const a = await anfrage(konten[p], "GET", `${L(id)}/packliste`);
       expect(a.body.eigene, p).toEqual([]);
@@ -316,7 +332,7 @@ describe("Packliste", () => {
       ).toBe(404);
     }
     const haken = await anfrage(
-      konten.team,
+      konten.mitglied,
       "PATCH",
       `${L(id)}/packliste/eigene/${neu.body.id}`,
       { abgehakt: true },
@@ -327,7 +343,7 @@ describe("Packliste", () => {
       expect(
         (
           await anfrage(
-            konten.team,
+            konten.mitglied,
             "PATCH",
             `${L(id)}/packliste/eigene/${neu.body.id}`,
             body,
@@ -338,16 +354,23 @@ describe("Packliste", () => {
     expect(
       (
         await anfrage(
-          konten.team,
+          konten.mitglied,
           "DELETE",
           `${L(id)}/packliste/eigene/${neu.body.id}`,
         )
       ).status,
     ).toBe(204);
-    // Lesen darf keine eigenen Punkte anlegen
+    // Ohne packliste.abhaken auch keine eigenen Punkte
+    const ohne = await legeLager();
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: ohne,
+      rolle: "leitung",
+      recht: "packliste.abhaken",
+      erlaubt: false,
+    });
     expect(
       (
-        await anfrage(konten.lesen, "POST", `${L(id)}/packliste/eigene`, {
+        await anfrage(konten.leitung, "POST", `${L(ohne)}/packliste/eigene`, {
           abschnitt: "A",
           text: "B",
         })
@@ -360,14 +383,14 @@ describe("Packliste", () => {
     await db.insert(schema.packlisteEigen).values(
       Array.from({ length: 100 }, (_, i) => ({
         lagerId: lager,
-        personId: konten.team.id!,
+        personId: konten.mitglied.id!,
         abschnitt: "A",
         text: `P${i}`,
         reihenfolge: i,
       })),
     );
     const a = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${L(lager)}/packliste/eigene`,
       {
@@ -400,7 +423,7 @@ describe("Packliste", () => {
       text: "Zahnbürste",
     });
     await anfrage(
-      konten.team,
+      konten.mitglied,
       "PUT",
       `${L(id)}/packliste/punkte/${p.body.id}/zustand`,
       { zustand: "abgehakt" },
@@ -430,9 +453,13 @@ describe("Packliste", () => {
       `${L(id)}/packliste/punkte/${p.body.id}?version=2`,
     );
     expect(weg.status).toBe(204);
-    const team = await anfrage(konten.team, "GET", `${L(id)}/packliste`);
+    const mitglied = await anfrage(
+      konten.mitglied,
+      "GET",
+      `${L(id)}/packliste`,
+    );
     expect(
-      team.body.punkte.some((x: { id: string }) => x.id === p.body.id),
+      mitglied.body.punkte.some((x: { id: string }) => x.id === p.body.id),
     ).toBe(false);
   });
 
@@ -447,7 +474,7 @@ describe("Packliste", () => {
       (await anfrage(konten[p], "GET", `${L(lager)}/aenderungen?seit=0`)).body
         .eintraege as { objekttyp: string; id: string }[];
     expect((await feed("lagerleitung")).map((e) => e.id)).toContain(g.body.id);
-    for (const p of ["team", "leitung", "lesen"] as const) {
+    for (const p of ["leitung"] as const) {
       expect(
         (await feed(p)).map((e) => e.id),
         p,
@@ -467,7 +494,7 @@ describe("Packliste", () => {
     ).toBe(409);
     expect(
       (
-        await anfrage(konten.team, "POST", `${L(lager)}/packliste/eigene`, {
+        await anfrage(konten.mitglied, "POST", `${L(lager)}/packliste/eigene`, {
           abschnitt: "A",
           text: "B",
         })
@@ -497,20 +524,20 @@ describe("Notfall", () => {
         kuerzel: "san",
         name: "Sanität",
         parentId: si!.id,
-        stvPersonId: konten.lesen.id!,
+        stvPersonId: konten.zweite.id!,
         lagerSeq: 0,
       },
       {
         lagerId: id,
         kuerzel: "kue",
         name: "Küche",
-        leitungPersonId: konten.team.id!,
+        leitungPersonId: konten.mitglied.id!,
         lagerSeq: 0,
       },
     ]);
   });
 
-  test("das Team sieht nur Notfall-Kontakte mit Telefon, sonst keine Nummer", async () => {
+  test("Mitglieder sehen nur Notfall-Kontakte mit Telefon, sonst keine Nummer", async () => {
     // Ein Name mit Nummer und ein Konto des Lagers (Nummer aus dem Konto)
     const extern = await anfrage(
       leiter(),
@@ -554,8 +581,8 @@ describe("Notfall", () => {
       const text = JSON.stringify(a.body);
       // Nummern der Sicherheitsverantwortlichen aus dem Konto; die Küche gehört nicht dazu
       expect(text).toContain(TELEFON.leitung);
-      expect(text).toContain(TELEFON.lesen);
-      expect(text).not.toContain(TELEFON.team);
+      expect(text).toContain(TELEFON.zweite);
+      expect(text).not.toContain(TELEFON.mitglied);
     }
   });
 
@@ -566,14 +593,14 @@ describe("Notfall", () => {
       kuerzel: "si",
       name: "Sicherheit",
       leitungPersonId: konten.leitung.id!,
-      stvPersonId: konten.lesen.id!,
+      stvPersonId: konten.zweite.id!,
       lagerSeq: 0,
     });
     const kontakt = await anfrage(
       leiter(),
       "POST",
       `${L(lager)}/notfall/kontakte`,
-      { funktion: "Arzt", personId: konten.team.id },
+      { funktion: "Arzt", personId: konten.mitglied.id },
     );
     expect(kontakt.status).toBe(201);
     const nummern = async () =>
@@ -581,11 +608,11 @@ describe("Notfall", () => {
         (await anfrage(leiter(), "GET", `${L(lager)}/notfall`)).body,
       );
     const vorher = await nummern();
-    for (const t of [TELEFON.leitung, TELEFON.lesen, TELEFON.team]) {
+    for (const t of [TELEFON.leitung, TELEFON.zweite, TELEFON.mitglied]) {
       expect(vorher).toContain(t);
     }
     // Aus dem Lager entfernt: Der Name bleibt Eintrag, die Nummer verschwindet (Kontakt und Ressort)
-    for (const p of ["team", "leitung"] as const) {
+    for (const p of ["mitglied", "leitung"] as const) {
       await db
         .delete(schema.lagerMitglied)
         .where(
@@ -596,21 +623,21 @@ describe("Notfall", () => {
         );
     }
     const nachher = await nummern();
-    expect(nachher).not.toContain(TELEFON.team);
+    expect(nachher).not.toContain(TELEFON.mitglied);
     expect(nachher).not.toContain(TELEFON.leitung);
-    expect(nachher).toContain(TELEFON.lesen);
+    expect(nachher).toContain(TELEFON.zweite);
     // Deaktiviertes Konto eines Mitglieds: ebenfalls keine Nummer
     await db
       .update(schema.user)
       .set({ deaktiviertAm: new Date() })
-      .where(eq(schema.user.id, konten.lesen.id!));
+      .where(eq(schema.user.id, konten.zweite.id!));
     try {
-      expect(await nummern()).not.toContain(TELEFON.lesen);
+      expect(await nummern()).not.toContain(TELEFON.zweite);
     } finally {
       await db
         .update(schema.user)
         .set({ deaktiviertAm: null })
-        .where(eq(schema.user.id, konten.lesen.id!));
+        .where(eq(schema.user.id, konten.zweite.id!));
     }
   });
 
@@ -633,7 +660,7 @@ describe("Notfall", () => {
       telefon: "079 000 11 22",
     });
     expect(a.status).toBe(201);
-    const n = await anfrage(konten.team, "GET", `${L(lager)}/notfall`);
+    const n = await anfrage(konten.mitglied, "GET", `${L(lager)}/notfall`);
     expect(n.body.kontakte).toHaveLength(1);
     // Die eigene Nummer des Eintrags geht vor der Nummer des Kontos
     expect(n.body.kontakte[0]).toMatchObject({
@@ -651,7 +678,7 @@ describe("Notfall", () => {
         await post({
           funktion: "A",
           name: "B",
-          personId: konten.team.id,
+          personId: konten.mitglied.id,
           telefon: "079 123 45 67",
         })
       ).status,
@@ -736,8 +763,8 @@ describe("Notfall", () => {
     ).toHaveLength(1);
   });
 
-  test("nur die Lagerleitung ändert Kontakte; Leitung, Team und Lesen bekommen 403", async () => {
-    for (const p of ["leitung", "team", "lesen"] as const) {
+  test("nur die Lagerleitung ändert Kontakte; die Leitung bekommt 403", async () => {
+    for (const p of ["leitung"] as const) {
       expect(
         (
           await anfrage(konten[p], "POST", `${L(id)}/notfall/kontakte`, {
@@ -765,7 +792,7 @@ describe("Notfall", () => {
       kartenLink: "https://maps.example.org/?q=Beispielweg+1",
     });
     expect(a.status).toBe(200);
-    const n = await anfrage(konten.team, "GET", `${L(lager)}/notfall`);
+    const n = await anfrage(konten.mitglied, "GET", `${L(lager)}/notfall`);
     expect(n.body.adresse.kartenLink).toBe(
       "https://maps.example.org/?q=Beispielweg+1",
     );
@@ -816,8 +843,12 @@ describe("Notfall", () => {
       nurLagerleitung: true,
     });
     await mach({ titel: "Nur Info" });
-    const team = await anfrage(konten.team, "GET", `${L(lager)}/notfall`);
-    expect(team.body.infos.map((i: { titel: string }) => i.titel)).toEqual([
+    const mitglied = await anfrage(
+      konten.mitglied,
+      "GET",
+      `${L(lager)}/notfall`,
+    );
+    expect(mitglied.body.infos.map((i: { titel: string }) => i.titel)).toEqual([
       "Treffpunkt",
     ]);
     const leitung = await anfrage(leiter(), "GET", `${L(lager)}/notfall`);
@@ -870,16 +901,24 @@ describe("Infos", () => {
       anzeigename: "Plan.pdf",
       link: d.link,
     });
-    // Das Team liest den Abschnitt und die Verknüpfung (über den Datensatz, der sie einbindet)
-    const team = await anfrage(
-      konten.team,
+    // Ohne dokumente.lesen_alle: Die Datei ist nur über den Datensatz sichtbar, der sie einbindet
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: id,
+      rolle: "leitung",
+      recht: "dokumente.lesen_alle",
+      erlaubt: false,
+    });
+    // Die Leitung liest den Abschnitt und die Verknüpfung
+    const mitglied = await anfrage(
+      konten.mitglied,
       "GET",
       `${L(id)}/infos/${a.body.id}`,
     );
-    expect(team.status).toBe(200);
-    expect(team.body.dateien[0].id).toBe(d.id);
+    expect(mitglied.status).toBe(200);
+    expect(mitglied.body.dateien[0].id).toBe(d.id);
     expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/dateien/${d.id}`)).status,
+      (await anfrage(konten.mitglied, "GET", `${L(id)}/dateien/${d.id}`))
+        .status,
     ).toBe(200);
     // Ändern ersetzt die Menge der Dateien; die Version steigt auch bei nur neuen Dateien
     const d2 = await datei(id, "Karte.pdf");
@@ -890,9 +929,10 @@ describe("Infos", () => {
     expect(b.status).toBe(200);
     expect(b.body.version).toBe(2);
     expect(b.body.dateien.map((x: { id: string }) => x.id)).toEqual([d2.id]);
-    // Ein Wegfall gibt die Datei nicht frei: Ohne Verweis sieht das Team sie nicht mehr
+    // Ein Wegfall gibt die Datei nicht frei: Ohne Verweis sieht die Leitung sie nicht mehr
     expect(
-      (await anfrage(konten.team, "GET", `${L(id)}/dateien/${d.id}`)).status,
+      (await anfrage(konten.mitglied, "GET", `${L(id)}/dateien/${d.id}`))
+        .status,
     ).toBe(404);
   });
 
@@ -955,19 +995,26 @@ describe("Infos", () => {
           .eintraege as { id: string }[]
       ).map((e) => e.id);
     expect(await feed("lagerleitung")).toContain(g.body.id);
-    for (const p of ["team", "leitung", "lesen"] as const) {
+    for (const p of ["leitung"] as const) {
       const ids = await feed(p);
       expect(ids, p).toContain(o.body.id);
       expect(ids, p).not.toContain(g.body.id);
     }
-    // Eine Datei an einem vertraulichen Abschnitt bleibt für das Team unsichtbar
+    // Eine Datei an einem vertraulichen Abschnitt bleibt ohne dokumente.lesen_alle unsichtbar
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: lager,
+      rolle: "leitung",
+      recht: "dokumente.lesen_alle",
+      erlaubt: false,
+    });
     const d = await datei(lager, "Schluessel.pdf");
     await anfrage(leiter(), "PATCH", `${L(lager)}/infos/${g.body.id}`, {
       version: 1,
       dateiIds: [d.id],
     });
     expect(
-      (await anfrage(konten.team, "GET", `${L(lager)}/dateien/${d.id}`)).status,
+      (await anfrage(konten.mitglied, "GET", `${L(lager)}/dateien/${d.id}`))
+        .status,
     ).toBe(404);
     expect(
       (await anfrage(konten.lagerleitung, "GET", `${L(lager)}/dateien/${d.id}`))
@@ -983,7 +1030,7 @@ describe("Infos", () => {
       ids.push(r.body);
     }
     const liste = (q = "") =>
-      anfrage(konten.team, "GET", `${L(lager)}/infos${q}`);
+      anfrage(konten.mitglied, "GET", `${L(lager)}/infos${q}`);
     expect(
       (await liste()).body.abschnitte.map((x: { titel: string }) => x.titel),
     ).toEqual(["A", "B", "C"]);
@@ -1070,11 +1117,6 @@ describe("Infos", () => {
         )
       ).status,
     ).toBe(403);
-    // Das Team darf nichts ändern
-    expect(
-      (await anfrage(konten.team, "POST", `${L(lager)}/infos`, { titel: "T" }))
-        .status,
-    ).toBe(403);
   });
 
   test("Löschen ist endgültig; ein Versionskonflikt nennt den Stand", async () => {
@@ -1132,7 +1174,7 @@ describe("Infos", () => {
       "aktiv",
       false,
     );
-    for (const p of ["lagerleitung", "team"] as const) {
+    for (const p of ["lagerleitung", "leitung"] as const) {
       expect(
         (await anfrage(konten[p], "GET", `${L(fremdeAbteilung)}/infos`)).status,
       ).toBe(404);
@@ -1193,7 +1235,7 @@ describe("Prüfer für den Lager-Check", () => {
     await db.insert(schema.lagerMitglied).values({
       lagerId: lager,
       personId: konten.ohneMitgliedschaft.id!,
-      rolle: "team",
+      rolle: "leitung",
     });
     await anfrage(leiter(), "POST", `${L(lager)}/notfall/kontakte`, {
       funktion: "A",

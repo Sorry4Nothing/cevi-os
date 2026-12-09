@@ -57,7 +57,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 let fremdLagerId: string;
@@ -96,8 +98,8 @@ async function mitgliederEintragen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -115,7 +117,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, gebraucht[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   lagerId = await legeLager(welt.testabteilungId);
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   fremdLagerId = await legeLager(welt.demoAbteilungId);
@@ -210,10 +214,7 @@ const zeilenVon = (personId: string, id = lagerId) =>
       ),
     );
 
-async function wegwerfMitglied(
-  rolle: "team" | "leitung" = "team",
-  id = lagerId,
-) {
+async function wegwerfMitglied(id = lagerId) {
   const [p] = await db
     .insert(schema.user)
     .values({
@@ -226,7 +227,7 @@ async function wegwerfMitglied(
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId: id, personId: p!.id, rolle });
+    .values({ lagerId: id, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 
@@ -262,29 +263,36 @@ const benachrichtigungen = (personId: string, art: string) =>
       ),
     );
 
+// Entzieht der Leitung Rechte in einem Lager; die Rückgabe stellt die Standardrechte wieder her
+async function entziehe(id: string, ...rechte: string[]) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId: id,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+  return () =>
+    db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, id));
+}
+
 describe("Rechte je Lager-Persona", () => {
-  // anwesenheit.lesen_alle: Lagerleitung, Abteilungsleitung, Leitung, Lesen; anwesenheit.eigene: Lagerleitung, Abteilungsleitung, Leitung, Team; anwesenheit.bearbeiten: Lagerleitung und Abteilungsleitung
+  // anwesenheit.lesen_alle und anwesenheit.eigene: Lagerleitung, Abteilungsleitung, Leitung; anwesenheit.bearbeiten: Lagerleitung und Abteilungsleitung
   const lesenAlle: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
-  };
-  const eigeneLesen: Record<LagerPersona, number> = {
-    ...lesenAlle,
-    team: 200,
-    lesen: 403,
   };
   const bearbeiten: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 403,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -302,7 +310,7 @@ describe("Rechte je Lager-Persona", () => {
 
   test.each(LAGER_PERSONAS)("%s: eigene Anwesenheit lesen", async (p) => {
     expect((await anfrage(konten[p], "GET", `${A()}/eigene`)).status).toBe(
-      eigeneLesen[p],
+      lesenAlle[p],
     );
   });
 
@@ -340,8 +348,27 @@ describe("Rechte je Lager-Persona", () => {
     },
   );
 
+  test("ohne anwesenheit.lesen_alle nur das Eigene, ohne anwesenheit.eigene auch das nicht", async () => {
+    const status = async (pfad: string) =>
+      (await anfrage(konten.mitglied, "GET", pfad)).status;
+    let zurueck = await entziehe(lagerId, "anwesenheit.lesen_alle");
+    expect(await status(A())).toBe(403);
+    expect(await status(`${A()}/zusammenfassung`)).toBe(403);
+    expect(await status(`${A()}/eigene`)).toBe(200);
+    await zurueck();
+    zurueck = await entziehe(lagerId, "anwesenheit.eigene");
+    expect(await status(`${A()}/eigene`)).toBe(403);
+    const t = await neuerTag();
+    expect((await eigene(konten.mitglied, felder(t, "A"))).status).toBe(403);
+    await zurueck();
+  });
+
   test("ein fremdes Lager ist für alle Wege 404, auch für die Lagerleitung dort", async () => {
-    for (const p of ["lagerleitung", "abteilungsleitung", "team"] as const) {
+    for (const p of [
+      "lagerleitung",
+      "abteilungsleitung",
+      "mitglied",
+    ] as const) {
       expect((await anfrage(konten[p], "GET", A(fremdLagerId))).status).toBe(
         404,
       );
@@ -377,34 +404,36 @@ describe("Rechte je Lager-Persona", () => {
   });
 });
 
-describe("Team: nur eigene, offene Felder", () => {
+describe("Ohne anwesenheit.bearbeiten: nur eigene, offene Felder", () => {
   test("trägt offene Felder ein; dieselbe Anfrage wiederholt ist folgenlos", async () => {
     const t = await neuerTag();
-    const a = await eigene(konten.team, felder(t, "A"));
+    const a = await eigene(konten.mitglied, felder(t, "A"));
     expect(a.status).toBe(200);
     expect(a.body.eintraege).toHaveLength(3);
     expect(a.body.eintraege[0]).toMatchObject({
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
       teilnehmerId: null,
       lagertagId: t.tag,
       wert: "A",
       version: 1,
     });
-    const nochmal = await eigene(konten.team, felder(t, "A"));
+    const nochmal = await eigene(konten.mitglied, felder(t, "A"));
     expect(nochmal.status).toBe(200);
     expect(
       nochmal.body.eintraege.map((e: { version: number }) => e.version),
     ).toEqual([1, 1, 1]);
     expect(
-      (await zeilenVon(konten.team.id!)).filter((z) => z.lagertagId === t.tag),
+      (await zeilenVon(konten.mitglied.id!)).filter(
+        (z) => z.lagertagId === t.tag,
+      ),
     ).toHaveLength(3);
   });
 
-  test("ein eingetragenes Feld ändert das Team nicht: 409 ANFRAGE_NOETIG, nichts wird geschrieben", async () => {
+  test("ein eingetragenes Feld ändert ein Mitglied nicht: 409 ANFRAGE_NOETIG, nichts wird geschrieben", async () => {
     const t = await neuerTag();
-    await eigene(konten.team, felder(t, "A", [t.abschnitte[0]!]));
+    await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[0]!]));
     // Ganzer Tag: Der erste Abschnitt ist gesperrt, die anderen beiden bleiben deshalb offen (alles oder nichts)
-    const a = await eigene(konten.team, felder(t, "F"));
+    const a = await eigene(konten.mitglied, felder(t, "F"));
     expect(a.status).toBe(409);
     expect(a.body.code).toBe("ANFRAGE_NOETIG");
     expect(a.body.gesperrt).toEqual([
@@ -414,103 +443,112 @@ describe("Team: nur eigene, offene Felder", () => {
         grund: "eingetragen",
       },
     ]);
-    const stand = (await zeilenVon(konten.team.id!)).filter(
+    const stand = (await zeilenVon(konten.mitglied.id!)).filter(
       (z) => z.lagertagId === t.tag,
     );
     expect(stand).toHaveLength(1);
     expect(stand[0]).toMatchObject({ wert: "A", version: 1 });
     // Auch «offen» auf ein eingetragenes Feld ist eine Änderung
-    const o = await eigene(konten.team, felder(t, "O", [t.abschnitte[0]!]));
+    const o = await eigene(konten.mitglied, felder(t, "O", [t.abschnitte[0]!]));
     expect(o.status).toBe(409);
   });
 
   test("«offen» auf ein offenes Feld schreibt nichts", async () => {
     const t = await neuerTag();
-    const a = await eigene(konten.team, felder(t, "O"));
+    const a = await eigene(konten.mitglied, felder(t, "O"));
     expect(a.status).toBe(200);
     expect(a.body.eintraege).toEqual([]);
     expect(
-      (await zeilenVon(konten.team.id!)).filter((z) => z.lagertagId === t.tag),
+      (await zeilenVon(konten.mitglied.id!)).filter(
+        (z) => z.lagertagId === t.tag,
+      ),
     ).toHaveLength(0);
   });
 
   test("keine fremden Personen, keine unbekannten Felder, keine Doppelten, höchstens 100", async () => {
     const t = await neuerTag();
-    const fremd = await anfrage(konten.team, "PUT", `${A()}/eigene`, {
-      eintraege: [{ ...felder(t, "A")[0], personId: konten.lesen.id }],
+    const fremd = await anfrage(konten.mitglied, "PUT", `${A()}/eigene`, {
+      eintraege: [{ ...felder(t, "A")[0], personId: konten.zweite.id }],
     });
     expect(fremd.status).toBe(400);
     expect(
       (
-        await anfrage(konten.team, "PUT", `${A()}/eigene`, {
+        await anfrage(konten.mitglied, "PUT", `${A()}/eigene`, {
           eintraege: [{ ...felder(t, "A")[0], teilnehmerId: randomUUID() }],
         })
       ).status,
     ).toBe(400);
     expect(
       (
-        await anfrage(konten.team, "PUT", `${A()}/eigene`, {
+        await anfrage(konten.mitglied, "PUT", `${A()}/eigene`, {
           eintraege: [{ ...felder(t, "A")[0], version: 1 }],
         })
       ).status,
     ).toBe(400);
     expect(
-      (await eigene(konten.team, [felder(t, "A")[0], felder(t, "F")[0]]))
+      (await eigene(konten.mitglied, [felder(t, "A")[0], felder(t, "F")[0]]))
         .status,
     ).toBe(400);
-    expect((await eigene(konten.team, [])).status).toBe(400);
+    expect((await eigene(konten.mitglied, [])).status).toBe(400);
     const viele = Array.from({ length: 101 }, () => ({
       lagertagId: randomUUID(),
       tagesabschnittId: randomUUID(),
       wert: "A",
     }));
-    expect((await eigene(konten.team, viele)).status).toBe(400);
+    expect((await eigene(konten.mitglied, viele)).status).toBe(400);
     expect(
-      (await eigene(konten.team, [{ ...felder(t, "A")[0], wert: "X" }])).status,
+      (await eigene(konten.mitglied, [{ ...felder(t, "A")[0], wert: "X" }]))
+        .status,
     ).toBe(400);
     expect(
-      (await zeilenVon(konten.lesen.id!)).filter((z) => z.lagertagId === t.tag),
+      (await zeilenVon(konten.zweite.id!)).filter(
+        (z) => z.lagertagId === t.tag,
+      ),
     ).toHaveLength(0);
   });
 
-  test("das Team kann nichts löschen: es gibt keine Löschroute", async () => {
+  test("ein Mitglied kann nichts löschen: es gibt keine Löschroute", async () => {
     const t = await neuerTag();
-    await eigene(konten.team, felder(t, "A"));
+    await eigene(konten.mitglied, felder(t, "A"));
     for (const pfad of [A(), `${A()}/eigene`, `${A()}/anfragen`]) {
       for (const methode of ["DELETE", "PATCH"]) {
-        const a = await anfrage(konten.team, methode, pfad);
+        const a = await anfrage(konten.mitglied, methode, pfad);
         expect([404, 405]).toContain(a.status);
       }
     }
     expect(
-      (await zeilenVon(konten.team.id!)).filter((z) => z.lagertagId === t.tag),
+      (await zeilenVon(konten.mitglied.id!)).filter(
+        (z) => z.lagertagId === t.tag,
+      ),
     ).toHaveLength(3);
   });
 
   test("zwei gleichzeitige Eintragungen derselben Felder: Eine gewinnt, die andere nur mit gleichem Wert", async () => {
     const t = await neuerTag();
     const ergebnisse = await Promise.all([
-      eigene(konten.team, felder(t, "A")),
-      eigene(konten.team, felder(t, "F")),
+      eigene(konten.mitglied, felder(t, "A")),
+      eigene(konten.mitglied, felder(t, "F")),
     ]);
     expect(ergebnisse.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(
-      (await zeilenVon(konten.team.id!)).filter((z) => z.lagertagId === t.tag),
+      (await zeilenVon(konten.mitglied.id!)).filter(
+        (z) => z.lagertagId === t.tag,
+      ),
     ).toHaveLength(3);
   });
 
-  test("das Team sieht in seiner Antwort nur eigene Felder", async () => {
+  test("ein Mitglied sieht in seiner Antwort nur eigene Felder", async () => {
     const t = await neuerTag();
-    await alsLeitung([{ personId: konten.lesen.id, ...felder(t, "A")[0] }]);
-    await eigene(konten.team, felder(t, "A", [t.abschnitte[1]!]));
+    await alsLeitung([{ personId: konten.zweite.id, ...felder(t, "A")[0] }]);
+    await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[1]!]));
     const a = await anfrage(
-      konten.team,
+      konten.mitglied,
       "GET",
       `${A()}/eigene?lagertagIds=${t.tag}`,
     );
     expect(a.status).toBe(200);
     expect(a.body.eintraege).toHaveLength(1);
-    expect(a.body.eintraege[0].personId).toBe(konten.team.id);
+    expect(a.body.eintraege[0].personId).toBe(konten.mitglied.id);
     expect(Array.isArray(a.body.anfragen)).toBe(true);
   });
 });
@@ -520,18 +558,21 @@ describe("Lagerleitung: für alle, mit Versionen", () => {
     const t = await neuerTag();
     const kind = await neuesKind();
     const a = await alsLeitung([
-      { personId: konten.team.id, ...felder(t, "A", [t.abschnitte[0]!])[0] },
+      {
+        personId: konten.mitglied.id,
+        ...felder(t, "A", [t.abschnitte[0]!])[0],
+      },
       { teilnehmerId: kind, ...felder(t, "F", [t.abschnitte[0]!])[0] },
     ]);
     expect(a.status).toBe(200);
     expect(a.body.eintraege).toHaveLength(2);
     const teamFeld = a.body.eintraege.find(
-      (e: { personId: string }) => e.personId === konten.team.id,
+      (e: { personId: string }) => e.personId === konten.mitglied.id,
     );
     // Falsche Version: 409 mit dem aktuellen Stand
     const alt = await alsLeitung([
       {
-        personId: konten.team.id,
+        personId: konten.mitglied.id,
         ...felder(t, "F", [t.abschnitte[0]!])[0],
         version: 7,
       },
@@ -546,36 +587,39 @@ describe("Lagerleitung: für alle, mit Versionen", () => {
     expect(alt.body.abweichend).toEqual(["wert"]);
     // Ohne Version gilt das Feld als leer: Konflikt, solange es eingetragen ist
     const leer = await alsLeitung([
-      { personId: konten.team.id, ...felder(t, "F", [t.abschnitte[0]!])[0] },
+      {
+        personId: konten.mitglied.id,
+        ...felder(t, "F", [t.abschnitte[0]!])[0],
+      },
     ]);
     expect(leer.status).toBe(409);
     // Mit der richtigen Version
     const ok = await alsLeitung([
       {
-        personId: konten.team.id,
+        personId: konten.mitglied.id,
         ...felder(t, "F", [t.abschnitte[0]!])[0],
         version: 1,
       },
     ]);
     expect(ok.status).toBe(200);
     expect(ok.body.eintraege[0]).toMatchObject({ wert: "F", version: 2 });
-    // Wieder öffnen: Die Zeile bleibt mit O, das Team trägt wieder direkt ein
+    // Wieder öffnen: Die Zeile bleibt mit O, das Mitglied trägt wieder direkt ein
     const offen = await alsLeitung([
       {
-        personId: konten.team.id,
+        personId: konten.mitglied.id,
         ...felder(t, "O", [t.abschnitte[0]!])[0],
         version: 2,
       },
     ]);
     expect(offen.body.eintraege[0]).toMatchObject({ wert: "O", version: 3 });
     const wieder = await eigene(
-      konten.team,
+      konten.mitglied,
       felder(t, "A", [t.abschnitte[0]!]),
     );
     expect(wieder.status).toBe(200);
     expect(wieder.body.eintraege[0]).toMatchObject({ wert: "A", version: 4 });
     // Genau eine Zeile je Feld
-    const zeilen = (await zeilenVon(konten.team.id!)).filter(
+    const zeilen = (await zeilenVon(konten.mitglied.id!)).filter(
       (z) => z.lagertagId === t.tag,
     );
     expect(zeilen).toHaveLength(1);
@@ -583,7 +627,7 @@ describe("Lagerleitung: für alle, mit Versionen", () => {
 
   test("ein Konflikt nimmt die ganze Anfrage zurück", async () => {
     const t = await neuerTag();
-    const team = konten.team.id;
+    const team = konten.mitglied.id;
     await alsLeitung([
       { personId: team, ...felder(t, "A", [t.abschnitte[0]!])[0] },
     ]);
@@ -604,12 +648,13 @@ describe("Lagerleitung: für alle, mit Versionen", () => {
     expect(
       (
         await alsLeitung([
-          { ...f, personId: konten.team.id, teilnehmerId: randomUUID() },
+          { ...f, personId: konten.mitglied.id, teilnehmerId: randomUUID() },
         ])
       ).status,
     ).toBe(400);
     expect(
-      (await alsLeitung([{ ...f, personId: konten.team.id, extra: 1 }])).status,
+      (await alsLeitung([{ ...f, personId: konten.mitglied.id, extra: 1 }]))
+        .status,
     ).toBe(400);
     // Ein Teilnehmender, den es im Lager nicht gibt (auch einer aus einem anderen Lager): 400, nichts geschrieben
     for (const fremdesKind of [randomUUID(), await neuesKind(fremdLagerId)]) {
@@ -639,8 +684,8 @@ describe("Lagerleitung: für alle, mit Versionen", () => {
   test("Sammeloperation: ein ganzer Tag mehrerer Personen in einem Aufruf", async () => {
     const t = await neuerTag();
     const a = await alsLeitung(
-      [konten.team.id, konten.leitung.id, konten.lesen.id].flatMap((personId) =>
-        felder(t, "A").map((f) => ({ personId, ...f })),
+      [konten.mitglied.id, konten.leitung.id, konten.zweite.id].flatMap(
+        (personId) => felder(t, "A").map((f) => ({ personId, ...f })),
       ),
     );
     expect(a.status).toBe(200);
@@ -658,14 +703,14 @@ describe("Frist", () => {
       .where(eq(schema.lager.id, lagerId));
   });
 
-  test("nach der Frist trägt das Team nicht mehr direkt ein; die Lagerleitung schon", async () => {
+  test("nach der Frist trägt ein Mitglied nicht mehr direkt ein; die Lagerleitung schon", async () => {
     const t = await neuerTag();
     const gestern = new Date(Date.now() - 86_400_000).toISOString();
     const gesetzt = await anfrage(leiter(), "PUT", `${A()}/frist`, {
       frist: gestern,
     });
     expect(gesetzt.status).toBe(200);
-    const a = await eigene(konten.team, felder(t, "A", [t.abschnitte[0]!]));
+    const a = await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[0]!]));
     expect(a.status).toBe(409);
     expect(a.body.code).toBe("ANFRAGE_NOETIG");
     expect(a.body.gesperrt[0].grund).toBe("frist");
@@ -673,18 +718,19 @@ describe("Frist", () => {
       (
         await alsLeitung([
           {
-            personId: konten.team.id,
+            personId: konten.mitglied.id,
             ...felder(t, "A", [t.abschnitte[0]!])[0],
           },
         ])
       ).status,
     ).toBe(200);
     // Die Frist steht in den Antworten der Lesewege
-    const e = await anfrage(konten.team, "GET", `${A()}/eigene`);
+    const e = await anfrage(konten.mitglied, "GET", `${A()}/eigene`);
     expect(new Date(e.body.frist).toISOString()).toBe(gestern);
     // Der Wert, der schon dasteht, ist auch nach der Frist kein Fehler
     expect(
-      (await eigene(konten.team, felder(t, "A", [t.abschnitte[0]!]))).status,
+      (await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[0]!])))
+        .status,
     ).toBe(200);
   });
 
@@ -693,7 +739,8 @@ describe("Frist", () => {
     const morgen = new Date(Date.now() + 86_400_000).toISOString();
     await anfrage(leiter(), "PUT", `${A()}/frist`, { frist: morgen });
     expect(
-      (await eigene(konten.team, felder(t, "A", [t.abschnitte[0]!]))).status,
+      (await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[0]!])))
+        .status,
     ).toBe(200);
     const log = await db
       .select()
@@ -709,7 +756,8 @@ describe("Frist", () => {
     await anfrage(leiter(), "PUT", `${A()}/frist`, { frist: null });
     const u = await neuerTag();
     expect(
-      (await eigene(konten.team, felder(u, "F", [u.abschnitte[0]!]))).status,
+      (await eigene(konten.mitglied, felder(u, "F", [u.abschnitte[0]!])))
+        .status,
     ).toBe(200);
   });
 
@@ -738,27 +786,27 @@ describe("Frist", () => {
 });
 
 describe("Anfragen und Entscheid", () => {
-  async function gesperrtesFeld(personKonto = konten.team) {
+  async function gesperrtesFeld(personKonto = konten.mitglied) {
     const t = await neuerTag();
     await eigene(personKonto, felder(t, "A"));
     return t;
   }
 
-  test("das Team stellt eine Anfrage für ein eingetragenes Feld; die Lagerleitung wird benachrichtigt, nicht die Person selbst", async () => {
+  test("ein Mitglied stellt eine Anfrage für ein eingetragenes Feld; die Lagerleitung wird benachrichtigt, nicht die Person selbst", async () => {
     const token = await pushToken(konten.lagerleitung.id!);
-    const tokenTeam = await pushToken(konten.team.id!);
+    const tokenTeam = await pushToken(konten.mitglied.id!);
     const t = await gesperrtesFeld();
     const vorherLeitung = (
       await benachrichtigungen(konten.lagerleitung.id!, "anwesenheit_anfrage")
     ).length;
-    const a = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const a = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "F", [t.abschnitte[0]!]),
       notiz: "  Ich bin krank.  ",
     });
     expect(a.status).toBe(201);
     expect(a.body.anfragen).toHaveLength(1);
     expect(a.body.anfragen[0]).toMatchObject({
-      personId: konten.team.id,
+      personId: konten.mitglied.id,
       lagertagId: t.tag,
       tagesabschnittId: t.abschnitte[0],
       wert: "F",
@@ -768,7 +816,7 @@ describe("Anfragen und Entscheid", () => {
       version: 1,
     });
     // Das Feld bleibt, wie es war
-    const feld = (await zeilenVon(konten.team.id!)).find(
+    const feld = (await zeilenVon(konten.mitglied.id!)).find(
       (z) => z.tagesabschnittId === t.abschnitte[0],
     );
     expect(feld?.wert).toBe("A");
@@ -777,7 +825,7 @@ describe("Anfragen und Entscheid", () => {
       await benachrichtigungen(konten.lagerleitung.id!, "anwesenheit_anfrage"),
     ).toHaveLength(vorherLeitung + 1);
     expect(
-      await benachrichtigungen(konten.team.id!, "anwesenheit_anfrage"),
+      await benachrichtigungen(konten.mitglied.id!, "anwesenheit_anfrage"),
     ).toHaveLength(0);
     expect(
       await benachrichtigungen(konten.leitung.id!, "anwesenheit_anfrage"),
@@ -797,7 +845,7 @@ describe("Anfragen und Entscheid", () => {
     const vorher = (
       await benachrichtigungen(konten.lagerleitung.id!, "anwesenheit_anfrage")
     ).length;
-    const a = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const a = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "F"),
     });
     expect(a.status).toBe(201);
@@ -810,7 +858,7 @@ describe("Anfragen und Entscheid", () => {
 
   test("keine Anfrage für ein offenes Feld, für den gleichen Wert oder doppelt", async () => {
     const t = await neuerTag();
-    const offen = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const offen = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "A", [t.abschnitte[0]!]),
     });
     expect(offen.status).toBe(409);
@@ -818,22 +866,22 @@ describe("Anfragen und Entscheid", () => {
     expect(offen.body.felder).toEqual([
       { lagertagId: t.tag, tagesabschnittId: t.abschnitte[0] },
     ]);
-    await eigene(konten.team, felder(t, "A", [t.abschnitte[0]!]));
-    const gleich = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[0]!]));
+    const gleich = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "A", [t.abschnitte[0]!]),
     });
     expect(gleich.body.code).toBe("KEINE_ANFRAGE_NOETIG");
-    const erste = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const erste = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "F", [t.abschnitte[0]!]),
     });
     expect(erste.status).toBe(201);
-    const doppelt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const doppelt = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "F", [t.abschnitte[0]!]),
     });
     expect(doppelt.status).toBe(409);
     expect(doppelt.body.code).toBe("ANFRAGE_OFFEN");
     // Nichts Halbes: Auch die Anfrage mit einem gültigen und einem doppelten Feld legt nichts an
-    const gemischt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const gemischt = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: [
         ...felder(t, "F", [t.abschnitte[0]!]),
         ...felder(t, "F", [t.abschnitte[1]!]),
@@ -849,21 +897,27 @@ describe("Anfragen und Entscheid", () => {
       { eintraege: f, notiz: "x".repeat(501) },
       { eintraege: f, notiz: "" },
       { eintraege: f, status: "angenommen" },
-      { eintraege: [{ ...f[0], personId: konten.lesen.id }] },
+      { eintraege: [{ ...f[0], personId: konten.zweite.id }] },
       { eintraege: [] },
     ]) {
       expect(
-        (await anfrage(konten.team, "POST", `${A()}/anfragen`, body)).status,
+        (await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, body))
+          .status,
       ).toBe(400);
     }
   });
 
   test("annehmen: Das Feld ändert sich, die Person wird benachrichtigt, der Push nennt nur den Lagertitel", async () => {
-    const tokenTeam = await pushToken(konten.team.id!);
+    const tokenTeam = await pushToken(konten.mitglied.id!);
     const t = await gesperrtesFeld();
-    const angefragt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
-      eintraege: felder(t, "F", [t.abschnitte[0]!]),
-    });
+    const angefragt = await anfrage(
+      konten.mitglied,
+      "POST",
+      `${A()}/anfragen`,
+      {
+        eintraege: felder(t, "F", [t.abschnitte[0]!]),
+      },
+    );
     const a = angefragt.body.anfragen[0];
     gesendet = [];
     const e = await anfrage(leiter(), "POST", `${A()}/anfragen/entscheid`, {
@@ -878,12 +932,12 @@ describe("Anfragen und Entscheid", () => {
       entschiedenVon: konten.lagerleitung.id,
     });
     expect(e.body.anfragen[0].entschiedenAm).toBeTruthy();
-    const feld = (await zeilenVon(konten.team.id!)).find(
+    const feld = (await zeilenVon(konten.mitglied.id!)).find(
       (z) => z.tagesabschnittId === t.abschnitte[0],
     );
     expect(feld).toMatchObject({ wert: "F", version: 2 });
     expect(
-      await benachrichtigungen(konten.team.id!, "anwesenheit_entscheid"),
+      await benachrichtigungen(konten.mitglied.id!, "anwesenheit_entscheid"),
     ).toHaveLength(1);
     const nachricht = gesendet.find(
       (n) => "token" in n && n.token === tokenTeam,
@@ -907,23 +961,28 @@ describe("Anfragen und Entscheid", () => {
 
   test("ablehnen ändert das Feld nicht; danach ist eine neue Anfrage möglich", async () => {
     const t = await gesperrtesFeld();
-    const angefragt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
-      eintraege: felder(t, "F", [t.abschnitte[0]!]),
-    });
+    const angefragt = await anfrage(
+      konten.mitglied,
+      "POST",
+      `${A()}/anfragen`,
+      {
+        eintraege: felder(t, "F", [t.abschnitte[0]!]),
+      },
+    );
     const a = angefragt.body.anfragen[0];
     const e = await anfrage(leiter(), "POST", `${A()}/anfragen/entscheid`, {
       entscheid: "abgelehnt",
       anfragen: [{ id: a.id, version: 1 }],
     });
     expect(e.body.anfragen[0].status).toBe("abgelehnt");
-    const feld = (await zeilenVon(konten.team.id!)).find(
+    const feld = (await zeilenVon(konten.mitglied.id!)).find(
       (z) => z.tagesabschnittId === t.abschnitte[0],
     );
     expect(feld).toMatchObject({ wert: "A", version: 1 });
     expect(
-      await benachrichtigungen(konten.team.id!, "anwesenheit_entscheid"),
+      await benachrichtigungen(konten.mitglied.id!, "anwesenheit_entscheid"),
     ).not.toHaveLength(0);
-    const neu = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
+    const neu = await anfrage(konten.mitglied, "POST", `${A()}/anfragen`, {
       eintraege: felder(t, "F", [t.abschnitte[0]!]),
     });
     expect(neu.status).toBe(201);
@@ -931,11 +990,16 @@ describe("Anfragen und Entscheid", () => {
 
   test("ein ganzer Tag wird gebündelt entschieden, mit einer Benachrichtigung je Person", async () => {
     const t = await gesperrtesFeld();
-    const angefragt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
-      eintraege: felder(t, "F"),
-    });
+    const angefragt = await anfrage(
+      konten.mitglied,
+      "POST",
+      `${A()}/anfragen`,
+      {
+        eintraege: felder(t, "F"),
+      },
+    );
     const vorher = (
-      await benachrichtigungen(konten.team.id!, "anwesenheit_entscheid")
+      await benachrichtigungen(konten.mitglied.id!, "anwesenheit_entscheid")
     ).length;
     const e = await anfrage(leiter(), "POST", `${A()}/anfragen/entscheid`, {
       entscheid: "angenommen",
@@ -949,21 +1013,26 @@ describe("Anfragen und Entscheid", () => {
     expect(e.status).toBe(200);
     expect(e.body.anfragen).toHaveLength(3);
     expect(
-      (await zeilenVon(konten.team.id!))
+      (await zeilenVon(konten.mitglied.id!))
         .filter((z) => z.lagertagId === t.tag)
         .map((z) => z.wert),
     ).toEqual(["F", "F", "F"]);
     expect(
-      (await benachrichtigungen(konten.team.id!, "anwesenheit_entscheid"))
+      (await benachrichtigungen(konten.mitglied.id!, "anwesenheit_entscheid"))
         .length,
     ).toBe(vorher + 1);
   });
 
   test("Versionskonflikt, unbekannte Anfrage, fremdes Lager, ungültige Eingabe", async () => {
     const t = await gesperrtesFeld();
-    const angefragt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
-      eintraege: felder(t, "F", [t.abschnitte[0]!]),
-    });
+    const angefragt = await anfrage(
+      konten.mitglied,
+      "POST",
+      `${A()}/anfragen`,
+      {
+        eintraege: felder(t, "F", [t.abschnitte[0]!]),
+      },
+    );
     const a = angefragt.body.anfragen[0];
     const alt = await anfrage(leiter(), "POST", `${A()}/anfragen/entscheid`, {
       entscheid: "angenommen",
@@ -1021,7 +1090,7 @@ describe("Anfragen und Entscheid", () => {
       .insert(schema.anwesenheitAnfrage)
       .values({
         lagerId: fremdLagerId,
-        personId: konten.team.id!,
+        personId: konten.mitglied.id!,
         lagertagId: tf.tag,
         tagesabschnittId: tf.abschnitte[0]!,
         wert: "F",
@@ -1035,25 +1104,34 @@ describe("Anfragen und Entscheid", () => {
     expect(fremd.status).toBe(404);
   });
 
-  test("das Team entscheidet nicht und liest die Anfragen anderer nicht", async () => {
+  test("ein Mitglied entscheidet nicht und liest die Anfragen anderer nicht", async () => {
     const t = await gesperrtesFeld();
-    const angefragt = await anfrage(konten.team, "POST", `${A()}/anfragen`, {
-      eintraege: felder(t, "F", [t.abschnitte[0]!]),
-    });
+    const angefragt = await anfrage(
+      konten.mitglied,
+      "POST",
+      `${A()}/anfragen`,
+      {
+        eintraege: felder(t, "F", [t.abschnitte[0]!]),
+      },
+    );
     const a = angefragt.body.anfragen[0];
     expect(
       (
-        await anfrage(konten.team, "POST", `${A()}/anfragen/entscheid`, {
+        await anfrage(konten.mitglied, "POST", `${A()}/anfragen/entscheid`, {
           entscheid: "angenommen",
           anfragen: [{ id: a.id, version: 1 }],
         })
       ).status,
     ).toBe(403);
-    expect((await anfrage(konten.team, "GET", `${A()}/anfragen`)).status).toBe(
-      403,
-    );
+    expect(
+      (await anfrage(konten.mitglied, "GET", `${A()}/anfragen`)).status,
+    ).toBe(403);
     // Eigene Anfragen sieht die Person über /eigene, die von anderen nicht
-    const eigeneAnfragen = await anfrage(konten.team, "GET", `${A()}/eigene`);
+    const eigeneAnfragen = await anfrage(
+      konten.mitglied,
+      "GET",
+      `${A()}/eigene`,
+    );
     expect(
       eigeneAnfragen.body.anfragen.some((x: { id: string }) => x.id === a.id),
     ).toBe(true);
@@ -1138,7 +1216,7 @@ describe("Matrix lesen und Zusammenfassung", () => {
       rolle: "lagerleitung",
     });
     const personen = await Promise.all(
-      [1, 2, 3, 4].map(() => wegwerfMitglied("team", l!.id)),
+      [1, 2, 3, 4].map(() => wegwerfMitglied(l!.id)),
     );
     const t1 = await neuerTag(l!.id);
     const t2 = await neuerTag(l!.id);
@@ -1241,7 +1319,10 @@ describe("Matrix lesen und Zusammenfassung", () => {
     };
     // Mit einem Eintrag: Die Namen der Seite kosten eine Abfrage, eine leere Seite spart sie
     await alsLeitung([
-      { personId: konten.team.id, ...felder(t, "A", [t.abschnitte[0]!])[0] },
+      {
+        personId: konten.mitglied.id,
+        ...felder(t, "A", [t.abschnitte[0]!])[0],
+      },
     ]);
     const wenige = await zaehle(`${A()}?lagertagIds=${t.tag}`);
     const kinder60 = await neueKinder(60);
@@ -1276,7 +1357,6 @@ describe("Namen in der Matrix (#520)", () => {
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
       ["leitung", "leitung"],
-      ["lesen", "lesen"],
     ] as const) {
       await db
         .insert(schema.lagerMitglied)
@@ -1294,7 +1374,7 @@ describe("Namen in der Matrix (#520)", () => {
       ],
       id,
     );
-    const matrix = await anfrage(konten.lesen, "GET", A(id));
+    const matrix = await anfrage(konten.leitung, "GET", A(id));
     expect(matrix.status).toBe(200);
     expect(Object.keys(matrix.body.namen).sort()).toEqual(
       [konten.leitung.id, kind].sort(),
@@ -1308,11 +1388,11 @@ describe("Namen in der Matrix (#520)", () => {
     // Ohne teilnehmer.lesen fehlt der Name des Kindes, die Einträge bleiben
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: id,
-      rolle: "lesen",
+      rolle: "leitung",
       recht: "teilnehmer.lesen",
       erlaubt: false,
     });
-    const ohne = await anfrage(konten.lesen, "GET", A(id));
+    const ohne = await anfrage(konten.leitung, "GET", A(id));
     expect(Object.keys(ohne.body.namen)).toEqual([konten.leitung.id]);
     expect(ohne.body.eintraege).toHaveLength(2);
     // Eine leere Seite hat keine Namen
@@ -1330,7 +1410,8 @@ describe("abgeschlossenes Lager", () => {
     const t = await neuerTag();
     expect((await anfrage(leiter(), "GET", A(geschlossenId))).status).toBe(200);
     expect(
-      (await anfrage(konten.team, "GET", `${A(geschlossenId)}/eigene`)).status,
+      (await anfrage(konten.mitglied, "GET", `${A(geschlossenId)}/eigene`))
+        .status,
     ).toBe(200);
     const schreibend: [
       string,
@@ -1348,14 +1429,14 @@ describe("abgeschlossenes Lager", () => {
         "PUT",
         `${A(geschlossenId)}/eigene`,
         { eintraege: felder(t, "A") },
-        konten.team,
+        konten.mitglied,
       ],
       ["PUT", `${A(geschlossenId)}/frist`, { frist: null }, leiter()],
       [
         "POST",
         `${A(geschlossenId)}/anfragen`,
         { eintraege: felder(t, "A") },
-        konten.team,
+        konten.mitglied,
       ],
       [
         "POST",
@@ -1372,12 +1453,12 @@ describe("abgeschlossenes Lager", () => {
       expect(a.status, `${methode} ${pfad}`).toBe(409);
       expect(a.body.code).toBe("LAGER_GESCHLOSSEN");
     }
-    expect(await zeilenVon(konten.team.id!, geschlossenId)).toHaveLength(0);
+    expect(await zeilenVon(konten.mitglied.id!, geschlossenId)).toHaveLength(0);
   });
 });
 
 describe("Änderungsfeed", () => {
-  test("Anwesenheit erscheint im Feed für die Lagerleitung und Leitung, nicht für das Team", async () => {
+  test("Anwesenheit erscheint im Feed für die Lagerleitung und Leitung, nicht ohne anwesenheit.lesen_alle", async () => {
     const t = await neuerTag();
     const vor = await anfrage(
       leiter(),
@@ -1387,11 +1468,6 @@ describe("Änderungsfeed", () => {
     const seq = vor.body.seq as number;
     expect(vor.body.objekttypen).toContain("anwesenheit");
     expect(vor.body.objekttypen).toContain("anwesenheit_anfrage");
-    const teamTypen = (
-      await anfrage(konten.team, "GET", `/api/v1/lager/${lagerId}/aenderungen`)
-    ).body.objekttypen;
-    expect(teamTypen).not.toContain("anwesenheit");
-    expect(teamTypen).not.toContain("anwesenheit_anfrage");
     const leitungTypen = (
       await anfrage(
         konten.leitung,
@@ -1401,8 +1477,18 @@ describe("Änderungsfeed", () => {
     ).body.objekttypen;
     expect(leitungTypen).toContain("anwesenheit");
     expect(leitungTypen).not.toContain("anwesenheit_anfrage");
+    const zurueck = await entziehe(lagerId, "anwesenheit.lesen_alle");
+    const teamTypen = (
+      await anfrage(
+        konten.mitglied,
+        "GET",
+        `/api/v1/lager/${lagerId}/aenderungen`,
+      )
+    ).body.objekttypen;
+    expect(teamTypen).not.toContain("anwesenheit");
+    expect(teamTypen).not.toContain("anwesenheit_anfrage");
 
-    await eigene(konten.team, felder(t, "A", [t.abschnitte[0]!]));
+    await eigene(konten.mitglied, felder(t, "A", [t.abschnitte[0]!]));
     const feed = await anfrage(
       leiter(),
       "GET",
@@ -1415,11 +1501,12 @@ describe("Änderungsfeed", () => {
       version: 1,
     });
     const teamFeed = await anfrage(
-      konten.team,
+      konten.mitglied,
       "GET",
       `/api/v1/lager/${lagerId}/aenderungen?seit=${seq}`,
     );
     expect(teamFeed.body.eintraege).toHaveLength(0);
+    await zurueck();
   });
 });
 
@@ -1429,11 +1516,20 @@ describe("anwesenheitFuerTag (Lesefunktion für Schichtplan und Tagesseite)", ()
     const u = await neuerTag();
     const kind = await neuesKind();
     await alsLeitung([
-      { personId: konten.team.id, ...felder(t, "A", [t.abschnitte[0]!])[0] },
-      { personId: konten.team.id, ...felder(t, "F", [t.abschnitte[1]!])[0] },
+      {
+        personId: konten.mitglied.id,
+        ...felder(t, "A", [t.abschnitte[0]!])[0],
+      },
+      {
+        personId: konten.mitglied.id,
+        ...felder(t, "F", [t.abschnitte[1]!])[0],
+      },
       { personId: konten.leitung.id, ...felder(t, "A", [t.abschnitte[0]!])[0] },
       { teilnehmerId: kind, ...felder(t, "A", [t.abschnitte[2]!])[0] },
-      { personId: konten.team.id, ...felder(u, "A", [u.abschnitte[0]!])[0] },
+      {
+        personId: konten.mitglied.id,
+        ...felder(u, "A", [u.abschnitte[0]!])[0],
+      },
     ]);
     // Ein geöffnetes Feld (O) zählt nicht
     await alsLeitung([
@@ -1465,13 +1561,13 @@ describe("anwesenheitFuerTag (Lesefunktion für Schichtplan und Tagesseite)", ()
     expect(zeilen).toEqual(
       expect.arrayContaining([
         {
-          personId: konten.team.id,
+          personId: konten.mitglied.id,
           teilnehmerId: null,
           tagesabschnittId: t.abschnitte[0],
           wert: "A",
         },
         {
-          personId: konten.team.id,
+          personId: konten.mitglied.id,
           teilnehmerId: null,
           tagesabschnittId: t.abschnitte[1],
           wert: "F",
@@ -1502,15 +1598,15 @@ describe("Datenbank", () => {
       });
     await expect(roh({})).rejects.toMatchObject({ cause: { code: "23514" } });
     await expect(
-      roh({ personId: konten.team.id, teilnehmerId: randomUUID() }),
+      roh({ personId: konten.mitglied.id, teilnehmerId: randomUUID() }),
     ).rejects.toMatchObject({ cause: { code: "23514" } });
     await expect(
-      roh({ personId: konten.team.id, wert: "X" }),
+      roh({ personId: konten.mitglied.id, wert: "X" }),
     ).rejects.toMatchObject({
       cause: { code: "23514" },
     });
-    await roh({ personId: konten.team.id });
-    await expect(roh({ personId: konten.team.id })).rejects.toMatchObject({
+    await roh({ personId: konten.mitglied.id });
+    await expect(roh({ personId: konten.mitglied.id })).rejects.toMatchObject({
       cause: { code: "23505" },
     });
     const kind = await neuesKind();
@@ -1553,7 +1649,7 @@ describe("Datenbank", () => {
     const roh = (werte: Record<string, unknown>) =>
       db.insert(schema.anwesenheitAnfrage).values({
         lagerId,
-        personId: konten.team.id!,
+        personId: konten.mitglied.id!,
         lagertagId: t.tag,
         tagesabschnittId: t.abschnitte[0]!,
         wert: "F",
@@ -1595,7 +1691,7 @@ describe("Datenbank", () => {
     });
     await db.insert(schema.anwesenheitAnfrage).values({
       lagerId: l!.id,
-      personId: konten.team.id!,
+      personId: konten.mitglied.id!,
       lagertagId: t.tag,
       tagesabschnittId: t.abschnitte[0]!,
       wert: "F",

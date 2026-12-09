@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L2b (#379): Protokolle (Verknüpfung auf eine Datei) und Beschlüsse. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (protokolle.lesen): Lagerleitung, Abteilungsleitung, Leitung und Lesen; das Team hat das Recht im Standard nicht und bekommt 403. Schreiben (protokolle.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Nicht-Mitglied und fremde Abteilung 404. Die Sicht auf Protokolle der Lagerleitung testet protokolle.test.ts.
+// Lesen (protokolle.lesen): Lagerleitung, Abteilungsleitung, Leitung. Schreiben (protokolle.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; im abgeschlossenen Lager 409. Nicht-Mitglied und fremde Abteilung 404. Die Sicht auf Protokolle der Lagerleitung testet protokolle.test.ts.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -25,7 +23,7 @@ const status = (
 const nichtMitglied = { ohneMitgliedschaft: 404, fremdeAbteilung: 404 };
 
 const lesen = (erfolg: number) => {
-  const zeile = status({ ...nichtMitglied, team: 403 }, erfolg);
+  const zeile = status({ ...nichtMitglied }, erfolg);
   return { aktiv: zeile, abgeschlossen: zeile };
 };
 const schreiben = (erfolg: number) => ({

@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L4b (#385): Zimmer und Zelte. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung, Leitung, Team und Lesen. Zimmer anlegen, ändern, löschen, einteilen, entfernen und die Auswahl der Nichteingeteilten (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409 (die Auswahl ist lesend: dort 200). Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (einteilung.lesen): Lagerleitung, Abteilungsleitung und Leitung. Zimmer anlegen, ändern, löschen, einteilen, entfernen und die Auswahl der Nichteingeteilten (einteilung.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; im abgeschlossenen Lager 409 (die Auswahl ist lesend: dort 200). Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -28,7 +26,7 @@ const lesen = (erfolg: number) => ({
   aktiv: status(nichtMitglied, erfolg),
   abgeschlossen: status(nichtMitglied, erfolg),
 });
-// Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen haben das Recht nicht
+// Lagerleitung, Abteilungsleitung und Leitung
 const darfBearbeiten = (erfolg: number, geschlossen: number) => ({
   aktiv: status(
     {

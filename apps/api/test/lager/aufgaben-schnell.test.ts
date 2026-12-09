@@ -42,7 +42,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 let fremdLagerId: string;
@@ -94,7 +96,7 @@ async function legeMitglied(
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId: lager, personId: p!.id, rolle: "team" });
+    .values({ lagerId: lager, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 
@@ -114,7 +116,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, gebraucht[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   lagerId = await legeLager(welt.testabteilungId);
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   andereLagerId = await legeLager(welt.testabteilungId);
@@ -129,8 +133,8 @@ beforeAll(async () => {
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
       ["leitung", "leitung"],
-      ["team", "team"],
-      ["lesen", "lesen"],
+      ["mitglied", "leitung"],
+      ["zweite", "leitung"],
     ] as const) {
       await db.insert(schema.lagerMitglied).values({
         lagerId: id,
@@ -172,13 +176,11 @@ const schnell = (text: unknown, id = lagerId, konto = konten.lagerleitung) =>
   anfrage(konto, `/api/v1/lager/${id}/aufgaben/schnell`, { text });
 
 describe("Rechte je Lager-Persona", () => {
-  // aufgaben.bearbeiten: Lagerleitung, Abteilungsleitung, Leitung. Team und Lesen 403, sonst 404 und 401
+  // aufgaben.bearbeiten: Lagerleitung, Abteilungsleitung, Leitung, sonst 404 und 401
   const erwartet: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -439,11 +441,28 @@ describe("Eingabe", () => {
     expect((await anfrage(konten.lagerleitung, pfad, [])).status).toBe(400);
   });
 
-  test("ein ungültiges Recht kommt vor der Eingabe: Team bekommt 403 auch bei falschem Text", async () => {
-    expect((await schnell("", lagerId, konten.team)).status).toBe(403);
+  test("ein fehlendes Recht kommt vor der Eingabe: 403 auch bei falschem Text und im abgeschlossenen Lager", async () => {
+    await db.insert(schema.lagerRolleRecht).values(
+      [lagerId, geschlossenId].map((id) => ({
+        lagerId: id,
+        rolle: "leitung" as const,
+        recht: "aufgaben.bearbeiten",
+        erlaubt: false,
+      })),
+    );
+    for (const text of ["Offerte", ""]) {
+      expect((await schnell(text, lagerId, konten.mitglied)).status).toBe(403);
+    }
+    expect(
+      (await schnell("Offerte", geschlossenId, konten.mitglied)).status,
+    ).toBe(403);
     expect((await schnell("", lagerId, konten.ohneMitgliedschaft)).status).toBe(
       404,
     );
+    // Die entzogenen Rechte gelten für die ganze Rolle: für die Tests danach zurücknehmen
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.recht, "aufgaben.bearbeiten"));
   });
 });
 

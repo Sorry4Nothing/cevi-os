@@ -62,8 +62,6 @@ let lagerleitung: PersonaKonto;
 let lagerleitungOhne: PersonaKonto;
 let adminOhne: PersonaKonto;
 let leitung: PersonaKonto;
-let team: PersonaKonto;
-let lesen: PersonaKonto;
 beforeAll(async () => {
   welt = await erstelleWelt(db, auth);
   [
@@ -74,8 +72,6 @@ beforeAll(async () => {
     lagerleitungOhne,
     adminOhne,
     leitung,
-    team,
-    lesen,
   ] = await Promise.all([
     legePersonaAn(welt, "admin"),
     legePersonaAn(welt, "demoAdmin"),
@@ -85,8 +81,6 @@ beforeAll(async () => {
     legePersonaAn(welt, "slA"),
     legePersonaAn(welt, "adminOhneZweitenFaktor"),
     legePersonaAn(welt, "slB"),
-    legePersonaAn(welt, "leitendeA"),
-    legePersonaAn(welt, "leitendeB"),
   ]);
 });
 
@@ -138,8 +132,6 @@ async function legeLager(
   for (const [konto, rolle] of [
     [lagerleitung, "lagerleitung"],
     [leitung, "leitung"],
-    [team, "team"],
-    [lesen, "lesen"],
   ] as const) {
     await db
       .insert(schema.lagerMitglied)
@@ -184,8 +176,6 @@ const beispiel = new Hono<LagerEnv>()
   .use(async (c, next) => {
     const konten: Record<string, Person> = {
       leitung: person(leitung),
-      team: person(team),
-      lesen: person(lesen),
       lagerleitung: { ...person(lagerleitung), zweiterFaktor: true },
     };
     c.set("person", konten[c.req.header("x-person") ?? ""]);
@@ -200,14 +190,21 @@ const beispiel = new Hono<LagerEnv>()
     "/:id/aufgaben",
     lagerZugriff(db, { recht: "aufgaben.bearbeiten" }),
     (c) => c.body(null, 204),
+  )
+  // Ein Recht, das die Leitung im Standard nicht hat
+  .get(
+    "/:id/adressbuch",
+    lagerZugriff(db, { recht: "adressbuch.lesen" }),
+    (c) => c.json({ ok: true }),
   );
 const beispielStatus = async (
   rolle: string,
   methode: string,
   lagerId: string,
+  route = "aufgaben",
 ) =>
   (
-    await beispiel.request(`/${lagerId}/aufgaben`, {
+    await beispiel.request(`/${lagerId}/${route}`, {
       method: methode,
       headers: { "x-person": rolle },
     })
@@ -223,7 +220,7 @@ describe("Standardwerte beim Anlegen", () => {
     expect(antwort.status).toBe(201);
     const { id } = (await antwort.json()) as { id: string };
     const alle = await zeilen(id);
-    expect(alle).toHaveLength(3 * 50);
+    expect(alle).toHaveLength(48);
     expect(alle.some((z) => (z.rolle as string) === "lagerleitung")).toBe(
       false,
     );
@@ -232,37 +229,24 @@ describe("Standardwerte beim Anlegen", () => {
         standardErlaubt(z.rolle, z.recht as LagerRecht),
       );
     }
-    // Standardmatrix des Plans: 37 Rechte Leitung, 18 Team, 21 Lesen (Katalog und Plan prüft rechte-katalog.test.ts)
-    for (const [rolle, anzahl] of [
-      ["leitung", 37],
-      ["team", 18],
-      ["lesen", 21],
-    ] as const) {
-      expect(
-        alle.filter((z) => z.rolle === rolle && z.erlaubt),
-        rolle,
-      ).toHaveLength(anzahl);
-    }
+    // Standardmatrix des Plans: 35 Rechte Leitung (Katalog und Plan prüft rechte-katalog.test.ts)
+    expect(alle.filter((z) => z.erlaubt)).toHaveLength(35);
   });
 
   test("fehlt eine Zeile, gilt der Standard; ein unbekanntes Recht ist verboten, auch mit Zeile", async () => {
     const id = await legeLager("aktiv", false);
     expect(await zeilen(id)).toHaveLength(0);
-    for (const konto of [leitung, team, lesen]) {
-      const zugriff = (await ladeLagerZugriff(db, person(konto), id))!;
-      for (const r of LAGER_RECHTE) {
-        expect(darf(zugriff, r), `${zugriff.rolle} ${r}`).toBe(
-          standardErlaubt(zugriff.rolle, r),
-        );
-      }
+    const ohneZeilen = (await ladeLagerZugriff(db, person(leitung), id))!;
+    for (const r of LAGER_RECHTE) {
+      expect(darf(ohneZeilen, r), r).toBe(standardErlaubt("leitung", r));
     }
     await db.insert(schema.lagerRolleRecht).values({
       lagerId: id,
-      rolle: "team",
+      rolle: "leitung",
       recht: "gibt.es.nicht",
       erlaubt: true,
     });
-    const zugriff = (await ladeLagerZugriff(db, person(team), id))!;
+    const zugriff = (await ladeLagerZugriff(db, person(leitung), id))!;
     expect(darf(zugriff, "gibt.es.nicht" as LagerRecht)).toBe(false);
     const liste = (await (
       await anfrage(lagerleitung, "GET", `${LAGER}/${id}/rechte`)
@@ -290,7 +274,7 @@ describe("Standardwerte beim Anlegen", () => {
 });
 
 describe("Lesen der Rechtematrix", () => {
-  test("Katalog mit Standard und aktuellem Wert für Leitung, Team und Lesen", async () => {
+  test("Katalog mit Standard und aktuellem Wert für die Leitung; team und lesen bleiben für alte Apps false", async () => {
     const id = await legeLager();
     for (const konto of [lagerleitung, admin]) {
       const antwort = await anfrage(konto, "GET", `${LAGER}/${id}/rechte`);
@@ -303,7 +287,7 @@ describe("Lesen der Rechtematrix", () => {
           aktuell: Record<string, boolean>;
         }[];
       };
-      expect(rechte).toHaveLength(50);
+      expect(rechte).toHaveLength(48);
       for (const eintrag of rechte) {
         expect(eintrag.bedeutung).toBe(RECHTE_KATALOG[eintrag.recht].bedeutung);
         expect(Object.keys(eintrag.aktuell)).toEqual([
@@ -312,16 +296,19 @@ describe("Lesen der Rechtematrix", () => {
           "lesen",
         ]);
         expect(eintrag.aktuell).toEqual(eintrag.standard);
+        expect(eintrag.standard).toEqual({
+          leitung: standardErlaubt("leitung", eintrag.recht),
+          team: false,
+          lesen: false,
+        });
       }
     }
   });
 
-  test("Leitung, Team, Lesen und Nicht-Mitglieder lesen sie nicht", async () => {
+  test("Leitung und Nicht-Mitglieder lesen sie nicht", async () => {
     const id = await legeLager();
     for (const [konto, erwartet] of [
       [leitung, 403],
-      [team, 403],
-      [lesen, 403],
       [eltern, 404],
       [demoAdmin, 404],
     ] as const) {
@@ -336,8 +323,8 @@ describe("Ändern der Rechte", () => {
   test("eine Änderung wirkt bei der nächsten Anfrage, nur in diesem Lager, und das Zurücksetzen stellt den Standard her", async () => {
     const id = await legeLager();
     const anderes = await legeLager();
-    // Standard: Team liest nicht alle Aufgaben, Leitung bearbeitet sie
-    expect(await beispielStatus("team", "GET", id)).toBe(403);
+    // Standard: Leitung liest kein Adressbuch, bearbeitet aber Aufgaben
+    expect(await beispielStatus("leitung", "GET", id, "adressbuch")).toBe(403);
     expect(await beispielStatus("leitung", "POST", id)).toBe(204);
 
     const antwort = await anfrage(
@@ -346,20 +333,21 @@ describe("Ändern der Rechte", () => {
       `${LAGER}/${id}/rechte`,
       {
         rechte: [
-          recht("team", "aufgaben.lesen_alle", true),
+          recht("leitung", "adressbuch.lesen", true),
           recht("leitung", "aufgaben.bearbeiten", false),
         ],
       },
     );
     expect(antwort.status).toBe(204);
-    expect(await beispielStatus("team", "GET", id)).toBe(200);
+    expect(await beispielStatus("leitung", "GET", id, "adressbuch")).toBe(200);
     expect(await beispielStatus("leitung", "POST", id)).toBe(403);
-    // Andere Rollen bleiben, die Lagerleitung hat weiter alles
-    expect(await beispielStatus("lesen", "GET", id)).toBe(200);
-    expect(await beispielStatus("lesen", "POST", id)).toBe(403);
+    // Andere Rechte bleiben, die Lagerleitung hat weiter alles
+    expect(await beispielStatus("leitung", "GET", id)).toBe(200);
     expect(await beispielStatus("lagerleitung", "POST", id)).toBe(204);
     // Das andere Lager der Abteilung ist unverändert
-    expect(await beispielStatus("team", "GET", anderes)).toBe(403);
+    expect(await beispielStatus("leitung", "GET", anderes, "adressbuch")).toBe(
+      403,
+    );
     expect(await beispielStatus("leitung", "POST", anderes)).toBe(204);
 
     const gelesen = (await (
@@ -371,11 +359,15 @@ describe("Ändern der Rechte", () => {
         standard: Record<string, boolean>;
       }[];
     };
-    const lesen_alle = gelesen.rechte.find(
-      (r) => r.recht === "aufgaben.lesen_alle",
+    const adressbuch = gelesen.rechte.find(
+      (r) => r.recht === "adressbuch.lesen",
     )!;
-    expect(lesen_alle.aktuell.team).toBe(true);
-    expect(lesen_alle.standard.team).toBe(false);
+    expect(adressbuch.aktuell).toEqual({
+      leitung: true,
+      team: false,
+      lesen: false,
+    });
+    expect(adressbuch.standard.leitung).toBe(false);
 
     const zurueck = await anfrage(
       lagerleitung,
@@ -383,7 +375,7 @@ describe("Ändern der Rechte", () => {
       `${LAGER}/${id}/rechte/zuruecksetzen`,
     );
     expect(zurueck.status).toBe(204);
-    expect(await beispielStatus("team", "GET", id)).toBe(403);
+    expect(await beispielStatus("leitung", "GET", id, "adressbuch")).toBe(403);
     expect(await beispielStatus("leitung", "POST", id)).toBe(204);
     for (const z of await zeilen(id)) {
       expect(z.erlaubt, `${z.rolle} ${z.recht}`).toBe(
@@ -397,19 +389,19 @@ describe("Ändern der Rechte", () => {
     expect(
       (
         await anfrage(admin, "PUT", `${ADMIN}/${id}/rechte`, {
-          rechte: [recht("lesen", "aufgaben.bearbeiten", true)],
+          rechte: [recht("leitung", "aufgaben.bearbeiten", false)],
         })
       ).status,
     ).toBe(204);
-    expect(await beispielStatus("lesen", "POST", id)).toBe(204);
+    expect(await beispielStatus("leitung", "POST", id)).toBe(403);
     expect(
       (
         await anfrage(admin, "PUT", `${LAGER}/${id}/rechte`, {
-          rechte: [recht("lesen", "aufgaben.bearbeiten", false)],
+          rechte: [recht("leitung", "aufgaben.bearbeiten", true)],
         })
       ).status,
     ).toBe(204);
-    expect(await beispielStatus("lesen", "POST", id)).toBe(403);
+    expect(await beispielStatus("leitung", "POST", id)).toBe(204);
     expect(
       (await anfrage(admin, "POST", `${ADMIN}/${id}/rechte/zuruecksetzen`))
         .status,
@@ -421,27 +413,27 @@ describe("Ändern der Rechte", () => {
   test("ohne Zeilen schreibt die Änderung die Zeile, das Zurücksetzen füllt die Matrix", async () => {
     const id = await legeLager("aktiv", false);
     await anfrage(lagerleitung, "PUT", `${LAGER}/${id}/rechte`, {
-      rechte: [recht("team", "wetter.lesen", false)],
+      rechte: [recht("leitung", "wetter.lesen", false)],
     });
     expect(await zeilen(id)).toHaveLength(1);
     await anfrage(lagerleitung, "POST", `${LAGER}/${id}/rechte/zuruecksetzen`);
-    expect(await zeilen(id)).toHaveLength(3 * 50);
+    expect(await zeilen(id)).toHaveLength(48);
   });
 
   test("Audit-Log je geänderten Wert mit Rolle, Recht und Wert, ohne Inhalte; ein unveränderter Wert schreibt nichts", async () => {
     const id = await legeLager();
     await anfrage(lagerleitung, "PUT", `${LAGER}/${id}/rechte`, {
       rechte: [
-        recht("team", "aufgaben.lesen_alle", true),
+        recht("leitung", "adressbuch.lesen", true),
         recht("leitung", "aufgaben.bearbeiten", false),
         // Standard: bleibt, kein Eintrag
-        recht("team", "wetter.lesen", true),
+        recht("leitung", "wetter.lesen", true),
       ],
     });
     const eintraege = await auditZeilen(id);
     expect(eintraege.map((e) => e.details)).toEqual(
       expect.arrayContaining([
-        { rolle: "team", recht: "aufgaben.lesen_alle", erlaubt: true },
+        { rolle: "leitung", recht: "adressbuch.lesen", erlaubt: true },
         { rolle: "leitung", recht: "aufgaben.bearbeiten", erlaubt: false },
       ]),
     );
@@ -453,7 +445,7 @@ describe("Ändern der Rechte", () => {
 });
 
 describe("Zweiter Faktor (#523)", () => {
-  const body = { rechte: [recht("lesen", "aufgaben.bearbeiten", true)] };
+  const body = { rechte: [recht("leitung", "adressbuch.lesen", true)] };
 
   test("Rechte ändern und zurücksetzen ohne zweiten Faktor: 403 ZWEITER_FAKTOR_FEHLT, nichts geändert; mit zweitem Faktor erlaubt", async () => {
     const id = await legeLager();
@@ -472,12 +464,12 @@ describe("Zweiter Faktor (#523)", () => {
         expect((await antwort.json()).code).toBe("ZWEITER_FAKTOR_FEHLT");
       }
     }
-    expect(await beispielStatus("lesen", "POST", id)).toBe(403);
+    expect(await beispielStatus("leitung", "GET", id, "adressbuch")).toBe(403);
     expect(
       (await anfrage(lagerleitung, "PUT", `${LAGER}/${id}/rechte`, body))
         .status,
     ).toBe(204);
-    expect(await beispielStatus("lesen", "POST", id)).toBe(204);
+    expect(await beispielStatus("leitung", "GET", id, "adressbuch")).toBe(200);
   });
 
   test("Lesen der Rechte und die übrigen Lager-Routen brauchen ihn nicht: Lagerleitung und Abteilungsleitung lesen und schreiben ohne Faktor", async () => {
@@ -522,32 +514,40 @@ describe("Eskalationsversuche", () => {
       "Rolle lagerleitung",
       { rechte: [recht("lagerleitung", "wetter.lesen", false)] },
     ],
+    [
+      "entfallene Rolle team",
+      { rechte: [recht("team", "wetter.lesen", true)] },
+    ],
+    [
+      "entfallene Rolle lesen",
+      { rechte: [recht("lesen", "wetter.lesen", true)] },
+    ],
     ["unbekannte Rolle", { rechte: [recht("admin", "wetter.lesen", true)] }],
     [
       "Recht ausserhalb des Katalogs",
-      { rechte: [recht("team", "admin.alles", true)] },
+      { rechte: [recht("leitung", "admin.alles", true)] },
     ],
     [
       "Prototyp-Schlüssel als Recht",
-      { rechte: [recht("team", "constructor", true)] },
+      { rechte: [recht("leitung", "constructor", true)] },
     ],
     [
       "doppeltes Paar",
       {
         rechte: [
-          recht("team", "wetter.lesen", true),
-          recht("team", "wetter.lesen", false),
+          recht("leitung", "wetter.lesen", true),
+          recht("leitung", "wetter.lesen", false),
         ],
       },
     ],
     ["leere Liste", { rechte: [] }],
     [
       "Wert kein Boolean",
-      { rechte: [recht("team", "wetter.lesen", "ja" as never)] },
+      { rechte: [recht("leitung", "wetter.lesen", "ja" as never)] },
     ],
     [
       "unbekanntes Feld im Eintrag",
-      { rechte: [{ ...recht("team", "wetter.lesen", true), lagerId: "x" }] },
+      { rechte: [{ ...recht("leitung", "wetter.lesen", true), lagerId: "x" }] },
     ],
     ["unbekanntes Feld im Body", { rechte: [], lagerId: "x" }],
   ];
@@ -564,37 +564,28 @@ describe("Eskalationsversuche", () => {
     expect(await auditZeilen(id)).toHaveLength(0);
   });
 
-  test("Leitung, Team und Lesen ändern nichts, auch nicht ihre eigenen Rechte", async () => {
+  test("die Leitung ändert nichts, auch nicht ihre eigenen Rechte", async () => {
     const id = await legeLager();
-    for (const [konto, rolle] of [
-      [leitung, "leitung"],
-      [team, "team"],
-      [lesen, "lesen"],
-    ] as const) {
-      const body = { rechte: [recht(rolle, "ressorts.bearbeiten", true)] };
-      expect(
-        (await anfrage(konto, "PUT", `${LAGER}/${id}/rechte`, body)).status,
-      ).toBe(403);
-      expect(
-        (await anfrage(konto, "PUT", `${ADMIN}/${id}/rechte`, body)).status,
-      ).toBe(403);
-      expect(
-        (await anfrage(konto, "POST", `${LAGER}/${id}/rechte/zuruecksetzen`))
-          .status,
-      ).toBe(403);
-    }
-    expect(await beispielStatus("lesen", "POST", id)).toBe(403);
+    const body = { rechte: [recht("leitung", "ressorts.bearbeiten", true)] };
+    expect(
+      (await anfrage(leitung, "PUT", `${LAGER}/${id}/rechte`, body)).status,
+    ).toBe(403);
+    expect(
+      (await anfrage(leitung, "PUT", `${ADMIN}/${id}/rechte`, body)).status,
+    ).toBe(403);
+    expect(
+      (await anfrage(leitung, "POST", `${LAGER}/${id}/rechte/zuruecksetzen`))
+        .status,
+    ).toBe(403);
     expect(await auditZeilen(id)).toHaveLength(0);
     for (const z of await zeilen(id)) {
       expect(z.erlaubt).toBe(standardErlaubt(z.rolle, z.recht as LagerRecht));
     }
   });
 
-  test("die Lagerleitung lässt sich nicht aussperren: Alle Rechte aller Rollen aus, sie hat weiter alles und ändert weiter", async () => {
+  test("die Lagerleitung lässt sich nicht aussperren: Alle Rechte der Leitung aus, sie hat weiter alles und ändert weiter", async () => {
     const id = await legeLager();
-    const alle = ["leitung", "team", "lesen"].flatMap((rolle) =>
-      LAGER_RECHTE.map((r) => recht(rolle, r, false)),
-    );
+    const alle = LAGER_RECHTE.map((r) => recht("leitung", r, false));
     expect(
       (
         await anfrage(lagerleitung, "PUT", `${LAGER}/${id}/rechte`, {
@@ -605,12 +596,9 @@ describe("Eskalationsversuche", () => {
     const zugriff = (await ladeLagerZugriff(db, person(lagerleitung), id))!;
     for (const r of LAGER_RECHTE) expect(darf(zugriff, r), r).toBe(true);
     expect(await beispielStatus("lagerleitung", "POST", id)).toBe(204);
-    // Die anderen Rollen verlieren alles, auch die Rechte, die die Rechte ändern: Das hat nie eine von ihnen
-    for (const konto of [leitung, team, lesen]) {
-      const z = (await ladeLagerZugriff(db, person(konto), id))!;
-      for (const r of LAGER_RECHTE)
-        expect(darf(z, r), `${z.rolle} ${r}`).toBe(false);
-    }
+    // Die Leitung verliert alles
+    const z = (await ladeLagerZugriff(db, person(leitung), id))!;
+    for (const r of LAGER_RECHTE) expect(darf(z, r), r).toBe(false);
     expect(
       (await anfrage(lagerleitung, "GET", `${LAGER}/${id}/rechte`)).status,
     ).toBe(200);
@@ -629,7 +617,7 @@ describe("Eskalationsversuche", () => {
   test("ein fremdes Lager ist unbekannt (404), die Einstellungen eines Lagers ändern nie ein anderes", async () => {
     const id = await legeLager();
     const fremd = await legeLager("aktiv", true, welt.demoAbteilungId);
-    const body = { rechte: [recht("team", "wetter.lesen", false)] };
+    const body = { rechte: [recht("leitung", "wetter.lesen", false)] };
     for (const pfad of [
       `${LAGER}/${fremd}/rechte`,
       `${ADMIN}/${fremd}/rechte`,
@@ -663,7 +651,7 @@ describe("Eskalationsversuche", () => {
 
   test("ein abgeschlossenes Lager ist schreibgeschützt: 409, nichts geändert; lesen geht", async () => {
     const id = await legeLager("abgeschlossen");
-    const body = { rechte: [recht("team", "wetter.lesen", false)] };
+    const body = { rechte: [recht("leitung", "wetter.lesen", false)] };
     for (const [konto, pfad] of [
       [lagerleitung, `${LAGER}/${id}/rechte`],
       [admin, `${LAGER}/${id}/rechte`],

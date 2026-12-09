@@ -54,7 +54,7 @@ export function zeige(bereich, ctx, lagerId, lager) {
           el("span", { class: "sk lg-sk-hinweis", "aria-hidden": "true" }),
           skeletonMitFilter(
             skeletonTabelle({ spalten: 6, zeilen: 5, avatar: false }),
-            { felder: 0 },
+            { felder: 1 },
           ),
         ),
     },
@@ -116,13 +116,31 @@ function zeichne(bereich, ctx, k, alle, neu) {
     );
     return;
   }
-  const stand = { suche: "" };
+  // «…/adressbuch/ohne-behalten» (aus dem Lager-Check, #944) zeigt gleich, was gelöscht wird
+  const stand = {
+    suche: "",
+    behalten: ctx.weiter?.[0] === "ohne-behalten" ? "nein" : "alle",
+  };
   const zustand = { schluessel: "name", richtung: "auf" };
   const leiste = filterleiste({
     suche: { label: "Name, Funktion oder Gruppe suchen" },
+    filter: [
+      {
+        schluessel: "behalten",
+        label: "Aufräumen",
+        grundwert: "alle",
+        wert: stand.behalten,
+        optionen: [
+          ["alle", "Alle"],
+          ["nein", "Wird gelöscht"],
+          ["ja", "Wird behalten"],
+        ],
+      },
+    ],
     namen: { einzahl: "Kontakt", mehrzahl: "Kontakte" },
     beiAenderung: (s) => {
       stand.suche = s.suche.trim().toLowerCase();
+      stand.behalten = s.filter.behalten;
       seiten.anfang();
       zeichneZeilen();
     },
@@ -201,10 +219,12 @@ function zeichne(bereich, ctx, k, alle, neu) {
     const treffer = sortiere(
       alle.filter(
         (c) =>
-          stand.suche === "" ||
-          [c.name, c.funktion, c.gruppe].some((w) =>
-            (w ?? "").toLowerCase().includes(stand.suche),
-          ),
+          (stand.behalten === "alle" ||
+            c.behalten === (stand.behalten === "ja")) &&
+          (stand.suche === "" ||
+            [c.name, c.funktion, c.gruppe].some((w) =>
+              (w ?? "").toLowerCase().includes(stand.suche),
+            )),
       ),
       zustand,
       (c, s) => (c[s] ?? "").toLowerCase(),

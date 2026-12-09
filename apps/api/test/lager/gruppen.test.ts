@@ -54,8 +54,6 @@ async function mitgliederEintragen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -182,13 +180,11 @@ const feed = async (lagerId: string, tabelle: string) =>
     .sort((a, b) => a.seq - b.seq);
 
 describe("Rechte je Lager-Persona", () => {
-  // Lesen: alle vier Lager-Rollen. Ändern: Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen nicht
+  // Lagerleitung, Abteilungsleitung und Leitung lesen und ändern (Standardrechte)
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -197,8 +193,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -257,6 +251,41 @@ describe("Rechte je Lager-Persona", () => {
       expect(d.status).toBe(aendern(204)[p]);
     },
   );
+});
+
+describe("Entzogene Rechte der Leitung", () => {
+  test("ohne einteilung.bearbeiten nur lesen, ohne einteilung.lesen gar nichts", async () => {
+    const id = await frischesLager();
+    await db.insert(schema.lagerRolleRecht).values(
+      ["einteilung.bearbeiten"].map((recht) => ({
+        lagerId: id,
+        rolle: "leitung" as const,
+        recht,
+        erlaubt: false,
+      })),
+    );
+    const k = konten.leitung;
+    expect(
+      (await anfrage(k, "POST", `${L(id)}/gruppen`, { name: "X" })).status,
+    ).toBe(403);
+    expect((await mischen(id, 2, false, 1, k)).status).toBe(403);
+    expect(
+      (await anfrage(k, "PUT", `${L(id)}/gruppen/zuordnung`, {})).status,
+    ).toBe(403);
+    expect(
+      (await anfrage(k, "PUT", `${L(id)}/gruppen/abgewaehlt`, {})).status,
+    ).toBe(403);
+    expect((await anfrage(k, "GET", `${L(id)}/gruppen`)).status).toBe(200);
+    await db.insert(schema.lagerRolleRecht).values(
+      ["einteilung.lesen"].map((recht) => ({
+        lagerId: id,
+        rolle: "leitung" as const,
+        recht,
+        erlaubt: false,
+      })),
+    );
+    expect((await anfrage(k, "GET", `${L(id)}/gruppen`)).status).toBe(403);
+  });
 });
 
 describe("Gruppen verwalten", () => {
@@ -337,7 +366,7 @@ describe("Gruppen verwalten", () => {
     expect(a.body.code).toBe("ZU_VIELE_GRUPPEN");
   });
 
-  test("Team-Sicht: das Team liest Gruppen mit Namen und Stufe, ohne Cevi-Namen; die Lagerleitung sieht den Cevi-Namen", async () => {
+  test("Leitungs-Sicht: die Leitung liest Gruppen mit Namen und Stufe, ohne Cevi-Namen; die Lagerleitung sieht den Cevi-Namen", async () => {
     const id = await frischesLager();
     const [t] = await kinder(id, [["Muster", "Wolf"]], "Chnopf");
     const g = await gruppeAnlegen(id, "Adler");
@@ -346,22 +375,22 @@ describe("Gruppen verwalten", () => {
         await zuordnen(id, {
           gruppeId: g.id,
           teilnehmerIds: [t],
-          personIds: [konten.team.id],
+          personIds: [konten.leitung.id],
           rolle: "leitung",
         })
       ).status,
     ).toBe(200);
-    const team = await liste(id, konten.team);
-    expect(team.gruppen[0]!.teilnehmer).toEqual([
+    const sicht = await liste(id, konten.leitung);
+    expect(sicht.gruppen[0]!.teilnehmer).toEqual([
       { id: t, vorname: "Kind", nachname: "Muster", stufe: "Wolf" },
     ]);
-    expect(team.gruppen[0]!.personen).toMatchObject([
-      { personId: konten.team.id, rolle: "leitung" },
+    expect(sicht.gruppen[0]!.personen).toMatchObject([
+      { personId: konten.leitung.id, rolle: "leitung" },
     ]);
     const chef = await liste(id, leiter());
     expect(chef.gruppen[0]!.teilnehmer[0]!.ceviName).toBe("Chnopf");
     // Keine Gesundheitsdaten und keine Kontaktdaten in der Antwort
-    expect(JSON.stringify(team)).not.toMatch(/telefon|email|adresse|gesund/i);
+    expect(JSON.stringify(sicht)).not.toMatch(/telefon|email|adresse|gesund/i);
   });
 });
 
@@ -377,7 +406,7 @@ describe("Zuordnen", () => {
     const alle = {
       gruppeId: g1.id,
       teilnehmerIds: [t1, t2],
-      personIds: [konten.team.id],
+      personIds: [konten.leitung.id],
     };
     expect((await zuordnen(id, alle)).body).toEqual({ geaendert: 3 });
     // Dasselbe nochmal: nichts ändert sich
@@ -388,7 +417,7 @@ describe("Zuordnen", () => {
         await zuordnen(id, {
           gruppeId: g2.id,
           teilnehmerIds: [t1],
-          personIds: [konten.team.id],
+          personIds: [konten.leitung.id],
           rolle: "leitung",
         })
       ).body,
@@ -398,7 +427,7 @@ describe("Zuordnen", () => {
       stand.gruppen.map((g) => g.teilnehmer.map((t) => t.id).sort()),
     ).toEqual([[t2], [t1]]);
     expect(stand.gruppen[1]!.personen).toMatchObject([
-      { personId: konten.team.id, rolle: "leitung" },
+      { personId: konten.leitung.id, rolle: "leitung" },
     ]);
     expect(stand.gruppen[0]!.personen).toEqual([]);
     expect(await zuordnungen(id)).toHaveLength(3);
@@ -464,7 +493,7 @@ describe("Zuordnen", () => {
     await zuordnen(id, {
       gruppeId: g.id,
       teilnehmerIds: [t],
-      personIds: [konten.team.id],
+      personIds: [konten.leitung.id],
     });
     expect(
       (
@@ -649,7 +678,7 @@ describe("Gemischt einteilen", () => {
     await zuordnen(id, { gruppeId: g3.id, teilnehmerIds: ids });
     await zuordnen(id, {
       gruppeId: g1.id,
-      personIds: [konten.team.id],
+      personIds: [konten.leitung.id],
       rolle: "leitung",
     });
     const ok = await mischen(id, 2, true, 5);
@@ -663,7 +692,7 @@ describe("Gemischt einteilen", () => {
     expect(stand.gruppen.map((g) => g.name)).toEqual(["Adler", "Bär", "Chatz"]);
     expect(stand.gruppen.map((g) => g.teilnehmer.length)).toEqual([2, 2, 0]);
     expect(stand.gruppen[0]!.personen).toMatchObject([
-      { personId: konten.team.id, rolle: "leitung" },
+      { personId: konten.leitung.id, rolle: "leitung" },
     ]);
     // Jede Stufe auf beide Gruppen verteilt
     for (const g of stand.gruppen.slice(0, 2)) {
@@ -746,7 +775,7 @@ describe("Abzählen nach Gruppe", () => {
     await zuordnen(id, {
       gruppeId: g1.id,
       teilnehmerIds: [t1, t2],
-      personIds: [konten.team.id],
+      personIds: [konten.leitung.id],
       rolle: "leitung",
     });
     await zuordnen(id, { gruppeId: g2.id, teilnehmerIds: [t3] });
@@ -778,7 +807,7 @@ describe("Abzählen nach Gruppe", () => {
     );
     expect(
       team.body.eintraege.map((e: { personId: string }) => e.personId),
-    ).toEqual([konten.team.id]);
+    ).toEqual([konten.leitung.id]);
     // Ohne Filter bleibt alles wie vorher; eine unbekannte Gruppe ergibt eine leere Liste; keine UUID ist 400
     expect(
       (await anfrage(leiter(), "GET", `${L(id)}/abzaehlen`)).body.gesamt,

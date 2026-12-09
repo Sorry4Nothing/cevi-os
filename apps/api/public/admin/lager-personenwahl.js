@@ -20,7 +20,7 @@ export function personenWahl({
   hilfe = "Nur Personen mit Konto lassen sich hinzufügen.",
   personen,
   ausgeschlossen = new Set(),
-  rolle = "team",
+  rolle = "leitung",
   rollen = ROLLEN,
   beiHinzufuegen,
   fehlertext = (f) => f?.message ?? "Das hat nicht geklappt.",

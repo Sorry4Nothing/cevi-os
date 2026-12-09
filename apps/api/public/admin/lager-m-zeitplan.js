@@ -21,7 +21,8 @@ import {
 import { zweiStufig } from "./rueckgaengig.js";
 import { sortierListe } from "./sortieren.js";
 import { leerKarte } from "./zustaende.js";
-import { feldFehler, symbol } from "./lager-gemeinsam.js";
+import { ID, feldFehler, symbol } from "./lager-gemeinsam.js";
+import { haltStelle } from "./verlauf.js";
 import {
   API,
   adresse,
@@ -1049,4 +1050,16 @@ function zeichne(bereich, ctx, lagerId, d) {
     ...[rechte.zu && geschlossenHinweis(), kopfLeiste, ort].filter(Boolean),
   );
   zeichneAlles();
+  // «…/zeitplan/<id>» (aus dem Lager-Check, #944): zum Meilenstein springen und ihn hervorheben
+  const gesucht = ctx.pfad[2];
+  const ziel =
+    ID.test(gesucht ?? "") && ort.querySelector(`[data-id="m-${gesucht}"]`);
+  if (ziel) {
+    ziel.classList.add("la-eintrag--ziel");
+    ziel.tabIndex = -1;
+    ziel.scrollIntoView({ block: "center" });
+    ziel.focus({ preventScroll: true });
+    // Löst das Halten der Stelle des Rahmens ab
+    haltStelle(window.scrollY);
+  }
 }

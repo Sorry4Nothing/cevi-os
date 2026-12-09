@@ -9,7 +9,6 @@ import {
   index,
   integer,
   jsonb,
-  numeric,
   pgTable,
   primaryKey,
   text,
@@ -125,7 +124,7 @@ export const lagerMitglied = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     rolle: text("rolle", {
-      enum: ["lagerleitung", "leitung", "team", "lesen"],
+      enum: ["lagerleitung", "leitung"],
     }).notNull(),
     // Das Ressort der Person (#371); die API setzt es noch nicht (offen). Der Fremdschlüssel nimmt das Lager mit, damit es kein Ressort eines anderen Lagers sein kann
     ressortId: uuid("ressort_id"),
@@ -146,7 +145,7 @@ export const lagerMitglied = pgTable(
     }).onDelete("set null"),
     check(
       "lager_mitglied_rolle_check",
-      sql`${t.rolle} in ('lagerleitung', 'leitung', 'team', 'lesen')`,
+      sql`${t.rolle} in ('lagerleitung', 'leitung')`,
     ),
   ],
 );
@@ -218,16 +217,13 @@ export const lagerRolleRecht = pgTable(
     lagerId: uuid("lager_id")
       .notNull()
       .references(() => lager.id, { onDelete: "cascade" }),
-    rolle: text("rolle", { enum: ["leitung", "team", "lesen"] }).notNull(),
+    rolle: text("rolle", { enum: ["leitung"] }).notNull(),
     recht: text("recht").notNull(),
     erlaubt: boolean("erlaubt").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.lagerId, t.rolle, t.recht] }),
-    check(
-      "lager_rolle_recht_rolle_check",
-      sql`${t.rolle} in ('leitung', 'team', 'lesen')`,
-    ),
+    check("lager_rolle_recht_rolle_check", sql`${t.rolle} = 'leitung'`),
   ],
 );
 
@@ -977,7 +973,7 @@ export const pinnwandEmpfaenger = pgTable(
       .notNull()
       .references(() => lager.id, { onDelete: "cascade" }),
     beitragId: uuid("beitrag_id").notNull(),
-    rolle: text("rolle", { enum: ["leitung", "team", "lesen"] }),
+    rolle: text("rolle", { enum: ["leitung"] }),
     personId: uuid("person_id").references(() => user.id, {
       onDelete: "cascade",
     }),
@@ -1004,7 +1000,7 @@ export const pinnwandEmpfaenger = pgTable(
       .where(sql`${t.gruppeId} is not null`),
     check(
       "pinnwand_empfaenger_check",
-      sql`((case when ${t.rolle} is null then 0 else 1 end) + (case when ${t.personId} is null then 0 else 1 end) + (case when ${t.ressortId} is null then 0 else 1 end) + (case when ${t.gruppeId} is null then 0 else 1 end)) = 1 and (${t.rolle} is null or ${t.rolle} in ('leitung', 'team', 'lesen'))`,
+      sql`((case when ${t.rolle} is null then 0 else 1 end) + (case when ${t.personId} is null then 0 else 1 end) + (case when ${t.ressortId} is null then 0 else 1 end) + (case when ${t.gruppeId} is null then 0 else 1 end)) = 1 and (${t.rolle} is null or ${t.rolle} = 'leitung')`,
     ),
   ],
 );
@@ -1523,87 +1519,6 @@ export const infoAbschnittDatei = pgTable(
     index("info_abschnitt_datei_liste_idx").on(t.lagerId, t.abschnittId, t.id),
     index("info_abschnitt_datei_datei_idx").on(t.dateiId),
     uniqueIndex("info_abschnitt_datei_uq").on(t.abschnittId, t.dateiId),
-  ],
-);
-
-// Warengruppen der Einkaufsliste (#392). Die Schlüssel stehen in der Datenbank, die Anzeigenamen kennt die App (Obst und Gemüse, Brot, Milch und Käse, Fleisch und Fisch, Vorrat, Getränke, Haushalt, Diverses). Die Liste steht auch in lager/einkauf.ts
-export const EINKAUF_WARENGRUPPEN = [
-  "obst_gemuese",
-  "brot",
-  "milch_kaese",
-  "fleisch_fisch",
-  "vorrat",
-  "getraenke",
-  "haushalt",
-  "diverses",
-] as const;
-const warengruppeListe = sql.raw(
-  EINKAUF_WARENGRUPPEN.map((w) => `'${w}'`).join(", "),
-);
-
-// Ein Artikel der Einkaufsliste des Lagers (#392). name_norm ist der Name ohne Gross- und Kleinschreibung und Umlaute (lager/einkauf.ts, normalisiereName): Er ist der Schlüssel, nach dem die Abfrage gleiche Artikel zusammenzählt. Die Menge ist eine Dezimalzahl (die Summe in der Datenbank ist exakt), die Einheit freier Text: Mengen werden nur bei gleicher Einheit gezählt. Wer einkauft, ist ein Mitglied des Lagers; verlässt es das Lager, wird die Angabe leer (in der Migration ON DELETE SET NULL (einkaeufer_person_id): Postgres 15 setzt nur die eine Spalte, drizzle kennt die Spaltenliste nicht)
-export const einkaufArtikel = pgTable(
-  "einkauf_artikel",
-  {
-    ...lagerSpalten(),
-    name: text("name").notNull(),
-    nameNorm: text("name_norm").notNull(),
-    menge: numeric("menge", { precision: 12, scale: 3 }),
-    einheit: text("einheit"),
-    warengruppe: text("warengruppe", { enum: EINKAUF_WARENGRUPPEN }).notNull(),
-    einkaeuferPersonId: uuid("einkaeufer_person_id"),
-    erledigt: boolean("erledigt").notNull().default(false),
-  },
-  (t) => [
-    foreignKey({
-      name: "einkauf_artikel_einkaeufer_fk",
-      columns: [t.lagerId, t.einkaeuferPersonId],
-      foreignColumns: [lagerMitglied.lagerId, lagerMitglied.personId],
-    }).onDelete("set null"),
-    index("einkauf_artikel_liste_idx").on(t.lagerId, t.id),
-    check(
-      "einkauf_artikel_check",
-      sql`char_length(${t.name}) between 1 and 100 and char_length(${t.nameNorm}) between 1 and 200 and (${t.menge} is null or ${t.menge} > 0) and (${t.einheit} is null or char_length(${t.einheit}) between 1 and 20) and ${t.warengruppe} in (${warengruppeListe})`,
-    ),
-  ],
-);
-
-// Merkt, welcher Warengruppe ein Artikel in diesem Lager gehört, wenn die Lagerleitung die Vorgabe aus der Stichwortliste (lager/einkauf.ts) korrigiert hat. Nur der Server pflegt die Tabelle (beim Anlegen oder Ändern eines Artikels mit eigener Warengruppe); keine Zeilenversion, kein Feed: Die Apps lesen die Warengruppe am Artikel
-export const einkaufArtikelstamm = pgTable(
-  "einkauf_artikelstamm",
-  {
-    lagerId: uuid("lager_id")
-      .notNull()
-      .references(() => lager.id, { onDelete: "cascade" }),
-    nameNorm: text("name_norm").notNull(),
-    warengruppe: text("warengruppe", { enum: EINKAUF_WARENGRUPPEN }).notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.lagerId, t.nameNorm] }),
-    check(
-      "einkauf_artikelstamm_check",
-      sql`char_length(${t.nameNorm}) between 1 and 200 and ${t.warengruppe} in (${warengruppeListe})`,
-    ),
-  ],
-);
-
-// Vorschläge beim Tippen (#392): wie oft ein Artikel in diesem Lager angelegt wurde, mit der zuletzt getippten Schreibweise. Nur der Server pflegt die Tabelle (hochzählen beim Anlegen); keine Zeilenversion, kein Feed
-export const einkaufVorschlag = pgTable(
-  "einkauf_vorschlag",
-  {
-    lagerId: uuid("lager_id")
-      .notNull()
-      .references(() => lager.id, { onDelete: "cascade" }),
-    nameNorm: text("name_norm").notNull(),
-    name: text("name").notNull(),
-    haeufigkeit: integer("haeufigkeit").notNull().default(1),
-  },
-  (t) => [
-    primaryKey({ columns: [t.lagerId, t.nameNorm] }),
-    check(
-      "einkauf_vorschlag_check",
-      sql`char_length(${t.name}) between 1 and 100 and char_length(${t.nameNorm}) between 1 and 200 and ${t.haeufigkeit} >= 1`,
-    ),
   ],
 );
 

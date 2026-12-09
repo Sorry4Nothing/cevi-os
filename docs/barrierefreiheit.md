@@ -1025,13 +1025,13 @@ Im Browser (Chromium, headless, Playwright) gegen eine Kopie der Demo-Abteilung 
 
 ## 61. Verwaltung: Lager, Material und Infos (#674)
 
-Gilt für `lager-m-packliste.js`, `lager-m-einkauf.js`, `lager-m-notfall.js`, `lager-m-infos.js`, `lager-m-tagesseiten.js`, `lager-m-wetter.js`, `lager-m-hilfen.js` und `lager-material.css` im Arbeitsbereich eines Lagers. Massstab WCAG 2.2 AA; die Abschnitte 1 bis 4, 6, 9 und 17 gelten sinngemäss.
+Gilt für `lager-m-packliste.js`, `lager-m-notfall.js`, `lager-m-infos.js`, `lager-m-tagesseiten.js`, `lager-m-wetter.js`, `lager-m-hilfen.js` und `lager-material.css` im Arbeitsbereich eines Lagers. Massstab WCAG 2.2 AA; die Abschnitte 1 bis 4, 6, 9 und 17 gelten sinngemäss.
 
 - [ ] **61.1** Jedes Modul steht nur in der Navigation, wenn die Rolle das Leserecht hat; Knöpfe zum Ändern fehlen ohne das Schreibrecht und in einem abgeschlossenen oder archivierten Lager. Sortierlisten (Griff, Pfeilknöpfe) erscheinen nur, wenn sich die Reihenfolge ändern lässt.
-- [ ] **61.2** Abhaken (Packliste, Einkauf) geschieht mit dem gemeinsamen Kästchen (`ankreuzen`, 44 Pixel, sichtbarer Fokus); der Zustand steht auch als Text («5 von 9 gepackt», durchgestrichen und «erledigt» im Stand), nie nur in Farbe. Der Stand ist eine Zustandsmeldung (`role="status"`).
+- [ ] **61.2** Abhaken (Packliste) geschieht mit dem gemeinsamen Kästchen (`ankreuzen`, 44 Pixel, sichtbarer Fokus); der Zustand steht auch als Text («5 von 9 gepackt», durchgestrichen und «erledigt» im Stand), nie nur in Farbe. Der Stand ist eine Zustandsmeldung (`role="status"`).
 - [ ] **61.3** Reihenfolgen (Vorlage der Packliste, Infos, Notfall-Kontakte, Blöcke der Tagesseite) ändern sich per Ziehen am Griff, mit Leertaste und Pfeiltasten und mit den Knöpfen «Nach oben» und «Nach unten» (WCAG 2.5.7); jede Änderung wird angesagt und lässt sich mit «Rückgängig» zurücknehmen.
 - [ ] **61.4** Löschen und Entfernen laufen mit «Rückgängig» (Knopf und Strg Z), keine Rückfrage per Popup. Ändert jemand anderes dieselbe Zeile (409), zeigt das Formular die Konflikt-Box mit «Dein Wert» und «Server» und zwei Knöpfen («Meine Änderung übernehmen», «Stand des Servers übernehmen»); bei Aktionen in der Liste sagt eine Meldung, dass der Stand des Servers geladen ist.
-- [ ] **61.5** Tabellen (Einkauf, Wetter) haben Beschriftung und Spaltenköpfe; am Handy werden sie zur Kartenliste mit Spaltenname vor dem Wert. Formulare haben sichtbare Beschriftungen, Fehler stehen beim Feld (`role="alert"`) und setzen den Fokus.
+- [ ] **61.5** Tabellen (Wetter) haben Beschriftung und Spaltenköpfe; am Handy werden sie zur Kartenliste mit Spaltenname vor dem Wert. Formulare haben sichtbare Beschriftungen, Fehler stehen beim Feld (`role="alert"`) und setzen den Fokus.
 - [ ] **61.6** Notfall: Nummern sind Links (`tel:`) mit 44 Pixel Höhe und dem Zusatz «Anrufen» für Screenreader; sie stehen nie im Seitentitel, in der Adresse oder in einer Meldung. Externe Links (Kartenlink, Infos) nur mit https und mit dem Zusatz «öffnet in einem neuen Tab» für Screenreader.
 - [ ] **61.7** Infos: Abschnitte sind `details` mit `summary` (44 Pixel hoch, Tastatur); «Alle öffnen» und «Alle schliessen» sind Knöpfe. Drucken öffnet vorher alle Abschnitte.
 - [ ] **61.8** Tagesseiten: Die Tagesliste ist eine Navigation mit `aria-current="page"`; «Voriger Tag» und «Nächster Tag» nennen für Screenreader das Datum.
@@ -2200,3 +2200,15 @@ Unter «System → Outpost-Koffer» steht je Schlüssel eine Zeile mit Bezeichnu
 - «Verlängern» ist während der Anfrage gesperrt und beschäftigt; Erfolg und Fehler stehen als Meldung. Danach geht der Fokus zur Überschrift (4.1.3, 2.4.3).
 
 Nicht geprüft: Durchlauf mit Screenreader und im Browser.
+
+## 113. Verwaltung: Lager-Check mit Links, linke Leiste (#944)
+
+«Sind wir bereit?» und «Lager im Überblick» führen zum Eintrag oder zur gefilterten Liste. Die linke Leiste markiert und scrollt richtig.
+
+- Die Links tragen den Text des Hinweises oder den Titel des Eintrags, sind unterstrichen und mindestens 24 px hoch (2.4.4, 1.4.1, 2.5.8).
+- Ein Link steht nur da, wenn die Rolle das Ziel sehen darf; sonst bleibt der Text.
+- Der Filter aus der Adresse steht sichtbar in der Filterleiste und lässt sich zurücksetzen (3.2.4).
+- Der Sprung zum Meilenstein setzt den Fokus auf ihn; er hat Fläche und Strich, nicht nur Farbe (2.4.3, 2.4.7).
+- Eine zugeklappte Gruppe mit der aktiven Seite ist selbst markiert und trägt `aria-current`; in erzwungenen Farben ist sie unterstrichen (1.3.1, 1.4.1).
+
+Geprüft in Chromium mit Attrappe, hell und dunkel, mit Tastatur. Nicht geprüft: Screenreader, 200 % Zoom, erzwungene Farben, Firefox und Safari, Ansicht unter 900 px.

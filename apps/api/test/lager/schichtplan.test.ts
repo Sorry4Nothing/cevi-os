@@ -95,8 +95,6 @@ async function legeLager(
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
   ] as const) {
     if (!alle && persona !== "lagerleitung") continue;
     await db
@@ -119,7 +117,7 @@ async function mitglied(lagerId: string, name = "Mitglied Test") {
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId, personId: p!.id, rolle: "team" });
+    .values({ lagerId, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 async function kind(lagerId: string, nachname: string, abgewaehlt = false) {
@@ -265,13 +263,11 @@ const feed = async (lagerId: string, tabelle: string) =>
     .sort((a, b) => a.seq - b.seq);
 
 describe("Rechte je Lager-Persona", () => {
-  // Lesen: alle vier Lager-Rollen. Ändern: Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen nicht
+  // Lagerleitung, Abteilungsleitung und Leitung lesen und ändern (Standardrechte)
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -280,8 +276,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -343,6 +337,34 @@ describe("Rechte je Lager-Persona", () => {
       expect(w.status).toBe(aendern(204)[p]);
     },
   );
+
+  test("ohne einteilung.bearbeiten kann die Leitung nur lesen, ohne einteilung.lesen gar nichts", async () => {
+    const l = await legeLager(true);
+    await db.insert(schema.lagerRolleRecht).values(
+      ["einteilung.bearbeiten"].map((recht) => ({
+        lagerId: l,
+        rolle: "leitung" as const,
+        recht,
+        erlaubt: false,
+      })),
+    );
+    const k = konten.leitung;
+    expect(
+      (await anfrage(k, "POST", `${L(l)}/schichtplan/dienste`, {})).status,
+    ).toBe(403);
+    expect((await besetzen(l, {}, k)).status).toBe(403);
+    expect((await vorschlag(l, { uebernehmen: false }, k)).status).toBe(403);
+    expect((await anfrage(k, "GET", `${L(l)}/schichtplan`)).status).toBe(200);
+    await db.insert(schema.lagerRolleRecht).values(
+      ["einteilung.lesen"].map((recht) => ({
+        lagerId: l,
+        rolle: "leitung" as const,
+        recht,
+        erlaubt: false,
+      })),
+    );
+    expect((await anfrage(k, "GET", `${L(l)}/schichtplan`)).status).toBe(403);
+  });
 
   test("ein abgeschlossenes Lager ist schreibgeschützt, auch für den Vorschlag, lesen geht", async () => {
     const zu = await legeLager(false, "abgeschlossen");
@@ -575,7 +597,7 @@ describe("Schichten von Hand besetzen", () => {
     const vorher = (await feed(id, "schicht")).length;
     expect((await besetzen(id, body)).body).toEqual({ geaendert: 0 });
     expect((await feed(id, "schicht")).length).toBe(vorher);
-    const p = await plan(id, konten.team);
+    const p = await plan(id, konten.leitung);
     expect(p.schichten.map((s) => s.name).sort()).toEqual([
       "Anna",
       "Beat",

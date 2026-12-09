@@ -8,7 +8,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L3b (#382): Umfragen und Reaktionen. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Anlegen, ändern, löschen: pinnwand.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung); Team und Lesen 403. Abstimmen und reagieren: interaktion.schreiben (Standard: Lagerleitung, Abteilungsleitung, Leitung, Team); Lesen 403. Im abgeschlossenen Lager antworten die Berechtigten mit 409, wer das Recht nicht hat, mit 403. Nicht-Mitglied und fremde Abteilung 404.
+// Anlegen, ändern, löschen: pinnwand.bearbeiten (Standard: Lagerleitung, Abteilungsleitung, Leitung). Abstimmen und reagieren: interaktion.schreiben (Standard: Lagerleitung, Abteilungsleitung, Leitung). Im abgeschlossenen Lager antworten beide Rollen mit 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -16,8 +16,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,
@@ -32,8 +30,6 @@ const verwalten = (erfolg: number) => ({
       abteilungsleitung: erfolg,
       lagerleitung: erfolg,
       leitung: erfolg,
-      team: 403,
-      lesen: 403,
     },
     403,
   ),
@@ -43,8 +39,6 @@ const verwalten = (erfolg: number) => ({
       abteilungsleitung: 409,
       lagerleitung: 409,
       leitung: 409,
-      team: 403,
-      lesen: 403,
     },
     403,
   ),
@@ -56,8 +50,6 @@ const interagieren = (erfolg: number) => ({
       abteilungsleitung: erfolg,
       lagerleitung: erfolg,
       leitung: erfolg,
-      team: erfolg,
-      lesen: 403,
     },
     403,
   ),
@@ -67,8 +59,6 @@ const interagieren = (erfolg: number) => ({
       abteilungsleitung: 409,
       lagerleitung: 409,
       leitung: 409,
-      team: 409,
-      lesen: 403,
     },
     403,
   ),

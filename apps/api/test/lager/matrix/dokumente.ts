@@ -7,7 +7,7 @@ import type {
 } from "../matrix.js";
 
 // Matrix-Zeilen von L6a (#396): Dokumente. Literale Werte, beobachtet und von Hand gegengelesen, nie aus der Policy berechnet.
-// Lesen: Lagerleitung, Abteilungsleitung, Leitung und Lesen (dokumente.lesen_alle) sehen alle Dokumente; das Team (dokumente.team_lesen) nur die freigegebenen. Die Ziele der Zeilen sind freigegeben, damit auch das Team 200 bekommt; ein nicht freigegebenes Dokument ist für das Team 404 (dokumente.test.ts). Schreiben (dokumente.bearbeiten): Lagerleitung, Abteilungsleitung und Leitung; Team und Lesen 403 vor dem Schreibschutz, im abgeschlossenen Lager die drei anderen 409. Nicht-Mitglied und fremde Abteilung 404.
+// Lesen (dokumente.lesen_alle): Lagerleitung, Abteilungsleitung und Leitung sehen alle Dokumente. Schreiben (dokumente.bearbeiten): dieselben; im abgeschlossenen Lager 409. Nicht-Mitglied und fremde Abteilung 404.
 const status = (
   werte: Partial<Record<LagerPersona, number>>,
   grundlage: number,
@@ -15,8 +15,6 @@ const status = (
   abteilungsleitung: grundlage,
   lagerleitung: grundlage,
   leitung: grundlage,
-  team: grundlage,
-  lesen: grundlage,
   ohneMitgliedschaft: grundlage,
   fremdeAbteilung: grundlage,
   ohneLogin: 401,

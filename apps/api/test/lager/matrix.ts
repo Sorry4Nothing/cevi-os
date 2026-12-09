@@ -12,8 +12,6 @@ export const LAGER_PERSONAS = [
   "abteilungsleitung",
   "lagerleitung",
   "leitung",
-  "team",
-  "lesen",
   // Konto der Abteilung ohne Mitgliedschaft
   "ohneMitgliedschaft",
   // Konto einer anderen Abteilung, dort Lagerleitung, dazu eine bewusst falsche Mitgliedszeile im Lager der Testabteilung (was nach einem Fehler beim Setzen der Mitglieder geschehen könnte): Sie gibt nichts frei
@@ -27,8 +25,6 @@ export const KONTO_FUER: Record<LagerPersona, Persona> = {
   // Mit zweitem Faktor: Die Lagerleitung braucht ihn nur für die Rechte der Rollen (#523); dieses Konto hat sonst nichts mit dem Lager zu tun
   lagerleitung: "elternB",
   leitung: "slB",
-  team: "leitendeA",
-  lesen: "leitendeB",
   ohneMitgliedschaft: "elternA",
   fremdeAbteilung: "demoEltern",
   ohneLogin: "ohneLogin",
@@ -48,7 +44,7 @@ export interface LagerWelt {
   lagerId(zustand: LagerZustand): string;
   // Aktives Konto der Testabteilung ohne Mitgliedschaft; jede Anfrage mit einem Ziel nimmt ein frisches
   wegwerfPersonId(): Promise<string>;
-  // Wie wegwerfPersonId, aber schon Mitglied (Rolle team) des Lagers
+  // Wie wegwerfPersonId, aber schon Mitglied (Rolle leitung) des Lagers
   wegwerfMitgliedId(lagerId: string): Promise<string>;
 }
 
@@ -91,8 +87,6 @@ export const LAGER_MATRIX = fuehreZusammen(
 const ROLLEN = {
   lagerleitung: "lagerleitung",
   leitung: "leitung",
-  team: "team",
-  lesen: "lesen",
 } as const;
 
 // Legt je Welt einmal an: ein aktives und ein abgeschlossenes Lager der Testabteilung mit allen Mitgliedern, dazu ein Lager der Demo-Abteilung. Die 14 Personas müssen schon bestehen (personasAnlegen in rechte-matrix.test.ts)
@@ -167,7 +161,7 @@ export async function legeLagerWeltAn(
       const personId = await wegwerfPersonId();
       await db
         .insert(schema.lagerMitglied)
-        .values({ lagerId, personId, rolle: "team" });
+        .values({ lagerId, personId, rolle: "leitung" });
       return personId;
     },
   };
@@ -258,8 +252,6 @@ export function regelverstoesse(matrix: LagerMatrix): string[] {
         for (const p of [
           "lagerleitung",
           "leitung",
-          "team",
-          "lesen",
           "ohneMitgliedschaft",
         ] as const) {
           pruefe(e[p] === 403, schluessel, zustand, `${p} muss 403 sein`);

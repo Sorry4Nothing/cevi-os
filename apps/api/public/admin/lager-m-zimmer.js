@@ -1,7 +1,6 @@
 import { anfrage } from "./api.js";
 import {
   auswahl,
-  avatar,
   dialogFormular,
   el,
   feld,
@@ -39,7 +38,7 @@ import {
 } from "./lager-menschen.js";
 import { zielFlaeche } from "./lager-ziehen.js";
 
-// Zimmer und Zelte (#675; Server #385): Karten mit Belegung, daneben die Liste «Nicht eingeteilt». Personen ziehen (Griff), im Menü «Verschieben» wählen oder mehrere ankreuzen und mit der Leiste unten einteilen. Mehr Personen als Plätze ist erlaubt und wird gemeldet. Das Team sieht nur das eigene Zimmer mit den Namen der anderen. Adresse: #lager/lager/<id>/zimmer
+// Zimmer und Zelte (#675; Server #385): Karten mit Belegung, daneben die Liste «Nicht eingeteilt». Personen ziehen (Griff), im Menü «Verschieben» wählen oder mehrere ankreuzen und mit der Leiste unten einteilen. Mehr Personen als Plätze ist erlaubt und wird gemeldet. Adresse: #lager/lager/<id>/zimmer
 
 export function zeige(bereich, ctx, lagerId, lager) {
   ctx.lade(
@@ -49,16 +48,12 @@ export function zeige(bereich, ctx, lagerId, lager) {
       const a = await anfrage("GET", `${LB(lagerId)}/zimmer`);
       // Wer einteilen darf, bekommt die Listen der Nicht-Eingeteilten (zwei Arten, mit Cursor)
       const bearbeiten = k.darf("einteilung.bearbeiten");
-      const [offenT, offenP] =
-        bearbeiten && a.offen
-          ? await Promise.all([
-              ladeAlle(
-                `${LB(lagerId)}/zimmer/offen?art=teilnehmer`,
-                "eintraege",
-              ),
-              ladeAlle(`${LB(lagerId)}/zimmer/offen?art=team`, "eintraege"),
-            ])
-          : [[], []];
+      const [offenT, offenP] = bearbeiten
+        ? await Promise.all([
+            ladeAlle(`${LB(lagerId)}/zimmer/offen?art=teilnehmer`, "eintraege"),
+            ladeAlle(`${LB(lagerId)}/zimmer/offen?art=team`, "eintraege"),
+          ])
+        : [[], []];
       return { k, a, offenT, offenP };
     },
     (d, neu) => {
@@ -84,8 +79,6 @@ const FELDER = [
 
 function zeichne(bereich, ctx, { k, a, offenT, offenP }, neu) {
   const bearbeiten = k.kann("einteilung.bearbeiten");
-  // Das Team sieht nur das eigene Zimmer: keine Plätze, keine Belegung, keine Liste der Offenen
-  const nurEigene = a.offen === undefined;
   kopfAktion(
     ctx,
     bearbeiten
@@ -96,43 +89,6 @@ function zeichne(bereich, ctx, { k, a, offenT, offenP }, neu) {
         })
       : false,
   );
-
-  if (nurEigene) {
-    haenge(
-      bereich,
-      a.zimmer.length === 0
-        ? leerKarte("Du bist noch keinem Zimmer zugeteilt.")
-        : el(
-            "div",
-            { class: "mn-karten" },
-            a.zimmer.map((z) =>
-              el(
-                "section",
-                { class: "flaeche mn-zimmer", "aria-label": z.name },
-                el(
-                  "div",
-                  { class: "mn-flaechenkopf" },
-                  el("h2", {}, z.name),
-                  zustandsChip(ARTNAME[z.art] ?? z.art),
-                ),
-                el(
-                  "ul",
-                  { class: "mn-liste" },
-                  z.mitglieder.map((m) =>
-                    el(
-                      "li",
-                      { class: "mn-person" },
-                      avatar(m.name, { hell: true, bildUrl: m.bildUrl }),
-                      el("span", { class: "name" }, m.name),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-    );
-    return;
-  }
 
   // Lokaler Stand: Zimmer mit Mitgliedern [{ typ, id, name }], dazu die Offenen
   let zimmer = a.zimmer.map((z) => ({

@@ -43,7 +43,9 @@ const app = erstelleApp({
 afterAll(() => sql.end());
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+type Wer = LagerPersona | "mitglied" | "zweite";
+let konten: Record<Wer, PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 let andereLagerId: string;
@@ -84,8 +86,8 @@ async function mitgliederEintragen(id: string) {
   for (const [persona, rolle] of [
     ["lagerleitung", "lagerleitung"],
     ["leitung", "leitung"],
-    ["team", "team"],
-    ["lesen", "lesen"],
+    ["mitglied", "leitung"],
+    ["zweite", "leitung"],
   ] as const) {
     await db.insert(schema.lagerMitglied).values({
       lagerId: id,
@@ -103,7 +105,9 @@ beforeAll(async () => {
       async (p) => [p, await legePersonaAn(welt, gebraucht[p])] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as Record<Wer, PersonaKonto>;
+  konten.mitglied = await legePersonaAn(welt, "leitendeA");
+  konten.zweite = await legePersonaAn(welt, "leitendeB");
   lagerId = await legeLager(welt.testabteilungId);
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   andereLagerId = await legeLager(welt.testabteilungId);
@@ -189,13 +193,11 @@ const feed = async (id: string, tabelle: string) =>
     .orderBy(asc(schema.lagerAenderung.seq));
 
 describe("Rechte je Lager-Persona", () => {
-  // Lesen: jede Rolle mit teilnehmer.lesen (alle vier Lager-Rollen). Schreiben und Import: nur Lagerleitung und Abteilungsleitung
+  // Lesen: jede Rolle mit teilnehmer.lesen (beide Lager-Rollen). Schreiben und Import: nur Lagerleitung und Abteilungsleitung
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -204,19 +206,15 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: 403,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
   });
-  // Abzählen: Lagerleitung, Abteilungsleitung, Leitung und Team; Lesen nicht
+  // Abzählen: Lagerleitung, Abteilungsleitung und Leitung
   const abzaehlen = (erfolg: number): Record<LagerPersona, number> => ({
     abteilungsleitung: erfolg,
     lagerleitung: erfolg,
     leitung: erfolg,
-    team: erfolg,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -275,6 +273,24 @@ describe("Rechte je Lager-Persona", () => {
     expect(z.status).toBe(abzaehlen(200)[p]);
   });
 
+  test("ohne abzaehlen.schreiben: weder abhaken noch zurücksetzen", async () => {
+    const id = await frischesLager();
+    const t = await neu({}, id);
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId: id,
+      rolle: "leitung",
+      recht: "abzaehlen.schreiben",
+      erlaubt: false,
+    });
+    for (const [methode, pfad, body] of [
+      ["PUT", `/abzaehlen`, { geprueft: true, teilnehmerIds: [t.id] }],
+      ["POST", `/abzaehlen/zuruecksetzen`, { bestaetigt: true }],
+    ] as const) {
+      const a = await anfrage(konten.leitung, methode, `${L(id)}${pfad}`, body);
+      expect(a.status, pfad).toBe(403);
+    }
+  });
+
   test("geschlossenes Lager: nichts schreiben, lesen geht", async () => {
     const t = await db
       .insert(schema.teilnehmer)
@@ -286,7 +302,7 @@ describe("Rechte je Lager-Persona", () => {
       })
       .returning({ id: schema.teilnehmer.id });
     const id = t[0]!.id;
-    for (const p of ["lagerleitung", "team"] as const) {
+    for (const p of ["lagerleitung", "leitung"] as const) {
       expect(
         (await anfrage(konten[p], "GET", `${L(geschlossenId)}/teilnehmer`))
           .status,
@@ -431,12 +447,16 @@ describe("Datenschutz: keine Gesundheitsdaten", () => {
     ).toBe(400);
   });
 
-  test("das Team sieht Vorname, Nachname und Stufe, die Lagerleitung zusätzlich den Cevi-Namen", async () => {
+  test("die Leitung sieht Vorname, Nachname und Stufe, die Lagerleitung zusätzlich den Cevi-Namen", async () => {
     const id = await frischesLager();
     const t = await neu({ ceviName: "Balu" }, id);
     expect(t.ceviName).toBe("Balu");
-    const team = await anfrage(konten.team, "GET", `${L(id)}/teilnehmer`);
-    expect(team.body.teilnehmer).toEqual([
+    const ohneRecht = await anfrage(
+      konten.leitung,
+      "GET",
+      `${L(id)}/teilnehmer`,
+    );
+    expect(ohneRecht.body.teilnehmer).toEqual([
       {
         id: t.id,
         version: 1,
@@ -447,7 +467,7 @@ describe("Datenschutz: keine Gesundheitsdaten", () => {
       },
     ]);
     const einzeln = await anfrage(
-      konten.lesen,
+      konten.zweite,
       "GET",
       `${L(id)}/teilnehmer/${t.id}`,
     );
@@ -456,8 +476,8 @@ describe("Datenschutz: keine Gesundheitsdaten", () => {
     );
     const leitung = await anfrage(leiter(), "GET", `${L(id)}/teilnehmer`);
     expect(leitung.body.teilnehmer[0].ceviName).toBe("Balu");
-    // Die Abzählliste zeigt dem Team ebenfalls nur Name und Stufe
-    const abz = await anfrage(konten.team, "GET", `${L(id)}/abzaehlen`);
+    // Die Abzählliste zeigt der Leitung ebenfalls nur Name und Stufe
+    const abz = await anfrage(konten.mitglied, "GET", `${L(id)}/abzaehlen`);
     expect(Object.keys(abz.body.eintraege[0]).sort()).toEqual(
       [
         "geprueft",
@@ -903,15 +923,18 @@ describe("Abzählen", () => {
     };
   }
 
-  test("abhaken, Zähler «x von y da», Filter nach Stufe, zurücksetzen durch das Team", async () => {
+  test("abhaken, Zähler «x von y da», Filter nach Stufe, zurücksetzen durch die Leitung", async () => {
     const id = await frischesLager();
     const a = await neu({ nachname: "A", stufe: "Wolf" }, id);
     const b = await neu({ nachname: "B", stufe: "Wolf" }, id);
     const c = await neu({ nachname: "C", stufe: "Pfadi" }, id);
-    expect(await liste(konten.team, id)).toMatchObject({ da: 0, gesamt: 3 });
+    expect(await liste(konten.mitglied, id)).toMatchObject({
+      da: 0,
+      gesamt: 3,
+    });
 
     const ersterHaken = await anfrage(
-      konten.team,
+      konten.mitglied,
       "PUT",
       `${L(id)}/abzaehlen`,
       {
@@ -926,11 +949,11 @@ describe("Abzählen", () => {
     expect(stand.eintraege[0]!.geprueftAm).not.toBeNull();
     expect(stand.eintraege[1]!.geprueftAm).toBeNull();
     // Filter nach Stufe: Summen gelten für den Filter
-    expect(await liste(konten.team, id, "?stufe=wolf")).toMatchObject({
+    expect(await liste(konten.mitglied, id, "?stufe=wolf")).toMatchObject({
       da: 1,
       gesamt: 2,
     });
-    expect(await liste(konten.team, id, "?stufe=Pfadi")).toMatchObject({
+    expect(await liste(konten.mitglied, id, "?stufe=Pfadi")).toMatchObject({
       da: 1,
       gesamt: 1,
     });
@@ -939,7 +962,7 @@ describe("Abzählen", () => {
     const feedVorher = (await feed(id, "abzaehlen")).length;
     expect(
       (
-        await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+        await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
           geprueft: true,
           teilnehmerIds: [a.id],
         })
@@ -955,9 +978,12 @@ describe("Abzählen", () => {
         })
       ).body,
     ).toEqual({ geaendert: 1 });
-    expect(await liste(konten.team, id)).toMatchObject({ da: 1, gesamt: 3 });
+    expect(await liste(konten.mitglied, id)).toMatchObject({
+      da: 1,
+      gesamt: 3,
+    });
     // Erneut abhaken nutzt dieselbe Zeile (eine Zeile je Teilnehmenden)
-    await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+    await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
       geprueft: true,
       teilnehmerIds: [a.id],
     });
@@ -971,9 +997,9 @@ describe("Abzählen", () => {
       geprueft: true,
     });
 
-    // Zurücksetzen durch das Team: nur die gesetzten Haken, die Teilnehmenden bleiben
+    // Zurücksetzen durch die Leitung: nur die gesetzten Haken, die Teilnehmenden bleiben
     const z = await anfrage(
-      konten.team,
+      konten.mitglied,
       "POST",
       `${L(id)}/abzaehlen/zuruecksetzen`,
       {
@@ -981,7 +1007,10 @@ describe("Abzählen", () => {
       },
     );
     expect(z).toEqual({ status: 200, body: { zurueckgesetzt: 2 } });
-    expect(await liste(konten.team, id)).toMatchObject({ da: 0, gesamt: 3 });
+    expect(await liste(konten.mitglied, id)).toMatchObject({
+      da: 0,
+      gesamt: 3,
+    });
     expect(await zaehle(id)).toBe(3);
     const nachReset = await db
       .select()
@@ -993,9 +1022,14 @@ describe("Abzählen", () => {
     // Ein zweites Zurücksetzen findet nichts mehr
     expect(
       (
-        await anfrage(konten.team, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
-          bestaetigt: true,
-        })
+        await anfrage(
+          konten.mitglied,
+          "POST",
+          `${L(id)}/abzaehlen/zuruecksetzen`,
+          {
+            bestaetigt: true,
+          },
+        )
       ).body,
     ).toEqual({ zurueckgesetzt: 0 });
   });
@@ -1003,7 +1037,7 @@ describe("Abzählen", () => {
   test("Zurücksetzen braucht die Bestätigung im Body", async () => {
     const id = await frischesLager();
     const t = await neu({}, id);
-    await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+    await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
       geprueft: true,
       teilnehmerIds: [t.id],
     });
@@ -1016,7 +1050,7 @@ describe("Abzählen", () => {
       expect(
         (
           await anfrage(
-            konten.team,
+            konten.mitglied,
             "POST",
             `${L(id)}/abzaehlen/zuruecksetzen`,
             body,
@@ -1024,23 +1058,23 @@ describe("Abzählen", () => {
         ).status,
       ).toBe(400);
     }
-    expect(await liste(konten.team, id)).toMatchObject({ da: 1 });
+    expect(await liste(konten.mitglied, id)).toMatchObject({ da: 1 });
   });
 
-  test("das Team löscht und ändert keine Teilnehmenden, auch nicht über das Abzählen", async () => {
+  test("die Leitung löscht und ändert keine Teilnehmenden, auch nicht über das Abzählen", async () => {
     const id = await frischesLager();
     const t = await neu({}, id);
-    await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+    await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
       geprueft: true,
       teilnehmerIds: [t.id],
     });
-    await anfrage(konten.team, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
+    await anfrage(konten.mitglied, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
       bestaetigt: true,
     });
     expect(
       (
         await anfrage(
-          konten.team,
+          konten.mitglied,
           "DELETE",
           `${L(id)}/teilnehmer/${t.id}?version=1`,
         )
@@ -1075,7 +1109,7 @@ describe("Abzählen", () => {
       [geloescht.id],
       [t.id, fremd.id],
     ]) {
-      const a = await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+      const a = await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
         geprueft: true,
         teilnehmerIds: ids,
       });
@@ -1085,7 +1119,7 @@ describe("Abzählen", () => {
     const fremdePerson = konten.ohneMitgliedschaft.id!;
     expect(
       (
-        await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+        await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
           geprueft: true,
           personIds: [fremdePerson],
         })
@@ -1116,7 +1150,8 @@ describe("Abzählen", () => {
     ];
     for (const body of ungueltig) {
       expect(
-        (await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, body)).status,
+        (await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, body))
+          .status,
         JSON.stringify(body).slice(0, 60),
       ).toBe(400);
     }
@@ -1124,8 +1159,8 @@ describe("Abzählen", () => {
 
   test("Mitglieder des Lagers abzählen (art=team), nur aktive Konten", async () => {
     const id = await frischesLager();
-    const team = await liste(konten.team, id, "?art=team");
-    // Lagerleitung, Leitung, Team und Lesen; die falsche Mitgliedszeile des fremden Kontos zählt nicht
+    const team = await liste(konten.mitglied, id, "?art=team");
+    // Lagerleitung und drei Leitende; die falsche Mitgliedszeile des fremden Kontos zählt nicht
     expect(team.gesamt).toBe(4);
     expect(team.da).toBe(0);
     expect(Object.keys(team.eintraege[0]!).sort()).toEqual(
@@ -1139,24 +1174,24 @@ describe("Abzählen", () => {
         "personId",
       ].sort(),
     );
-    const a = await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+    const a = await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
       geprueft: true,
-      personIds: [konten.team.id!, konten.leitung.id!],
+      personIds: [konten.mitglied.id!, konten.leitung.id!],
     });
     expect(a.body).toEqual({ geaendert: 2 });
-    expect(await liste(konten.lesen, id, "?art=team")).toMatchObject({
+    expect(await liste(konten.zweite, id, "?art=team")).toMatchObject({
       da: 2,
       gesamt: 4,
     });
     // Die Teilnehmenden zählen getrennt
-    expect(await liste(konten.lesen, id)).toMatchObject({ da: 0, gesamt: 0 });
+    expect(await liste(konten.zweite, id)).toMatchObject({ da: 0, gesamt: 0 });
     // Ein deaktiviertes Konto zählt nicht mit
     await db
       .update(schema.user)
       .set({ deaktiviertAm: new Date() })
-      .where(eq(schema.user.id, konten.lesen.id!));
+      .where(eq(schema.user.id, konten.zweite.id!));
     try {
-      expect(await liste(konten.team, id, "?art=team")).toMatchObject({
+      expect(await liste(konten.mitglied, id, "?art=team")).toMatchObject({
         da: 2,
         gesamt: 3,
       });
@@ -1164,23 +1199,33 @@ describe("Abzählen", () => {
       await db
         .update(schema.user)
         .set({ deaktiviertAm: null })
-        .where(eq(schema.user.id, konten.lesen.id!));
+        .where(eq(schema.user.id, konten.zweite.id!));
     }
     // Zurücksetzen nimmt auch die Haken der Mitglieder
-    await anfrage(konten.team, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
+    await anfrage(konten.mitglied, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
       bestaetigt: true,
     });
-    expect(await liste(konten.team, id, "?art=team")).toMatchObject({ da: 0 });
+    expect(await liste(konten.mitglied, id, "?art=team")).toMatchObject({
+      da: 0,
+    });
   });
 
   test("Seitenwechsel der Abzählliste", async () => {
     const id = await frischesLager();
     for (const n of ["D", "A", "C", "B", "E"]) await neu({ nachname: n }, id);
-    const s1 = await liste(konten.team, id, "?limit=2");
+    const s1 = await liste(konten.mitglied, id, "?limit=2");
     expect(s1.eintraege).toHaveLength(2);
     expect(s1).toMatchObject({ gesamt: 5 });
-    const s2 = await liste(konten.team, id, `?limit=2&nach=${s1.naechster}`);
-    const s3 = await liste(konten.team, id, `?limit=2&nach=${s2.naechster}`);
+    const s2 = await liste(
+      konten.mitglied,
+      id,
+      `?limit=2&nach=${s1.naechster}`,
+    );
+    const s3 = await liste(
+      konten.mitglied,
+      id,
+      `?limit=2&nach=${s2.naechster}`,
+    );
     expect(s3.naechster).toBeNull();
     expect(
       [...s1.eintraege, ...s2.eintraege, ...s3.eintraege].map(
@@ -1193,11 +1238,11 @@ describe("Abzählen", () => {
     const id = await frischesLager();
     const t = await neu({}, id);
     const u = await neu({ nachname: "Zwei" }, id);
-    await anfrage(konten.team, "PUT", `${L(id)}/abzaehlen`, {
+    await anfrage(konten.mitglied, "PUT", `${L(id)}/abzaehlen`, {
       geprueft: true,
       teilnehmerIds: [t.id, u.id],
     });
-    await anfrage(konten.team, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
+    await anfrage(konten.mitglied, "POST", `${L(id)}/abzaehlen/zuruecksetzen`, {
       bestaetigt: true,
     });
     const e = await feed(id, "abzaehlen");
@@ -1214,9 +1259,9 @@ describe("Abzählen", () => {
       .orderBy(asc(schema.lagerAenderung.seq));
     // Ohne Lücke von 1 an
     expect(alle.map((x) => x.seq)).toEqual(alle.map((_, i) => i + 1));
-    // Der Feed zeigt Teilnehmenden und Abzählen mit teilnehmer.lesen: das Team sieht beide Typen, ohne Inhalt
+    // Der Feed zeigt Teilnehmenden und Abzählen mit teilnehmer.lesen: die Leitung sieht beide Typen, ohne Inhalt
     const f = await anfrage(
-      konten.team,
+      konten.mitglied,
       "GET",
       `${L(id)}/aenderungen?seit=0&limit=500`,
     );
@@ -1232,10 +1277,10 @@ describe("Abzählen", () => {
     const t = await neu({}, id);
     const antworten = await Promise.all(
       [
-        konten.team,
+        konten.mitglied,
         konten.leitung,
         konten.lagerleitung,
-        konten.team,
+        konten.mitglied,
         konten.leitung,
       ].map((k) =>
         anfrage(k, "PUT", `${L(id)}/abzaehlen`, {
@@ -1304,7 +1349,7 @@ describe("Löschen nach dem Lager", () => {
     });
     await db.insert(schema.abzaehlen).values({
       lagerId: alt,
-      personId: konten.team.id!,
+      personId: konten.mitglied.id!,
       geprueft: true,
       geprueftAm: new Date(),
       lagerSeq: 0,
@@ -1326,7 +1371,7 @@ describe("Löschen nach dem Lager", () => {
       .select()
       .from(schema.abzaehlen)
       .where(eq(schema.abzaehlen.lagerId, alt));
-    expect(haken.map((h) => h.personId)).toEqual([konten.team.id]);
+    expect(haken.map((h) => h.personId)).toEqual([konten.mitglied.id]);
     // Ein Audit-Eintrag je betroffenes Lager, nur mit der Anzahl
     const audit = await db
       .select()

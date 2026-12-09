@@ -102,8 +102,6 @@ afterEach(() => vi.restoreAllMocks());
 const MITGLIEDER = [
   ["lagerleitung", "lagerleitung"],
   ["leitung", "leitung"],
-  ["team", "team"],
-  ["lesen", "lesen"],
 ] as const;
 
 async function neuesLager(
@@ -191,8 +189,6 @@ describe("Rechte", () => {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 200,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -203,7 +199,7 @@ describe("Rechte", () => {
   });
   test("im geschlossenen Lager ist Lesen erlaubt", async () => {
     const l = await neuesLager({ status: "abgeschlossen" });
-    expect((await anfrage(konten.team, "GET", W(l))).status).toBe(200);
+    expect((await anfrage(konten.leitung, "GET", W(l))).status).toBe(200);
   });
   test("ein fremdes Lager ist 404", async () => {
     const l = await neuesLager({ abteilungId: welt.demoAbteilungId });
@@ -234,7 +230,7 @@ describe("Ort aus dem Lagerort", () => {
 
   test("ein eindeutiger Ort wird gefunden, gerundet gespeichert und nur einmal gesucht", async () => {
     const l = await neuesLager({ ort: "Musterstadt" });
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body.ort).toEqual({
       status: "gefunden",
       name: "Musterstadt, Kanton Beispiel",
@@ -247,14 +243,14 @@ describe("Ort aus dem Lagerort", () => {
       laenge: 8.54,
       wetterOrtErgebnis: "gefunden",
     });
-    await anfrage(konten.lesen, "GET", W(l));
+    await anfrage(konten.lagerleitung, "GET", W(l));
     expect(suchen).toEqual(["Musterstadt"]);
   });
 
   test("gleichzeitige Anfragen teilen sich eine Suche", async () => {
     const l = await neuesLager({ ort: "Musterstadt" });
     await Promise.all(
-      [1, 2, 3, 4].map(() => anfrage(konten.team, "GET", W(l))),
+      [1, 2, 3, 4].map(() => anfrage(konten.leitung, "GET", W(l))),
     );
     expect(suchen).toHaveLength(1);
   });
@@ -265,14 +261,14 @@ describe("Ort aus dem Lagerort", () => {
       treffer({ bevoelkerung: 280, breite: 46.2, laenge: 7.2, plz: ["9991"] }),
     ];
     const l = await neuesLager({ ort: "Musterstadt" });
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body).toEqual({
       ort: { status: "mehrdeutig", name: null },
       stand: null,
       tage: [],
     });
     expect(abrufe).toHaveLength(0);
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     expect(suchen).toHaveLength(1);
   });
 
@@ -285,7 +281,7 @@ describe("Ort aus dem Lagerort", () => {
       ort: "Musterstadt",
       adresse: "Pfadiweg 7, 9991 Musterstadt",
     });
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body.ort.status).toBe("gefunden");
     expect(abrufe).toEqual([[46.2, 7.2]]);
     expect(suchen).toEqual(["Musterstadt"]);
@@ -294,7 +290,7 @@ describe("Ort aus dem Lagerort", () => {
   test("ein unbekannter Ort ist «nicht gefunden»", async () => {
     suchAntwort = async () => [];
     const l = await neuesLager({ ort: "Ortohnetreffer" });
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body.ort).toEqual({ status: "nicht_gefunden", name: null });
     expect(a.body.tage).toEqual([]);
     expect(abrufe).toHaveLength(0);
@@ -302,7 +298,7 @@ describe("Ort aus dem Lagerort", () => {
 
   test("ohne Lagerort: «kein_ort», keine Suche, kein Abruf", async () => {
     const l = await neuesLager();
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body).toEqual({
       ort: { status: "kein_ort", name: null },
       stand: null,
@@ -318,7 +314,7 @@ describe("Ort aus dem Lagerort", () => {
       .update(schema.lager)
       .set({ breite: 47, laenge: 8 })
       .where(eq(schema.lager.id, l));
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body.ort.status).toBe("kein_ort");
     expect(abrufe).toHaveLength(0);
   });
@@ -329,13 +325,13 @@ describe("Ort aus dem Lagerort", () => {
       .update(schema.lager)
       .set({ breite: 10, laenge: 10 })
       .where(eq(schema.lager.id, l));
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     expect(abrufe).toEqual([[47.38, 8.54]]);
   });
 
   test("ändert sich der Lagerort, sucht der Server gleich neu und die Verwaltung zeigt den Stand", async () => {
     const l = await neuesLager({ ort: "Musterstadt" });
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     suchAntwort = async (name) => [
       treffer({ name, breite: 46.0021, laenge: 7.0049 }),
     ];
@@ -353,7 +349,7 @@ describe("Ort aus dem Lagerort", () => {
       name: "Beispieldorf, Kanton Beispiel",
     });
     // Das Wetter gilt dem neuen Ort
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     expect(abrufe).toEqual([
       [47.38, 8.54],
       [46, 7],
@@ -362,14 +358,14 @@ describe("Ort aus dem Lagerort", () => {
     await anfrage(konten.abteilungsleitung, "PATCH", `${ADMIN}/${l}`, {
       ort: null,
     });
-    const leer = await anfrage(konten.team, "GET", W(l));
+    const leer = await anfrage(konten.leitung, "GET", W(l));
     expect(leer.body.ort.status).toBe("kein_ort");
     expect(leer.body.tage).toEqual([]);
   });
 
   test("ändert sich nur die Postleitzahl der Adresse, sucht der Server neu; ein anderes Feld löst keine Suche aus", async () => {
     const l = await neuesLager({ ort: "Musterstadt", adresse: "Weg 1" });
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     await anfrage(konten.abteilungsleitung, "PATCH", `${ADMIN}/${l}`, {
       titel: "Anderer Titel",
     });
@@ -403,7 +399,7 @@ describe("Ort aus dem Lagerort", () => {
       );
     };
     const l = await neuesLager({ ort: "Musterstadt" });
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.status).toBe(200);
     expect(a.body).toEqual({
       ort: { status: "nicht_erreichbar", name: null },
@@ -411,7 +407,9 @@ describe("Ort aus dem Lagerort", () => {
       tage: [],
     });
     expect(JSON.stringify(a.body)).not.toContain("geocoding");
-    await Promise.all([1, 2, 3].map(() => anfrage(konten.team, "GET", W(l))));
+    await Promise.all(
+      [1, 2, 3].map(() => anfrage(konten.leitung, "GET", W(l))),
+    );
     expect(suchen).toHaveLength(1);
     await db
       .update(schema.lager)
@@ -422,7 +420,7 @@ describe("Ort aus dem Lagerort", () => {
       })
       .where(eq(schema.lager.id, l));
     suchAntwort = async () => [treffer()];
-    const b = await anfrage(konten.team, "GET", W(l));
+    const b = await anfrage(konten.leitung, "GET", W(l));
     expect(suchen).toHaveLength(2);
     expect(b.body.ort.status).toBe("gefunden");
     expect(b.body.tage).toHaveLength(1);
@@ -506,7 +504,7 @@ describe("Ortsname für den Dienst", () => {
 describe("Wetter und Zwischenspeicher", () => {
   test("ohne Ort kein Abruf und eine leere Antwort", async () => {
     const l = await neuesLager();
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body).toEqual({
       ort: { status: "kein_ort", name: null },
       stand: null,
@@ -549,14 +547,14 @@ describe("Wetter und Zwischenspeicher", () => {
       },
     ]);
     // Weitere Anfragen im Rahmen der Frist holen nichts
-    await anfrage(konten.lesen, "GET", W(l));
+    await anfrage(konten.lagerleitung, "GET", W(l));
     expect(abrufe).toHaveLength(1);
     expect(await zeile(l)).toMatchObject({ breite: 47.38, laenge: 8.54 });
   });
 
   test(`nach ${WETTER_STUNDEN} Stunden holt der nächste Aufruf neu`, async () => {
     const l = await neuesLager({ breite: 47.3769, laenge: 8.5417 });
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     await db
       .update(schema.wetterCache)
       .set({
@@ -565,7 +563,7 @@ describe("Wetter und Zwischenspeicher", () => {
       })
       .where(eq(schema.wetterCache.lagerId, l));
     antwort = async () => [tag("2041-06-02", { code: 61 })];
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(abrufe).toHaveLength(2);
     expect(a.body.tage[0]).toMatchObject({
       datum: "2041-06-02",
@@ -578,13 +576,15 @@ describe("Wetter und Zwischenspeicher", () => {
     antwort = async () => {
       throw new Error("Zeitüberschreitung");
     };
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.status).toBe(200);
     expect(a.body.tage).toEqual([]);
     expect(a.body.stand).toBeNull();
     expect(a.body.ort.status).toBe("gefunden");
     // Auch viele weitere Anfragen lösen keinen neuen Abruf aus
-    await Promise.all([1, 2, 3].map(() => anfrage(konten.team, "GET", W(l))));
+    await Promise.all(
+      [1, 2, 3].map(() => anfrage(konten.leitung, "GET", W(l))),
+    );
     expect(abrufe).toHaveLength(1);
     // Nach der Frist versucht der Server es wieder
     await db
@@ -594,14 +594,14 @@ describe("Wetter und Zwischenspeicher", () => {
       })
       .where(eq(schema.wetterCache.lagerId, l));
     antwort = async () => [tag("2041-06-01")];
-    const b = await anfrage(konten.team, "GET", W(l));
+    const b = await anfrage(konten.leitung, "GET", W(l));
     expect(abrufe).toHaveLength(2);
     expect(b.body.tage).toHaveLength(1);
   });
 
   test("bei Ausfall bleibt der letzte Stand sichtbar, aber nicht länger als einen Tag", async () => {
     const l = await neuesLager({ breite: 47, laenge: 8 });
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     antwort = async () => {
       throw new Error("Aus");
     };
@@ -609,7 +609,7 @@ describe("Wetter und Zwischenspeicher", () => {
       .update(schema.wetterCache)
       .set({ abgerufenAm: stunden(10), versuchAm: stunden(10) })
       .where(eq(schema.wetterCache.lagerId, l));
-    const alt = await anfrage(konten.team, "GET", W(l));
+    const alt = await anfrage(konten.leitung, "GET", W(l));
     expect(abrufe).toHaveLength(2);
     expect(alt.body.tage).toHaveLength(1);
     expect(alt.body.stand).not.toBeNull();
@@ -620,14 +620,14 @@ describe("Wetter und Zwischenspeicher", () => {
         versuchAm: stunden(1),
       })
       .where(eq(schema.wetterCache.lagerId, l));
-    const zuAlt = await anfrage(konten.team, "GET", W(l));
+    const zuAlt = await anfrage(konten.leitung, "GET", W(l));
     expect(zuAlt.body.tage).toEqual([]);
     expect(zuAlt.body.stand).toBeNull();
   });
 
   test("ein Fehlschlag bei neuem Ort lässt keine Werte des alten Ortes stehen", async () => {
     const l = await neuesLager({ breite: 47, laenge: 8 });
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     antwort = async () => {
       throw new Error("Aus");
     };
@@ -638,7 +638,7 @@ describe("Wetter und Zwischenspeicher", () => {
       `/api/v1/admin/lager/${l}`,
       { ort: "Beispieldorf" },
     );
-    const a = await anfrage(konten.team, "GET", W(l));
+    const a = await anfrage(konten.leitung, "GET", W(l));
     expect(a.body.tage).toEqual([]);
     expect(await zeile(l)).toMatchObject({
       breite: 10,
@@ -650,7 +650,7 @@ describe("Wetter und Zwischenspeicher", () => {
 
   test("ein Lager nimmt seinen Zwischenspeicher mit", async () => {
     const l = await neuesLager({ breite: 47, laenge: 8 });
-    await anfrage(konten.team, "GET", W(l));
+    await anfrage(konten.leitung, "GET", W(l));
     expect(await zeile(l)).toBeDefined();
     await db.delete(schema.lager).where(eq(schema.lager.id, l));
     expect(await zeile(l)).toBeUndefined();
@@ -844,7 +844,7 @@ describe("Abruf bei Open-Meteo (ohne Netz)", () => {
     });
     const ohne = await neuesLager();
     const res = await eigeneApp.request(W(ohne), {
-      headers: konten.team.headers,
+      headers: konten.leitung.headers,
     });
     expect(res.status).toBe(200);
     expect(f).not.toHaveBeenCalled();
@@ -853,7 +853,7 @@ describe("Abruf bei Open-Meteo (ohne Netz)", () => {
       adresse: "Pfadiweg 7, 9999 Musterstadt",
     });
     const mitOrt = await eigeneApp.request(W(l), {
-      headers: konten.team.headers,
+      headers: konten.leitung.headers,
     });
     expect(mitOrt.status).toBe(200);
     expect(f).toHaveBeenCalledTimes(2);

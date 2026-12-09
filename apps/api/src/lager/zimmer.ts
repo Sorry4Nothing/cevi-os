@@ -1,88 +1,26 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { zimmer, zimmerZuordnung } from "../db/schema.js";
-import { darf, type LagerZugriff } from "./policy.js";
 import { registriereSuchquelle } from "./suche.js";
 import { registriereLagerTabelle } from "./tabellen.js";
 
 export * from "./anzeigenamen.js";
 
-// Zimmer und Zelte des Lagers (#385). Beide Tabellen sind beim ersten Import dieser Datei im Register des Sync-Kerns angemeldet (Feed: nur mit einteilung.lesen; das Team sieht nur sein eigenes Zimmer und die Zuordnungen darin; der Feed nennt nur IDs).
+// Zimmer und Zelte des Lagers (#385). Beide Tabellen sind beim ersten Import dieser Datei im Register des Sync-Kerns angemeldet (Feed: nur mit einteilung.lesen; der Feed nennt nur IDs).
 
-// Das Team (ohne einteilung.bearbeiten) sieht nur das eigene Zimmer und seine Mitbewohner, nur mit Namen. Wer sonst lesen darf (Lagerleitung, Leitung, Lesen), sieht alle Zimmer mit Plätzen und Belegung
-export const nurEigenes = (
-  zugriff: Pick<LagerZugriff, "rolle"> & Partial<Pick<LagerZugriff, "rechte">>,
-) => zugriff.rolle === "team" && !darf(zugriff, "einteilung.bearbeiten");
-
-const meineZimmer = (db: Db, lagerId: string, personId: string) =>
-  db
-    .select({ id: zimmerZuordnung.zimmerId })
-    .from(zimmerZuordnung)
-    .where(
-      and(
-        eq(zimmerZuordnung.lagerId, lagerId),
-        eq(zimmerZuordnung.personId, personId),
-      ),
-    );
-
-// Suche (#399): der Name des Zimmers oder Zelts; das Team findet nur die eigenen (wie die Liste). Die Notiz ist nicht durchsuchbar: Das Team sieht sie nicht
+// Suche (#399): der Name des Zimmers oder Zelts. Die Notiz ist nicht durchsuchbar
 registriereSuchquelle({
   typ: "zimmer",
   recht: "einteilung.lesen",
   tabelle: zimmer,
   spalten: [zimmer.name],
   titel: sql`${zimmer.name}`,
-  filter: (zugriff, db) =>
-    nurEigenes(zugriff)
-      ? inArray(zimmer.id, meineZimmer(db, zugriff.lager.id, zugriff.personId))
-      : undefined,
 });
-registriereLagerTabelle({
-  tabelle: zimmer,
-  recht: "einteilung.lesen",
-  sichtbar: async (db, zugriff, ids) => {
-    if (!nurEigenes(zugriff)) return new Set(ids);
-    const zeilen = await db
-      .select({ id: zimmer.id })
-      .from(zimmer)
-      .where(
-        and(
-          eq(zimmer.lagerId, zugriff.lager.id),
-          inArray(zimmer.id, ids),
-          inArray(
-            zimmer.id,
-            meineZimmer(db, zugriff.lager.id, zugriff.personId),
-          ),
-        ),
-      );
-    return new Set(zeilen.map((z) => z.id));
-  },
-});
+registriereLagerTabelle({ tabelle: zimmer, recht: "einteilung.lesen" });
 registriereLagerTabelle({
   tabelle: zimmerZuordnung,
   recht: "einteilung.lesen",
-  sichtbar: async (db, zugriff, ids) => {
-    if (!nurEigenes(zugriff)) return new Set(ids);
-    // Die eigene Zuordnung  und die im eigenen Zimmer
-    const zeilen = await db
-      .select({ id: zimmerZuordnung.id })
-      .from(zimmerZuordnung)
-      .where(
-        and(
-          eq(zimmerZuordnung.lagerId, zugriff.lager.id),
-          inArray(zimmerZuordnung.id, ids),
-          or(
-            eq(zimmerZuordnung.personId, zugriff.personId),
-            inArray(
-              zimmerZuordnung.zimmerId,
-              meineZimmer(db, zugriff.lager.id, zugriff.personId),
-            ),
-          ),
-        ),
-      );
-    return new Set(zeilen.map((z) => z.id));
-  },
 });
 
 export const zimmerAnsicht = (r: typeof zimmer.$inferSelect) => ({
@@ -158,12 +96,12 @@ export type ZimmerZeile = ReturnType<typeof zimmerAnsicht> & {
   mitglieder: Mitglied[];
 };
 
-// Die Zimmer des Lagers mit Belegung in einer Abfrage (GROUP BY): belegt zählt nur gültige Einträge (Teilnehmende, die es gibt, Mitglieder des Lagers mit aktivem Konto der Abteilung). Mit zimmerId nur dieses Zimmer, mit nurPerson nur Zimmer, in denen die Person liegt (Team). Mehr Belegte als Plätze ist erlaubt
+// Die Zimmer des Lagers mit Belegung in einer Abfrage (GROUP BY): belegt zählt nur gültige Einträge (Teilnehmende, die es gibt, Mitglieder des Lagers mit aktivem Konto der Abteilung). Mit zimmerId nur dieses Zimmer. Mehr Belegte als Plätze ist erlaubt
 export async function ladeZimmer(
   db: Pick<Db, "execute">,
   lagerId: string,
   abteilungId: string,
-  p: { zimmerId?: string; nurPerson?: string } = {},
+  p: { zimmerId?: string } = {},
 ): Promise<ZimmerZeile[]> {
   const zeilen = await db.execute<
     ReturnType<typeof zimmerAnsicht> & {
@@ -185,11 +123,6 @@ export async function ladeZimmer(
       and u.deaktiviert_am is null and coalesce(u.banned, false) = false
     where z.lager_id = ${lagerId}
       ${p.zimmerId ? sql`and z.id = ${p.zimmerId}` : sql``}
-      ${
-        p.nurPerson
-          ? sql`and z.id in (select e.zimmer_id from zimmer_zuordnung e where e.lager_id = ${lagerId} and e.person_id = ${p.nurPerson})`
-          : sql``
-      }
     group by z.id
     order by z.reihenfolge, z.name, z.id`);
   return [...zeilen];

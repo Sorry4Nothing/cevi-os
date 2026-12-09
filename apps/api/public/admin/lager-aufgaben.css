@@ -545,6 +545,15 @@ tr.la-gruppe > th {
   gap: 0.25rem 0.75rem;
 }
 
+/* Der Meilenstein, zu dem ein Link führt (#944): Fläche und Strich, nicht nur Farbe */
+.la-eintrag--ziel {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border-inline-start: 4px solid var(--secondary);
+  border-radius: var(--r-sm);
+  padding: 0.5rem;
+}
+
 .la-verwaltung {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));

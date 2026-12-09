@@ -19,7 +19,6 @@ import {
   mitfahrerAnsicht,
   ohneFahrtAbfrage,
   pruefeFahrt,
-  siehtAlleFahrten,
   sindAktiveMitglieder,
   versionAbfrage,
 } from "../../lager/fahrten.js";
@@ -71,7 +70,7 @@ type Ablehnung =
   | { fehler: FahrtFehler | "KEIN_MITGLIED" | "TEILNEHMER_UNBEKANNT" }
   | { bereitsIn: string };
 
-// Fahrten eines Lagers (#386), Hin- und Rückfahrt getrennt, mit Mitfahrenden als Einzelzeilen. Lesen braucht einteilung.lesen, jede Änderung einteilung.bearbeiten (Standard: Lagerleitung und Leitung). Das Team sieht nur die eigene Fahrt (lager/fahrten.ts). Jede Schreibroute geht durch lager/sync.ts: Version prüfen (409 VERSION_KONFLIKT), Folgenummer, Feed; Löschen ist endgültig (#427). Prüfung und Schreiben laufen unter der Lagersperre, damit zwei gleichzeitige Zuteilungen dieselbe Person nicht doppelt setzen. Der Server ruft weder den Fahrplan noch einen Kartendienst ab: Link und Kartenpunkt sind nur gespeicherte Angaben
+// Fahrten eines Lagers (#386), Hin- und Rückfahrt getrennt, mit Mitfahrenden als Einzelzeilen. Lesen braucht einteilung.lesen, jede Änderung einteilung.bearbeiten (Standard: Lagerleitung und Leitung). Jede Schreibroute geht durch lager/sync.ts: Version prüfen (409 VERSION_KONFLIKT), Folgenummer, Feed; Löschen ist endgültig (#427). Prüfung und Schreiben laufen unter der Lagersperre, damit zwei gleichzeitige Zuteilungen dieselbe Person nicht doppelt setzen. Der Server ruft weder den Fahrplan noch einen Kartendienst ab: Link und Kartenpunkt sind nur gespeicherte Angaben
 export function erstelleFahrtenRouten({ db }: { db: Db }) {
   const lesen = lagerZugriff(db, { recht: "einteilung.lesen" });
   const bearbeiten = lagerZugriff(db, { recht: "einteilung.bearbeiten" });
@@ -188,8 +187,6 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
         eingabe("query", ohneFahrtAbfrage),
         async (c) => {
           const zugriff = c.get("lager");
-          // Wer nur die eigene Fahrt sieht, sieht nicht, wer sonst noch ohne Fahrt ist
-          if (!siehtAlleFahrten(zugriff)) throw new HTTPException(403);
           return c.json(
             await ladeOhneFahrt(
               db,
@@ -208,7 +205,6 @@ export function erstelleFahrtenRouten({ db }: { db: Db }) {
           const { fahrten } = await ladeFahrten(db, c.get("lager"), {
             id: c.req.valid("param").fahrtId,
           });
-          // Eine fremde Fahrt ist für das Team unbekannt
           if (!fahrten[0]) throw new HTTPException(404);
           return c.json(fahrten[0]);
         },

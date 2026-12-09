@@ -8,6 +8,7 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
   type MockInstance,
@@ -94,8 +95,6 @@ beforeAll(async () => {
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
       ["leitung", "leitung"],
-      ["team", "team"],
-      ["lesen", "lesen"],
     ] as const) {
       await db.insert(schema.lagerMitglied).values({
         lagerId: id,
@@ -156,18 +155,16 @@ async function mitglied(abteilungId = welt.testabteilungId, lager = lagerId) {
     .returning({ id: schema.user.id });
   await db
     .insert(schema.lagerMitglied)
-    .values({ lagerId: lager, personId: p!.id, rolle: "team" });
+    .values({ lagerId: lager, personId: p!.id, rolle: "leitung" });
   return p!.id;
 }
 
 describe("Rechte je Lager-Persona", () => {
-  // Lesen: Lagerleitung, Abteilungsleitung, Leitung, Lesen; Team hat ressorts.lesen im Standard nicht. Schreiben: nur Lagerleitung und Abteilungsleitung
+  // Lesen: Lagerleitung, Abteilungsleitung, Leitung. Schreiben: nur Lagerleitung und Abteilungsleitung
   const lesen: Record<LagerPersona, number> = {
     abteilungsleitung: 200,
     lagerleitung: 200,
     leitung: 200,
-    team: 403,
-    lesen: 200,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -176,8 +173,6 @@ describe("Rechte je Lager-Persona", () => {
     abteilungsleitung: 201,
     lagerleitung: 201,
     leitung: 403,
-    team: 403,
-    lesen: 403,
     ohneMitgliedschaft: 404,
     fremdeAbteilung: 404,
     ohneLogin: 401,
@@ -244,7 +239,7 @@ describe("Rechte je Lager-Persona", () => {
     );
     expect(del.status).toBe(409);
     const get = await anfrage(
-      konten.lesen,
+      konten.leitung,
       "GET",
       `${L(geschlossenId)}/ressorts/${zeile!.id}`,
     );
@@ -267,7 +262,7 @@ describe("Rechte je Lager-Persona", () => {
 describe("Ruhige Ressorts (#520)", () => {
   test("ruhig ist anfangs falsch, lässt sich setzen und wieder lösen", async () => {
     const r = await neu();
-    const lese = (konto = konten.lesen) =>
+    const lese = (konto = konten.leitung) =>
       anfrage(konto, "GET", `${L()}/ressorts/${r.id}`);
     expect((await lese()).body.ruhig).toBe(false);
     const a = await anfrage(leiter(), "PATCH", `${L()}/ressorts/${r.id}`, {
@@ -289,7 +284,7 @@ describe("Ruhige Ressorts (#520)", () => {
     ).toBe(true);
   });
 
-  test("nur ein Boolean ist gültig, das Team darf es nicht setzen", async () => {
+  test("nur ein Boolean ist gültig, die Leitung darf es nicht setzen", async () => {
     const r = await neu();
     for (const wert of ["ja", 1, null]) {
       const a = await anfrage(leiter(), "PATCH", `${L()}/ressorts/${r.id}`, {
@@ -298,10 +293,15 @@ describe("Ruhige Ressorts (#520)", () => {
       });
       expect(a.status).toBe(400);
     }
-    const t = await anfrage(konten.team, "PATCH", `${L()}/ressorts/${r.id}`, {
-      version: r.version,
-      ruhig: true,
-    });
+    const t = await anfrage(
+      konten.leitung,
+      "PATCH",
+      `${L()}/ressorts/${r.id}`,
+      {
+        version: r.version,
+        ruhig: true,
+      },
+    );
     expect(t.status).toBe(403);
   });
 });
@@ -314,7 +314,11 @@ describe("Ressort anlegen und lesen", () => {
     const b = await neu();
     expect(b.reihenfolge).toBe(a.reihenfolge + 1);
     expect(a.version).toBe(1);
-    const lese = await anfrage(konten.lesen, "GET", `${L()}/ressorts/${a.id}`);
+    const lese = await anfrage(
+      konten.leitung,
+      "GET",
+      `${L()}/ressorts/${a.id}`,
+    );
     expect(lese.status).toBe(200);
     expect(lese.body).toMatchObject({
       leitungPersonId: leit,
@@ -494,14 +498,29 @@ describe("Ressort ändern, Baum und Reihenfolge", () => {
       "geaendert",
     ]);
     expect(meine[0].objekttyp).toBe("ressort");
-    // Team hat ressorts.lesen nicht: Der Feed nennt ihm nichts davon
-    const teamFeed = await anfrage(
-      konten.team,
+    // Ohne ressorts.lesen: keine Liste, und der Feed nennt nichts davon
+    await db.insert(schema.lagerRolleRecht).values({
+      lagerId,
+      rolle: "leitung",
+      recht: "ressorts.lesen",
+      erlaubt: false,
+    });
+    onTestFinished(async () => {
+      await db
+        .delete(schema.lagerRolleRecht)
+        .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+    });
+    expect(
+      (await anfrage(konten.leitung, "GET", `${L()}/ressorts`)).status,
+    ).toBe(403);
+    const ohneFeed = await anfrage(
+      konten.leitung,
       "GET",
       `${L()}/aenderungen?seit=${seq0}&limit=500`,
     );
+    expect(ohneFeed.status).toBe(200);
     expect(
-      teamFeed.body.eintraege.filter((e: { objekttyp: string }) =>
+      ohneFeed.body.eintraege.filter((e: { objekttyp: string }) =>
         e.objekttyp.startsWith("ressort"),
       ),
     ).toEqual([]);
@@ -540,17 +559,22 @@ describe("Ressort ändern, Baum und Reihenfolge", () => {
     });
     await db.insert(schema.aufgabe).values([erledigt(40), erledigt(22)]);
     expect(await lies()).toBe(3);
-    // «Lesen» ohne aufgaben.lesen_alle: Die Zahl würde fremde Aufgaben verraten
-    await db.insert(schema.lagerRolleRecht).values({
-      lagerId,
-      rolle: "lesen",
-      recht: "aufgaben.lesen_alle",
-      erlaubt: false,
+    expect(await lies(konten.leitung)).toBe(3);
+    // Ohne Recht auf alle Aufgaben: Die Zahl würde fremde Aufgaben verraten
+    await db.insert(schema.lagerRolleRecht).values(
+      ["aufgaben.lesen_alle", "aufgaben.bearbeiten"].map((recht) => ({
+        lagerId,
+        rolle: "leitung" as const,
+        recht,
+        erlaubt: false,
+      })),
+    );
+    onTestFinished(async () => {
+      await db
+        .delete(schema.lagerRolleRecht)
+        .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
     });
-    expect(await lies(konten.lesen)).toBeNull();
-    await db
-      .delete(schema.lagerRolleRecht)
-      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+    expect(await lies(konten.leitung)).toBeNull();
   });
 
   test("Versionskonflikt: 409 mit aktuellem Stand und abweichenden Feldern", async () => {
@@ -937,12 +961,12 @@ describe("Notizen", () => {
       await anfrage(konten.abteilungsleitung, "POST", url, { text: "Zweite" })
     ).body;
     expect(n1.vonPersonId).toBe(konten.lagerleitung.id);
-    const s1 = await anfrage(konten.lesen, "GET", `${url}?limit=1`);
+    const s1 = await anfrage(konten.leitung, "GET", `${url}?limit=1`);
     expect(s1.body.notizen).toHaveLength(1);
     expect(s1.body.notizen[0]).toMatchObject({ id: n2.id, text: "Zweite" });
     expect(s1.body.notizen[0].von.id).toBe(konten.abteilungsleitung.id);
     const s2 = await anfrage(
-      konten.lesen,
+      konten.leitung,
       "GET",
       `${url}?limit=1&nach=${s1.body.naechster}`,
     );
@@ -980,7 +1004,7 @@ describe("Datenbank", () => {
   test("lager_mitglied.ressort_id: nur ein Ressort des eigenen Lagers, beim Löschen leer", async () => {
     const r = await neu();
     const fremd = await neu({}, andereLagerId);
-    const personId = konten.team.id!;
+    const personId = konten.leitung.id!;
     await expect(
       db
         .update(schema.lagerMitglied)
@@ -1012,7 +1036,7 @@ describe("Datenbank", () => {
           eq(schema.lagerMitglied.personId, personId),
         ),
       );
-    expect(m).toMatchObject({ rolle: "team", ressortId: null });
+    expect(m).toMatchObject({ rolle: "leitung", ressortId: null });
   });
 
   test("Lager löschen nimmt Ressorts, Links und Notizen mit", async () => {

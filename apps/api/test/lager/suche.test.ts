@@ -56,7 +56,8 @@ afterAll(async () => {
 });
 
 let welt: Welt;
-let konten: Record<LagerPersona, PersonaKonto>;
+// Dazu zwei weitere Mitglieder mit der Rolle leitung
+let konten: Record<LagerPersona | "zweite" | "dritte", PersonaKonto>;
 let lagerId: string;
 let geschlossenId: string;
 let andereLagerId: string;
@@ -127,7 +128,9 @@ beforeAll(async () => {
         [p, await legePersonaAn(welt, KONTO_FUER[p] as Persona)] as const,
     ),
   );
-  konten = Object.fromEntries(liste) as Record<LagerPersona, PersonaKonto>;
+  konten = Object.fromEntries(liste) as typeof konten;
+  konten.zweite = await legePersonaAn(welt, "leitendeA");
+  konten.dritte = await legePersonaAn(welt, "leitendeB");
   lagerId = await legeLager(welt.testabteilungId);
   geschlossenId = await legeLager(welt.testabteilungId, "abgeschlossen");
   andereLagerId = await legeLager(welt.testabteilungId);
@@ -142,8 +145,8 @@ beforeAll(async () => {
     for (const [persona, rolle] of [
       ["lagerleitung", "lagerleitung"],
       ["leitung", "leitung"],
-      ["team", "team"],
-      ["lesen", "lesen"],
+      ["zweite", "leitung"],
+      ["dritte", "leitung"],
     ] as const) {
       await db.insert(schema.lagerMitglied).values({
         lagerId: id,
@@ -155,13 +158,13 @@ beforeAll(async () => {
   await seed();
 });
 
-const team = () => konten.team.id!;
+const zweite = () => konten.zweite.id!;
 const leitung = () => konten.leitung.id!;
 
 // Zeilen direkt in der Datenbank: eine lesbare und eine unlesbare je Quelle (nach Rolle, anderes Lager)
 async function seed() {
   const vorbei = new Date(Date.now() - 86_400_000);
-  // Aufgaben: eigene des Teams, eigene der Leitung, im anderen Lager; Treffer über Checkliste und Stichwort
+  // Aufgaben: eigene des zweiten Mitglieds, eigene der Leitung, im anderen Lager; Treffer über Checkliste und Stichwort
   const aufgabe = async (
     titel: string,
     person: string,
@@ -178,9 +181,9 @@ async function seed() {
         })
         .returning({ id: schema.aufgabe.id })
     )[0]!.id;
-  await aufgabe(`${M} Aufgabe Team`, team());
+  await aufgabe(`${M} Aufgabe Team`, zweite());
   await aufgabe(`${M} Aufgabe Leitung`, leitung());
-  const mitListe = await aufgabe("Aufgabe Checkliste", team());
+  const mitListe = await aufgabe("Aufgabe Checkliste", zweite());
   await db.insert(schema.aufgabeCheckpunkt).values({
     ...basis(),
     aufgabeId: mitListe,
@@ -195,7 +198,7 @@ async function seed() {
   await db.insert(schema.aufgabe).values({
     ...basis(andereLagerId),
     titel: `${M} Aufgabe anderes Lager`,
-    verantwortlichPersonId: team(),
+    verantwortlichPersonId: zweite(),
   });
   await db.insert(schema.aufgabe).values({
     ...basis(fremdLagerId),
@@ -319,10 +322,10 @@ async function seed() {
       .insert(schema.zimmerZuordnung)
       .values({ ...basis(), zimmerId: z!.id, personId: person });
   };
-  await zimmer(`${M} Zimmer Team`, team());
+  await zimmer(`${M} Zimmer Team`, zweite());
   await zimmer(`${M} Zimmer Leitung`, leitung());
 
-  // Fahrten: die eigene des Teams, eine fremde, eine mit gestrichener Mitfahrt des Teams
+  // Fahrten: je eine mit Fahrerin und eine ohne
   const fahrt = (name: string, fahrer?: string) =>
     db
       .insert(schema.fahrt)
@@ -335,12 +338,11 @@ async function seed() {
         fahrerPersonId: fahrer,
       })
       .returning({ id: schema.fahrt.id });
-  await fahrt(`${M} Fahrt Team`, team());
+  await fahrt(`${M} Fahrt Team`, zweite());
   await fahrt(`${M} Fahrt Leitung`, leitung());
-  // Eine Fahrt, in der das Team nie mitfährt (die Mitfahrt wäre gestrichen): sie bleibt dem Team verborgen
   await fahrt(`${M} Fahrt gestrichen`);
 
-  // Gruppe, Dienst, Einkauf, Meilenstein
+  // Gruppe, Dienst, Meilenstein
   await db.insert(schema.gruppe).values({ ...basis(), name: `${M} Gruppe` });
   const [abschnitt] = await db
     .insert(schema.tagesabschnitt)
@@ -350,12 +352,6 @@ async function seed() {
     ...basis(),
     name: `${M} Dienst`,
     tagesabschnittId: abschnitt!.id,
-  });
-  await db.insert(schema.einkaufArtikel).values({
-    ...basis(),
-    name: `${M} Einkauf`,
-    nameNorm: M.toLowerCase(),
-    warengruppe: "brot",
   });
   await db.insert(schema.meilenstein).values({
     ...basis(),
@@ -439,7 +435,6 @@ const LEITUNGSSICHT = [
   "dokument|Dokument Stichwort",
   `dokument|${M} Dokument intern`,
   `dokument|${M} Dokument team`,
-  `einkauf|${M} Einkauf`,
   `fahrt|${M} Fahrt Leitung`,
   `fahrt|${M} Fahrt Team`,
   `fahrt|${M} Fahrt gestrichen`,
@@ -471,27 +466,63 @@ const LAGERLEITUNG = [
   `info|${M} Info geheim`,
   `packliste|${M} Packliste geheim`,
 ].sort();
-// Das Team: eigene Aufgaben, Team-Höcks, Pinnwand für alle im Fenster, eigenes Zimmer und eigene Fahrt, Team-Dokumente und die Listen für alle
-const TEAM = [
+// Die Rechte, mit denen die Leitung mehr als die Grundsicht hat
+const ZUSATZRECHTE = [
+  "ressorts.lesen",
+  "aufgaben.lesen_alle",
+  "aufgaben.bearbeiten",
+  "hoecks.lesen_alle",
+  "hoecks.bearbeiten",
+  "protokolle.lesen",
+  "pinnwand.bearbeiten",
+  "tagesseiten.lesen",
+  "einkauf.lesen",
+  "dokumente.lesen_alle",
+];
+// Ohne sie: eigene Aufgaben, Team-Höcks, Pinnwand im Fenster für die Rolle, Team-Dokumente und die Listen für alle
+const EINGESCHRAENKT = [
   "aufgabe|Aufgabe Checkliste",
   `aufgabe|${M} Aufgabe Team`,
   `dienst|${M} Dienst`,
   `dokument|${M} Dokument team`,
+  `fahrt|${M} Fahrt Leitung`,
   `fahrt|${M} Fahrt Team`,
+  `fahrt|${M} Fahrt gestrichen`,
   `gruppe|${M} Gruppe`,
   `hoeck|${M} Höck Team`,
   `info|${M} Info normal`,
   `meilenstein|${M} Meilenstein`,
   `notfall|${M} Notfall`,
   `packliste|${M} Packliste normal`,
+  `pinnwand|${M} Pinnwand Leitung`,
   `pinnwand|${M} Pinnwand alle`,
   `teilnehmer|${M} Teilnehmer`,
+  `zimmer|${M} Zimmer Leitung`,
   `zimmer|${M} Zimmer Team`,
 ].sort();
-// Lesen: wie die Leitung, aber die Pinnwand nur im Fenster und für sich
-const LESEN = LEITUNGSSICHT.filter(
-  (t) => !t.startsWith("pinnwand|") || t.endsWith("alle"),
+// Ohne pinnwand.bearbeiten: wie die Leitung, aber die Pinnwand nur im Fenster und für sich
+const OHNE_PINNWAND = LEITUNGSSICHT.filter(
+  (t) => !t.startsWith("pinnwand|") || /(alle|Leitung)$/.test(t),
 ).sort();
+
+// Entzieht der Leitung im Lager die Rechte für die Dauer von fn
+async function ohneRechte(rechte: string[], fn: () => Promise<void>) {
+  await db.insert(schema.lagerRolleRecht).values(
+    rechte.map((recht) => ({
+      lagerId,
+      rolle: "leitung" as const,
+      recht,
+      erlaubt: false,
+    })),
+  );
+  try {
+    await fn();
+  } finally {
+    await db
+      .delete(schema.lagerRolleRecht)
+      .where(eq(schema.lagerRolleRecht.lagerId, lagerId));
+  }
+}
 
 describe("Suche je Lager-Persona: nur, was die Listen zeigen", () => {
   test("Lagerleitung und Abteilungsleitung finden alles, auch Vertrauliches, Eingang und Adressbuch", async () => {
@@ -503,12 +534,16 @@ describe("Suche je Lager-Persona: nur, was die Listen zeigen", () => {
     expect(await treffer(konten.leitung)).toEqual(LEITUNGSSICHT);
   });
 
-  test("Team: nur eigene Aufgaben, Team-Höcks, eigenes Zimmer und eigene Fahrt, Team-Dokumente; kein Adressbuch, Eingang, Protokoll, keine Ressorts", async () => {
-    expect(await treffer(konten.team)).toEqual(TEAM);
+  test("Leitung ohne Zusatzrechte: nur eigene Aufgaben, Team-Höcks, Team-Dokumente; kein Adressbuch, Eingang, Protokoll, keine Ressorts", async () => {
+    await ohneRechte(ZUSATZRECHTE, async () => {
+      expect(await treffer(konten.zweite)).toEqual(EINGESCHRAENKT);
+    });
   });
 
-  test("Lesen: wie die Leitung, die Pinnwand nur im Fenster und für die Rolle", async () => {
-    expect(await treffer(konten.lesen)).toEqual(LESEN);
+  test("Ohne pinnwand.bearbeiten: wie die Leitung, die Pinnwand nur im Fenster und für die Rolle", async () => {
+    await ohneRechte(["pinnwand.bearbeiten"], async () => {
+      expect(await treffer(konten.dritte)).toEqual(OHNE_PINNWAND);
+    });
   });
 
   test("Nicht-Mitglied, fremde Abteilung und ohne Login: 404 beziehungsweise 401", async () => {
@@ -532,40 +567,21 @@ describe("Suche je Lager-Persona: nur, was die Listen zeigen", () => {
     expect(a.body.treffer).toEqual([]);
   });
 
-  test("Eine gestrichene Mitfahrt gibt die Fahrt für das Team nicht frei (die Liste zeigt sie auch nicht)", async () => {
-    expect(await treffer(konten.team, M, "fahrt")).toEqual([
-      `fahrt|${M} Fahrt Team`,
-    ]);
-  });
-
-  test("Mit eingestelltem Recht: das Team findet Protokolle, aber nie die eines Höcks der Lagerleitung", async () => {
-    await db.insert(schema.lagerRolleRecht).values({
-      lagerId,
-      rolle: "team",
-      recht: "protokolle.lesen",
-      erlaubt: true,
-    });
-    try {
-      expect(await treffer(konten.team, M, "protokoll")).toEqual([
+  test("Protokolle: ohne alle Höcks nie die eines Höcks der Lagerleitung, ohne protokolle.lesen keine", async () => {
+    await ohneRechte(["hoecks.lesen_alle", "hoecks.bearbeiten"], async () => {
+      expect(await treffer(konten.zweite, M, "protokoll")).toEqual([
         `protokoll|${M} Protokoll offen`,
       ]);
-      expect(await treffer(konten.team, M, "beschluss")).toEqual([
+      expect(await treffer(konten.zweite, M, "beschluss")).toEqual([
         `beschluss|${M} Beschluss offen`,
       ]);
-    } finally {
-      await db
-        .delete(schema.lagerRolleRecht)
-        .where(
-          and(
-            eq(schema.lagerRolleRecht.lagerId, lagerId),
-            eq(schema.lagerRolleRecht.recht, "protokolle.lesen"),
-          ),
-        );
-    }
-    expect(await treffer(konten.team, M, "protokoll")).toEqual([]);
+    });
+    await ohneRechte(["protokolle.lesen"], async () => {
+      expect(await treffer(konten.zweite, M, "protokoll")).toEqual([]);
+    });
   });
 
-  test("Ohne das Recht gibt es keine Treffer der Quelle (Adressbuch gesperrt für die Leitung, freigegeben für das Team nur mit Recht)", async () => {
+  test("Ohne das Recht gibt es keine Treffer der Quelle (Adressbuch gesperrt für die Leitung, freigegeben nur mit Recht)", async () => {
     expect(await treffer(konten.leitung, M, "adressbuch")).toEqual([]);
     await db.insert(schema.lagerRolleRecht).values({
       lagerId,
@@ -596,25 +612,29 @@ describe("Suche je Lager-Persona: nur, was die Listen zeigen", () => {
       ["zimmer", "zimmer"],
       ["hoecks", "hoeck"],
     ];
-    for (const persona of ["leitung", "team", "lesen"] as const) {
-      const konto = konten[persona];
-      for (const [pfad, typ] of listen) {
-        const res = await app.request(`${L()}/${pfad}?limit=100`, {
-          headers: konto.headers,
-        });
-        expect(res.status).toBe(200);
-        const body = await res.json();
-        const ids = new Set(
-          (Object.values(body).find(Array.isArray) as { id: string }[]).map(
-            (z) => z.id,
-          ),
-        );
-        const a = await suche(konto, M, typ);
-        for (const t of a.body.treffer as Treffer[]) {
-          expect(ids.has(t.id), `${persona} ${typ} ${t.titel}`).toBe(true);
+    const pruefe = async (personas: ("leitung" | "zweite")[]) => {
+      for (const persona of personas) {
+        const konto = konten[persona];
+        for (const [pfad, typ] of listen) {
+          const res = await app.request(`${L()}/${pfad}?limit=100`, {
+            headers: konto.headers,
+          });
+          expect(res.status).toBe(200);
+          const body = await res.json();
+          const ids = new Set(
+            (Object.values(body).find(Array.isArray) as { id: string }[]).map(
+              (z) => z.id,
+            ),
+          );
+          const a = await suche(konto, M, typ);
+          for (const t of a.body.treffer as Treffer[]) {
+            expect(ids.has(t.id), `${persona} ${typ} ${t.titel}`).toBe(true);
+          }
         }
       }
-    }
+    };
+    await pruefe(["leitung"]);
+    await ohneRechte(ZUSATZRECHTE, () => pruefe(["zweite"]));
   });
 });
 
@@ -638,23 +658,23 @@ describe("Was nicht durchsuchbar ist", () => {
 
 describe("Treffer, Tippfehler und Grenzen", () => {
   test("Wortanfang, Stamm, Gross- und Kleinschreibung und Tippfehler treffen", async () => {
-    const soll = [`pinnwand|${M} Pinnwand alle`];
+    const soll = `pinnwand|${M} Pinnwand alle`;
     for (const q of ["quarkstrudel pinnwand alle", "Quarkstru Pinnwand al"]) {
-      expect(await treffer(konten.lesen, q, "pinnwand"), q).toEqual(soll);
+      expect(await treffer(konten.dritte, q, "pinnwand"), q).toContain(soll);
     }
     // Tippfehler: ein Buchstabe fehlt, einer zu viel, zwei vertauscht
     for (const q of ["Quarkstrudl", "Quarkstrudell", "Qaurkstrudel"]) {
       expect(
-        (await treffer(konten.lesen, q, "gruppe")).length,
+        (await treffer(konten.dritte, q, "gruppe")).length,
         q,
       ).toBeGreaterThan(0);
     }
     // Der Wortstamm: Mehrzahl und Fall
     expect(
-      await treffer(konten.lesen, "Quarkstrudel Gruppen", "gruppe"),
+      await treffer(konten.dritte, "Quarkstrudel Gruppen", "gruppe"),
     ).toEqual([`gruppe|${M} Gruppe`]);
     // Ein anderes Wort trifft nicht
-    expect(await treffer(konten.lesen, "Himbeertorte")).toEqual([]);
+    expect(await treffer(konten.dritte, "Himbeertorte")).toEqual([]);
   });
 
   test("Der Ausschnitt stammt aus der lesbaren Zeile und zeigt den Fund", async () => {
@@ -666,12 +686,12 @@ describe("Treffer, Tippfehler und Grenzen", () => {
         text: `${"Vorspann ".repeat(30)} Rosinenbroetchen gibt es ${"Nachspann ".repeat(30)}`,
       })
       .returning({ id: schema.pinnwandBeitrag.id });
-    const a = await suche(konten.team, "Rosinenbroetchen", "pinnwand");
+    const a = await suche(konten.zweite, "Rosinenbroetchen", "pinnwand");
     const t = (a.body.treffer as Treffer[]).find((x) => x.id === b!.id)!;
     expect(t.auszug).toContain("Rosinenbroetchen");
     expect(t.auszug!.length).toBeLessThanOrEqual(150);
     // Ein Treffer im Titel allein hat keinen Ausschnitt
-    const nurTitel = await suche(konten.team, "Ausschnitt-Test", "pinnwand");
+    const nurTitel = await suche(konten.zweite, "Ausschnitt-Test", "pinnwand");
     expect(
       (nurTitel.body.treffer as Treffer[]).find((x) => x.id === b!.id),
     ).toBeDefined();
@@ -856,11 +876,11 @@ describe("Rate-Limit je Konto (SR-71)", () => {
     let status = 200;
     let n = 0;
     while (status === 200 && n < 40) {
-      status = (await suche(konten.team, "Gruppe", "gruppe")).status;
+      status = (await suche(konten.zweite, "Gruppe", "gruppe")).status;
       n++;
     }
     expect(status).toBe(429);
     expect(n).toBeLessThanOrEqual(31);
-    expect((await suche(konten.lesen, "Gruppe", "gruppe")).status).toBe(200);
+    expect((await suche(konten.dritte, "Gruppe", "gruppe")).status).toBe(200);
   });
 });
