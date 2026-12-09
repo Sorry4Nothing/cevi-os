@@ -142,6 +142,6 @@ test("0061 legt lager_rolle_recht an, füllt bestehende Lager mit dem Standard, 
   await migrate(drizzle(besitzer), { migrationsFolder: komplett });
   expect(await tabelleDa()).toBe(true);
   expect(await besitzer`select 1 from lager_rolle_recht`).toHaveLength(
-    3 * RECHTE_0061.length,
+    3 * (RECHTE_0061.length + ENTFALLEN.length),
   );
 }, 60_000);
